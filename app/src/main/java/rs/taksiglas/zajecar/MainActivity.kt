@@ -38,6 +38,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 class MainActivity : ComponentActivity() {
 
@@ -47,9 +50,13 @@ class MainActivity : ComponentActivity() {
     private var imaDozvolu by mutableStateOf(false)
     private var trajnoOdbijeno by mutableStateOf(false)
     private var offlineServis by mutableStateOf(false)
+    private var voznje by mutableStateOf<List<Voznja>>(emptyList())
+    private var govorOpis by mutableStateOf("")
 
     private var dozvolaVecTrazena = false
     private lateinit var kontroler: SpeechController
+    private lateinit var govor: AndroidGovor
+    private var upravljac: UpravljacVoznji? = null
 
     private val trazenjeDozvole = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -72,9 +79,30 @@ class MainActivity : ComponentActivity() {
         kontroler = SpeechController(
             context = this,
             naStanje = { stanje = it },
-            naRezultat = { poslednje = it },
+            naRezultat = { rezultat -> obradi(rezultat) },
             naGresku = { poslednjaGreska = it }
         )
+
+        govor = AndroidGovor(
+            context = this,
+            naPocetak = { kontroler.pauziraj() },
+            naKraj = { kontroler.nastavi() },
+            naOpis = { govorOpis = it }
+        )
+
+        try {
+            val novi = UpravljacVoznji(
+                govor = govor,
+                skladiste = SkladisteSqlite(this),
+                sat = { System.currentTimeMillis() },
+                naPromena = { upravljac?.let { voznje = it.voznje } }
+            )
+            upravljac = novi
+            voznje = novi.voznje
+        } catch (e: Exception) {
+            poslednjaGreska = "Ne mogu da otvorim bazu vožnji: ${e.message}"
+        }
+
         offlineServis = SpeechController.offlineServisPostoji(this)
 
         setContent {
@@ -86,6 +114,8 @@ class MainActivity : ComponentActivity() {
                         poslednjaGreska = poslednjaGreska,
                         imaDozvolu = imaDozvolu,
                         offlineServis = offlineServis,
+                        voznje = voznje,
+                        govorOpis = govorOpis,
                         naDozvolu = { traziIliOtvoriPostavke() }
                     )
                 }
@@ -117,7 +147,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         kontroler.zaustavi()
+        govor.ugasi()
         super.onDestroy()
+    }
+
+    private fun obradi(rezultat: Prepoznato) {
+        poslednje = rezultat
+        try {
+            upravljac?.naRezultat(rezultat)
+        } catch (e: Exception) {
+            poslednjaGreska = "Greška u obradi: ${e.message}"
+        }
     }
 
     private fun traziIliOtvoriPostavke() {
@@ -134,6 +174,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private val FORMAT_VREMENA: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+private fun vremeTekst(ms: Long): String {
+    return Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(FORMAT_VREMENA)
+}
+
 @Composable
 private fun Ekran(
     stanje: Stanje,
@@ -141,12 +187,15 @@ private fun Ekran(
     poslednjaGreska: String,
     imaDozvolu: Boolean,
     offlineServis: Boolean,
+    voznje: List<Voznja>,
+    govorOpis: String,
     naDozvolu: () -> Unit
 ) {
     val bojaIndikatora = when (stanje) {
         Stanje.MIRUJE -> Color(0xFF9E9E9E)
         Stanje.SLUSA -> Color(0xFF2E7D32)
         Stanje.OBRADJUJE -> Color(0xFFF57C00)
+        Stanje.GOVORI -> Color(0xFF1565C0)
         Stanje.GRESKA, Stanje.BEZ_DOZVOLE, Stanje.NEDOSTUPNO -> Color(0xFFC62828)
     }
 
@@ -154,10 +203,13 @@ private fun Ekran(
         Stanje.MIRUJE -> ""
         Stanje.SLUSA -> stringResource(R.string.status_slusam)
         Stanje.OBRADJUJE -> stringResource(R.string.status_obradjujem)
+        Stanje.GOVORI -> stringResource(R.string.status_govorim)
         Stanje.GRESKA -> stringResource(R.string.status_greska)
         Stanje.BEZ_DOZVOLE -> stringResource(R.string.status_bez_dozvole)
         Stanje.NEDOSTUPNO -> stringResource(R.string.status_nedostupno)
     }
+
+    val ukupno = voznje.sumOf { it.cena ?: 0 }
 
     Column(
         modifier = Modifier
@@ -166,7 +218,7 @@ private fun Ekran(
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = stringResource(R.string.ekran_naslov),
             fontSize = 22.sp,
@@ -178,17 +230,17 @@ private fun Ekran(
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(20.dp))
         Box(
             modifier = Modifier
-                .size(160.dp)
+                .size(120.dp)
                 .clip(CircleShape)
                 .background(bojaIndikatora)
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = tekstStanja,
-            fontSize = 26.sp,
+            fontSize = 24.sp,
             textAlign = TextAlign.Center
         )
 
@@ -199,14 +251,41 @@ private fun Ekran(
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(24.dp))
         Text(
-            text = stringResource(R.string.label_poslednje),
-            fontSize = 18.sp
+            text = stringResource(R.string.label_voznje) + " " + voznje.size +
+                "     " + stringResource(R.string.label_ukupno) + " " + ukupno + " RSD",
+            fontSize = 20.sp,
+            textAlign = TextAlign.Center
         )
+
+        if (voznje.isEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = stringResource(R.string.label_nema_voznji), fontSize = 18.sp)
+        } else {
+            for (v in voznje) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "${v.broj}. ${v.adresa}",
+                    fontSize = 26.sp,
+                    textAlign = TextAlign.Center
+                )
+                val pocetak = vremeTekst(v.vremeUnosa)
+                val kraj = v.vremeZavrsetka?.let { vremeTekst(it) } ?: "..."
+                val cena = v.cena?.let { "$it RSD" } ?: "cena: čeka"
+                Text(
+                    text = "$pocetak – $kraj  ·  $cena",
+                    fontSize = 18.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+        Text(text = stringResource(R.string.label_poslednje), fontSize = 16.sp)
         Text(
             text = poslednje?.tekst ?: stringResource(R.string.label_nista),
-            fontSize = 30.sp,
+            fontSize = 22.sp,
             textAlign = TextAlign.Center
         )
 
@@ -214,31 +293,31 @@ private fun Ekran(
         if (pouzdanost != null) {
             Text(
                 text = "Pouzdanost: ${(pouzdanost * 100).toInt()}%",
-                fontSize = 18.sp
-            )
-        }
-        if (poslednje != null && poslednje.alternative.isNotEmpty()) {
-            Text(
-                text = "Druge verzije: " + poslednje.alternative.joinToString(" | "),
-                fontSize = 16.sp,
-                textAlign = TextAlign.Center
+                fontSize = 16.sp
             )
         }
 
         if (poslednjaGreska.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(text = stringResource(R.string.label_greska), fontSize = 16.sp)
-            Text(text = poslednjaGreska, fontSize = 18.sp, textAlign = TextAlign.Center)
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(text = stringResource(R.string.label_greska), fontSize = 14.sp)
+            Text(text = poslednjaGreska, fontSize = 16.sp, textAlign = TextAlign.Center)
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = stringResource(R.string.label_offline_servis) + " " +
                 stringResource(
                     if (offlineServis) R.string.offline_postoji else R.string.offline_ne_postoji
                 ),
-            fontSize = 16.sp,
+            fontSize = 14.sp,
             textAlign = TextAlign.Center
         )
+        if (govorOpis.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.label_govor) + " " + govorOpis,
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
