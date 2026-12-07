@@ -9,38 +9,13 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 
-enum class Stanje { MIRUJE, SLUSA, OBRADJUJE, GRESKA, BEZ_DOZVOLE, NEDOSTUPNO }
+enum class Stanje { MIRUJE, SLUSA, OBRADJUJE, GOVORI, GRESKA, BEZ_DOZVOLE, NEDOSTUPNO }
 
 data class Prepoznato(
     val tekst: String,
     val alternative: List<String>,
     val pouzdanost: Float?
 )
-
-// Privremena pretvorba ćirilice u latinicu (u fazi 3 prelazi u poseban fajl).
-private val CIRILICA_U_LATINICU: Map<Char, String> = buildMap {
-    val mala = "абвгдђежзијклљмнњопрстћуфхцчџш"
-    val velika = "АБВГДЂЕЖЗИЈКЛЉМНЊОПРСТЋУФХЦЧЏШ"
-    val latinica = listOf(
-        "a", "b", "v", "g", "d", "đ", "e", "ž", "z", "i",
-        "j", "k", "l", "lj", "m", "n", "nj", "o", "p", "r",
-        "s", "t", "ć", "u", "f", "h", "c", "č", "dž", "š"
-    )
-    val broj = minOf(mala.length, velika.length, latinica.size)
-    for (i in 0 until broj) {
-        put(mala[i], latinica[i])
-        put(velika[i], latinica[i].replaceFirstChar { it.uppercaseChar() })
-    }
-}
-
-private fun uLatinicu(tekst: String): String {
-    val rezultat = StringBuilder()
-    for (znak in tekst) {
-        val zamena = CIRILICA_U_LATINICU[znak]
-        if (zamena != null) rezultat.append(zamena) else rezultat.append(znak)
-    }
-    return rezultat.toString()
-}
 
 class SpeechController(
     context: Context,
@@ -53,6 +28,7 @@ class SpeechController(
     private val handler = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var aktivan = false
+    private var pauzirano = false
     private var brojGresaka = 0
 
     fun pocni() {
@@ -71,7 +47,11 @@ class SpeechController(
             naStanje(Stanje.NEDOSTUPNO)
             return
         }
-        slusaj()
+        if (pauzirano) {
+            naStanje(Stanje.GOVORI)
+        } else {
+            slusaj()
+        }
     }
 
     fun zaustavi() {
@@ -81,6 +61,24 @@ class SpeechController(
         recognizer?.destroy()
         recognizer = null
         naStanje(Stanje.MIRUJE)
+    }
+
+    /** Pauzira slušanje dok telefon govori, da ne čuje sam sebe. */
+    fun pauziraj() {
+        pauzirano = true
+        handler.removeCallbacksAndMessages(null)
+        try {
+            recognizer?.cancel()
+        } catch (e: Exception) {
+            // Ako otkazivanje ne uspe, slušanje se svakako ne nastavlja dok je pauzirano.
+        }
+        if (aktivan) naStanje(Stanje.GOVORI)
+    }
+
+    /** Nastavlja slušanje kad telefon završi sa govorom. */
+    fun nastavi() {
+        pauzirano = false
+        if (aktivan) zakazi(600L)
     }
 
     private fun napraviRecognizer() {
@@ -113,7 +111,7 @@ class SpeechController(
     }
 
     private fun slusaj() {
-        if (!aktivan) return
+        if (!aktivan || pauzirano) return
         try {
             recognizer?.startListening(napraviIntent())
         } catch (e: Exception) {
@@ -127,9 +125,10 @@ class SpeechController(
     private fun kasnjenje(): Long = minOf(500L * (brojGresaka + 1), 5000L)
 
     private fun zakazi(kasnjenjeMs: Long, ponovoNapravi: Boolean = false) {
+        if (pauzirano) return
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({
-            if (!aktivan) return@postDelayed
+            if (!aktivan || pauzirano) return@postDelayed
             try {
                 if (ponovoNapravi) napraviRecognizer()
                 slusaj()
@@ -169,7 +168,7 @@ class SpeechController(
     }
 
     override fun onReadyForSpeech(params: Bundle?) {
-        if (aktivan) naStanje(Stanje.SLUSA)
+        if (aktivan && !pauzirano) naStanje(Stanje.SLUSA)
     }
 
     override fun onBeginningOfSpeech() {}
@@ -179,11 +178,11 @@ class SpeechController(
     override fun onBufferReceived(buffer: ByteArray?) {}
 
     override fun onEndOfSpeech() {
-        if (aktivan) naStanje(Stanje.OBRADJUJE)
+        if (aktivan && !pauzirano) naStanje(Stanje.OBRADJUJE)
     }
 
     override fun onError(error: Int) {
-        if (!aktivan) return
+        if (!aktivan || pauzirano) return
         naGresku("Greška $error: ${opisGreske(error)}")
         when (error) {
             SpeechRecognizer.ERROR_NO_MATCH,
@@ -212,8 +211,8 @@ class SpeechController(
             brojGresaka = 0
             naRezultat(
                 Prepoznato(
-                    tekst = uLatinicu(lista[0]),
-                    alternative = lista.drop(1).map { uLatinicu(it) },
+                    tekst = TekstLatinica.izCirilice(lista[0]),
+                    alternative = lista.drop(1).map { TekstLatinica.izCirilice(it) },
                     pouzdanost = pouzdanosti?.firstOrNull()?.takeIf { it >= 0f }
                 )
             )
