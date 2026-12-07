@@ -2,5 +2,20 @@
 <resources>
     <string name="app_name">Taksi glas Zaječar</string>
     <string name="ekran_naslov">TAKSI GLAS – ZAJEČAR</string>
-    <string name="ekran_podnaslov">Osnova aplikacije (faza 1)</string>
+    <string name="ekran_podnaslov">Prepoznavanje govora (faza 2)</string>
+
+    <string name="status_slusam">Slušam…</string>
+    <string name="status_obradjujem">Obrađujem…</string>
+    <string name="status_greska">Greška mikrofona, pokušavam ponovo…</string>
+    <string name="status_bez_dozvole">Potrebna je dozvola za mikrofon</string>
+    <string name="status_nedostupno">Prepoznavanje govora nije dostupno na ovom telefonu</string>
+
+    <string name="dugme_dozvola">Dozvoli mikrofon</string>
+
+    <string name="label_poslednje">Poslednje prepoznato:</string>
+    <string name="label_nista">(još ništa)</string>
+    <string name="label_greska">Poslednja greška:</string>
+    <string name="label_offline_servis">Offline servis na telefonu:</string>
+    <string name="offline_postoji">postoji</string>
+    <string name="offline_ne_postoji">ne postoji</string>
 </resources>
