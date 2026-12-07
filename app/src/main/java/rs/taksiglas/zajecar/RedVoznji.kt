@@ -4,7 +4,8 @@ data class Voznja(
     val broj: Int,
     val adresa: String,
     val cena: Int?,
-    val vremeUnosa: Long
+    val vremeUnosa: Long,
+    val vremeZavrsetka: Long? = null
 )
 
 sealed class DodavanjeRezultat {
