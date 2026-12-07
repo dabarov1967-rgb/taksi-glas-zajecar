@@ -42,7 +42,8 @@ fun PocetniEkran() {
     ) {
         Text(
             text = stringResource(R.string.ekran_naslov),
-            fontSize = 32.sp,
+            fontSize = 28.sp,
+            lineHeight = 38.sp,
             textAlign = TextAlign.Center
         )
         Text(
