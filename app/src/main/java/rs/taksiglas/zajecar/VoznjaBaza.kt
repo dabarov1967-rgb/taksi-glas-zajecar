@@ -46,6 +46,24 @@ class VoznjaBaza(context: Context) :
         return writableDatabase.insert(TABELA, null, vrednosti) != -1L
     }
 
+    /** Menja adresu, cenu i vreme završetka postojeće vožnje. Vraća false ako vožnja ne postoji. */
+    fun azuriraj(radniDan: String, voznja: Voznja): Boolean {
+        val cena = voznja.cena
+        val kraj = voznja.vremeZavrsetka
+        val vrednosti = ContentValues().apply {
+            put("adresa", voznja.adresa)
+            if (cena == null) putNull("cena") else put("cena", cena)
+            if (kraj == null) putNull("vreme_zavrsetka") else put("vreme_zavrsetka", kraj)
+        }
+        val promenjeno = writableDatabase.update(
+            TABELA,
+            vrednosti,
+            "radni_dan = ? AND broj = ?",
+            arrayOf(radniDan, voznja.broj.toString())
+        )
+        return promenjeno == 1
+    }
+
     /** Vraća sve vožnje jedne smene, od najmanjeg broja. */
     fun ucitaj(radniDan: String): List<Voznja> {
         val rezultat = ArrayList<Voznja>()
