@@ -11,6 +11,13 @@ object KomandaParser {
     private val CIFRE_I_SLOVO = Regex("^\\d+[a-z]$")
     private val JEDNO_SLOVO = Regex("^[a-z]$")
 
+    /** Reči koje se ne mogu naći u običnoj adresi (cena i druge komande). */
+    private val RECI_KOMANDI = setOf(
+        "cena", "cenu", "cene", "dinara", "dinar", "din", "rsd",
+        "voznja", "voznju", "voznje", "obrisi", "ispravi", "promeni",
+        "napravi", "total", "ponovi", "zavrsi", "koliko", "prikazi", "izvestaj"
+    )
+
     /** Ćirilica u latinicu, čišćenje teksta i brojevi rečima u cifre. */
     fun pripremi(tekst: String): String {
         val latinica = TekstLatinica.izCirilice(tekst)
@@ -31,14 +38,45 @@ object KomandaParser {
         if (prva == "nova" && (druga == "adresa" || druga == "adresu")) {
             return napraviNovuAdresu(reci.drop(2))
         }
+        if (liciNaSamuAdresu(reci)) {
+            return napraviNovuAdresu(reci)
+        }
         return Komanda.Nepoznata("komanda nije prepoznata")
     }
 
+    /** Sama adresa bez reči "nova adresa": mora da se završava kućnim brojem. */
+    private fun liciNaSamuAdresu(reci: List<String>): Boolean {
+        if (reci.size > 8) return false
+        val mala = reci.map { it.lowercase() }
+        if (mala.any { TekstLatinica.bezDijakritika(it) in RECI_KOMANDI }) return false
+
+        val poslednja = mala.last()
+        val prethodna = mala[mala.size - 2]
+        val krajJeKucniBroj =
+            SAMO_CIFRE.matches(poslednja) ||
+                CIFRE_I_SLOVO.matches(poslednja) ||
+                poslednja == "bb" ||
+                (SAMO_CIFRE.matches(prethodna) && JEDNO_SLOVO.matches(poslednja))
+        if (!krajJeKucniBroj) return false
+
+        return mala.any { rec ->
+            rec.length >= 2 &&
+                rec != "bb" &&
+                rec.any { c -> c.isLetter() } &&
+                !CIFRE_I_SLOVO.matches(rec)
+        }
+    }
+
     private fun napraviNovuAdresu(reci: List<String>): Komanda {
+        // Reč "ulica" na početku se izbacuje.
+        val prvaBezDijakritika = reci.firstOrNull()?.let { TekstLatinica.bezDijakritika(it) }
+        val bezUlice =
+            if (prvaBezDijakritika == "ulica" || prvaBezDijakritika == "ul") reci.drop(1) else reci
+
         // Reč "broj" ispred kućnog broja se izbacuje.
-        val bezBroj = reci.filterIndexed { i, rec ->
+        val bezBroj = bezUlice.filterIndexed { i, rec ->
             val jeBroj = TekstLatinica.bezDijakritika(rec) == "broj"
-            val slediCifra = i + 1 < reci.size && SAMO_CIFRE.matches(reci[i + 1])
+            val slediCifra = i + 1 < bezUlice.size && SAMO_CIFRE.matches(bezUlice[i + 1])
             !(jeBroj && slediCifra)
         }
 
