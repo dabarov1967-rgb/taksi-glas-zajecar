@@ -28,6 +28,13 @@ class RedVoznji(pocetne: List<Voznja> = emptyList()) {
 
     fun voznja(broj: Int): Voznja? = lista.firstOrNull { it.broj == broj }
 
+    /** Vožnja sa najvećim brojem, to jest poslednja koja je dodata. */
+    fun poslednja(): Voznja? = lista.maxByOrNull { it.broj }
+
+    /** Vožnja kojoj je cena poslednja upisana (po vremenu završetka). */
+    fun poslednjaSaCenom(): Voznja? =
+        lista.filter { it.cena != null }.maxByOrNull { it.vremeZavrsetka ?: it.vremeUnosa }
+
     fun sledeciBroj(): Int = (lista.maxOfOrNull { it.broj } ?: 0) + 1
 
     /**
@@ -86,6 +93,25 @@ class RedVoznji(pocetne: List<Voznja> = emptyList()) {
         )
         lista[indeks] = nova
         return CenaRezultat.Postavljena(nova, stara.cena)
+    }
+
+    /** Briše vožnju i vraća je, ili vraća null ako ne postoji. */
+    fun obrisi(broj: Int): Voznja? {
+        val indeks = lista.indexOfFirst { it.broj == broj }
+        if (indeks < 0) return null
+        return lista.removeAt(indeks)
+    }
+
+    /** Menja adresu vožnje i vraća izmenjenu vožnju, ili null ako ne postoji. */
+    fun promeniAdresu(broj: Int, adresa: String): Voznja? {
+        val cista = adresa.trim()
+        require(cista.isNotEmpty()) { "Adresa ne sme biti prazna" }
+
+        val indeks = lista.indexOfFirst { it.broj == broj }
+        if (indeks < 0) return null
+        val nova = lista[indeks].copy(adresa = cista)
+        lista[indeks] = nova
+        return nova
     }
 
     private fun istaAdresa(a: String, b: String): Boolean {
