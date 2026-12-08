@@ -12,6 +12,7 @@ interface Skladiste {
     fun ucitaj(oznakaSmene: String): List<Voznja>
     fun dodaj(oznakaSmene: String, voznja: Voznja): Boolean
     fun azuriraj(oznakaSmene: String, voznja: Voznja): Boolean
+    fun obrisi(oznakaSmene: String, broj: Int): Boolean
     fun ucitajSmenu(): SmenaStanje?
     fun sacuvajSmenu(smena: SmenaStanje?)
 }
@@ -28,6 +29,9 @@ class UpravljacVoznji(
         data class PotvrdaAdrese(val adresa: String) : Cekanje()
         data class PotvrdaDuplikata(val adresa: String) : Cekanje()
         data class PotvrdaCene(val cena: Cena) : Cekanje()
+        data class PotvrdaBrisanja(val broj: Int) : Cekanje()
+        data class NovaAdresaZaIspravku(val broj: Int) : Cekanje()
+        data class PotvrdaIspravkeAdrese(val broj: Int, val adresa: String) : Cekanje()
     }
 
     private enum class Odgovor { DA, NE, NIJE_ODGOVOR }
@@ -41,6 +45,8 @@ class UpravljacVoznji(
 
     val voznje: List<Voznja> get() = red.sve()
     val oznakaSmene: String? get() = smena?.oznaka
+
+    /** Tačno kad aplikacija čeka tvoj odgovor (da/ne ili nova adresa). */
     val cekaPotvrdu: Boolean get() = cekanje != null
 
     /** Tačno dok je pritisnuto dugme za cenu i nije isteklo 30 sekundi. */
@@ -62,7 +68,9 @@ class UpravljacVoznji(
     /** Poziva se kad prepoznavač govora vrati rezultat. */
     fun naRezultat(p: Prepoznato) {
         val cek = cekanje
-        if (cek != null) {
+        if (cek is Cekanje.NovaAdresaZaIspravku) {
+            obradiIspravkuAdrese(cek, p)
+        } else if (cek != null) {
             when (odgovor(p.tekst)) {
                 Odgovor.DA -> {
                     cekanje = null
@@ -93,6 +101,12 @@ class UpravljacVoznji(
     }
 
     private fun obradiKomandu(p: Prepoznato) {
+        val korekcija = KorekcijaParser.razumi(p.tekst)
+        if (korekcija != null) {
+            obradiKorekciju(korekcija, p)
+            return
+        }
+
         val cenaAktivna = cekaCenu
         val cena = CenaParser.razumi(p.tekst, cenaAktivna)
         if (cena != null) {
@@ -117,6 +131,98 @@ class UpravljacVoznji(
                 }
             }
         }
+    }
+
+    private fun obradiKorekciju(korekcija: Korekcija, p: Prepoznato) {
+        when (korekcija) {
+            is Korekcija.PromeniCenu -> {
+                val broj = korekcija.brojVoznje ?: red.poslednjaSaCenom()?.broj
+                if (broj == null) {
+                    govor.reci("Nema vožnje sa cenom.")
+                    return
+                }
+                obradiCenu(Cena(korekcija.iznos, broj), p)
+            }
+            is Korekcija.ObrisiVoznju -> {
+                val broj = korekcija.brojVoznje ?: red.poslednja()?.broj
+                if (broj == null) {
+                    govor.reci("Nema vožnji za brisanje.")
+                    return
+                }
+                val voznja = red.voznja(broj)
+                if (voznja == null) {
+                    govor.reci("Ne postoji vožnja $broj.")
+                    return
+                }
+                cekanje = Cekanje.PotvrdaBrisanja(broj)
+                govor.reci("Da li da obrišem vožnju $broj, ${voznja.adresa}? Reci da ili ne.")
+            }
+            is Korekcija.IspraviAdresu -> {
+                val broj = korekcija.brojVoznje ?: red.poslednja()?.broj
+                if (broj == null) {
+                    govor.reci("Nema vožnji za ispravku.")
+                    return
+                }
+                val voznja = red.voznja(broj)
+                if (voznja == null) {
+                    govor.reci("Ne postoji vožnja $broj.")
+                    return
+                }
+                cekanje = Cekanje.NovaAdresaZaIspravku(broj)
+                govor.reci("Vožnja $broj, ${voznja.adresa}. Reci novu adresu.")
+            }
+        }
+    }
+
+    private fun obradiIspravkuAdrese(cek: Cekanje.NovaAdresaZaIspravku, p: Prepoznato) {
+        if (odgovor(p.tekst) == Odgovor.NE) {
+            cekanje = null
+            govor.reci("U redu, odbačeno.")
+            return
+        }
+        val komanda = KomandaParser.razumi(p.tekst)
+        if (komanda is Komanda.NovaAdresa) {
+            if (nepouzdano(p)) {
+                cekanje = Cekanje.PotvrdaIspravkeAdrese(cek.broj, komanda.adresa)
+                govor.reci("Da li je tačno: ${komanda.adresa}? Reci da ili ne.")
+            } else {
+                cekanje = null
+                primeniIspravkuAdrese(cek.broj, komanda.adresa)
+            }
+        } else {
+            govor.reci("Nije jasno. Ponovite adresu.")
+        }
+    }
+
+    private fun primeniIspravkuAdrese(broj: Int, adresa: String) {
+        val izmenjena = red.promeniAdresu(broj, adresa)
+        if (izmenjena == null) {
+            govor.reci("Ne postoji vožnja $broj.")
+            return
+        }
+        val oznaka = smena?.oznaka
+        val sacuvano = oznaka != null && skladiste.azuriraj(oznaka, izmenjena)
+        if (sacuvano) {
+            govor.reci("Vožnja $broj, nova adresa ${izmenjena.adresa}")
+        } else {
+            govor.reci("Adresa vožnje $broj je promenjena, ali nije sačuvana. Proverite telefon.")
+        }
+    }
+
+    private fun obrisiVoznju(broj: Int) {
+        val voznja = red.voznja(broj)
+        if (voznja == null) {
+            govor.reci("Ne postoji vožnja $broj.")
+            return
+        }
+        val oznaka = smena?.oznaka
+        val obrisanoIzBaze = oznaka != null && skladiste.obrisi(oznaka, broj)
+        if (!obrisanoIzBaze) {
+            govor.reci("Vožnja $broj nije obrisana. Proverite telefon.")
+            return
+        }
+        red.obrisi(broj)
+        govor.reci("Vožnja $broj, ${voznja.adresa} je obrisana.")
     }
 
     private fun obradiCenu(cena: Cena, p: Prepoznato) {
@@ -160,6 +266,9 @@ class UpravljacVoznji(
             is Cekanje.PotvrdaAdrese -> dodajAdresu(cek.adresa, false)
             is Cekanje.PotvrdaDuplikata -> dodajAdresu(cek.adresa, true)
             is Cekanje.PotvrdaCene -> postaviCenu(cek.cena)
+            is Cekanje.PotvrdaBrisanja -> obrisiVoznju(cek.broj)
+            is Cekanje.PotvrdaIspravkeAdrese -> primeniIspravkuAdrese(cek.broj, cek.adresa)
+            is Cekanje.NovaAdresaZaIspravku -> {}
         }
     }
 
@@ -236,6 +345,7 @@ class UpravljacVoznji(
         const val TRAJANJE_CENE_MS: Long = 30_000L
         const val ZAOKRUZENO_NA: Int = 10
         private val DA_ODGOVORI = setOf("da", "tacno", "u redu", "ok", "okej", "upisi", "dodaj")
-        private val NE_ODGOVORI = setOf("ne", "netacno", "pogresno", "nemoj", "odbaci")
+        private val NE_ODGOVORI =
+            setOf("ne", "netacno", "pogresno", "nemoj", "odbaci", "odustani")
     }
 }
