@@ -46,10 +46,10 @@ class UpravljacVoznjiAdresaTest {
     }
 
     @Test
-    fun cena_seIgnorise_bezGlasa() {
+    fun cena_bezVoznji_javljaDaNemaVoznje() {
         reci("cena četiristo pedeset dinara")
         assertEquals(0, u.voznje.size)
-        assertTrue(govor.izgovoreno.isEmpty())
+        assertEquals("Nema vožnje bez cene.", govor.izgovoreno.last())
     }
 
     @Test
