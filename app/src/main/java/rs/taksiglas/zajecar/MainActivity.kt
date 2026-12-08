@@ -1,6 +1,7 @@
 package rs.taksiglas.zajecar
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -13,14 +14,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,9 +62,13 @@ class MainActivity : ComponentActivity() {
     private var voznje by mutableStateOf<List<Voznja>>(emptyList())
     private var govorOpis by mutableStateOf("")
     private var cekaCenu by mutableStateOf(false)
+    private var stalnoSlusanje by mutableStateOf(false)
 
     private var dozvolaVecTrazena = false
     private val glavna = Handler(Looper.getMainLooper())
+    private val postavke by lazy {
+        getSharedPreferences("taksi_glas_postavke", Context.MODE_PRIVATE)
+    }
     private lateinit var kontroler: SpeechController
     private lateinit var govor: AndroidGovor
     private var upravljac: UpravljacVoznji? = null
@@ -89,10 +98,16 @@ class MainActivity : ComponentActivity() {
             naGresku = { poslednjaGreska = it }
         )
 
+        stalnoSlusanje = postavke.getBoolean(KLJUC_STALNO, false)
+        kontroler.postaviStalno(stalnoSlusanje)
+
         govor = AndroidGovor(
             context = this,
             naPocetak = { kontroler.pauziraj() },
-            naKraj = { kontroler.nastavi() },
+            naKraj = {
+                val trebaOdgovor = upravljac?.let { it.cekaPotvrdu || it.cekaCenu } ?: false
+                kontroler.nastavi(trebaOdgovor)
+            },
             naOpis = { govorOpis = it }
         )
 
@@ -128,8 +143,11 @@ class MainActivity : ComponentActivity() {
                         voznje = voznje,
                         govorOpis = govorOpis,
                         cekaCenu = cekaCenu,
+                        stalnoSlusanje = stalnoSlusanje,
                         naDozvolu = { traziIliOtvoriPostavke() },
-                        naCenu = { pritisnutoDugmeCena() }
+                        naVoznju = { kontroler.slusajSada() },
+                        naCenu = { pritisnutoDugmeCena() },
+                        naStalno = { promeniStalno(it) }
                     )
                 }
             }
@@ -188,6 +206,13 @@ class MainActivity : ComponentActivity() {
             { cekaCenu = upravljac?.cekaCenu ?: false },
             UpravljacVoznji.TRAJANJE_CENE_MS + 1000L
         )
+        kontroler.slusajSada()
+    }
+
+    private fun promeniStalno(vrednost: Boolean) {
+        stalnoSlusanje = vrednost
+        postavke.edit().putBoolean(KLJUC_STALNO, vrednost).apply()
+        kontroler.postaviStalno(vrednost)
     }
 
     private fun traziIliOtvoriPostavke() {
@@ -201,6 +226,10 @@ class MainActivity : ComponentActivity() {
         } else {
             trazenjeDozvole.launch(Manifest.permission.RECORD_AUDIO)
         }
+    }
+
+    companion object {
+        private const val KLJUC_STALNO = "stalno_slusanje"
     }
 }
 
@@ -220,8 +249,11 @@ private fun Ekran(
     voznje: List<Voznja>,
     govorOpis: String,
     cekaCenu: Boolean,
+    stalnoSlusanje: Boolean,
     naDozvolu: () -> Unit,
-    naCenu: () -> Unit
+    naVoznju: () -> Unit,
+    naCenu: () -> Unit,
+    naStalno: (Boolean) -> Unit
 ) {
     val bojaIndikatora = when (stanje) {
         Stanje.MIRUJE -> Color(0xFF9E9E9E)
@@ -232,7 +264,8 @@ private fun Ekran(
     }
 
     val tekstStanja = when (stanje) {
-        Stanje.MIRUJE -> ""
+        Stanje.MIRUJE ->
+            if (stalnoSlusanje) "" else stringResource(R.string.status_pritisni)
         Stanje.SLUSA -> stringResource(R.string.status_slusam)
         Stanje.OBRADJUJE -> stringResource(R.string.status_obradjujem)
         Stanje.GOVORI -> stringResource(R.string.status_govorim)
@@ -282,7 +315,19 @@ private fun Ekran(
                 Text(text = stringResource(R.string.dugme_dozvola), fontSize = 20.sp)
             }
         } else {
-            Spacer(modifier = Modifier.height(16.dp))
+            if (!stalnoSlusanje) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = naVoznju,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(96.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
+                ) {
+                    Text(text = stringResource(R.string.dugme_voznja), fontSize = 32.sp)
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
             Button(
                 onClick = naCenu,
                 modifier = Modifier
@@ -299,6 +344,16 @@ private fun Ekran(
                     fontSize = 32.sp
                 )
             }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(text = stringResource(R.string.label_stalno), fontSize = 16.sp)
+            Spacer(modifier = Modifier.width(12.dp))
+            Switch(checked = stalnoSlusanje, onCheckedChange = naStalno)
         }
 
         Spacer(modifier = Modifier.height(24.dp))
