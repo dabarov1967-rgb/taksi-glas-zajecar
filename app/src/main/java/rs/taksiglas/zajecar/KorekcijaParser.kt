@@ -1,0 +1,101 @@
+package rs.taksiglas.zajecar
+
+sealed class Korekcija {
+    /** brojVoznje je prazan kad se menja cena poslednje vožnje kojoj je upisana cena. */
+    data class PromeniCenu(val iznos: Int, val brojVoznje: Int?) : Korekcija()
+
+    /** brojVoznje je prazan kad se briše poslednja vožnja. */
+    data class ObrisiVoznju(val brojVoznje: Int?) : Korekcija()
+
+    /** brojVoznje je prazan kad se ispravlja adresa poslednje vožnje. */
+    data class IspraviAdresu(val brojVoznje: Int?) : Korekcija()
+}
+
+object KorekcijaParser {
+
+    private val SAMO_CIFRE = Regex("^\\d+$")
+    private val GLAGOLI_IZMENE = setOf("promeni", "ispravi", "izmeni")
+    private val GLAGOLI_BRISANJA = setOf("obrisi", "izbrisi")
+    private val RECI_CENE = setOf("cenu", "cena")
+    private val RECI_VOZNJE = setOf("voznja", "voznje", "voznju")
+    private val RECI_VALUTE = setOf("dinara", "dinar", "din", "rsd")
+
+    /** Vraća ispravku ili null ako tekst nije jasna ispravka. */
+    fun razumi(tekst: String): Korekcija? {
+        val reci = KomandaParser.pripremi(tekst)
+            .split(" ")
+            .filter { it.isNotEmpty() }
+            .map { TekstLatinica.bezDijakritika(it) }
+        if (reci.size < 2) return null
+
+        val glagol = reci[0]
+        val druga = reci[1]
+        return when {
+            glagol in GLAGOLI_IZMENE && druga in RECI_CENE -> promeniCenu(reci.drop(2))
+            glagol in GLAGOLI_IZMENE &&
+                (druga == "adresu" || (druga == "poslednju" && reci.getOrNull(2) == "adresu")) ->
+                ispraviAdresu(reci.drop(1))
+            glagol in GLAGOLI_BRISANJA -> obrisiVoznju(reci.drop(1))
+            else -> null
+        }
+    }
+
+    private fun promeniCenu(reci: List<String>): Korekcija? {
+        var i = 0
+        var broj: Int? = null
+
+        if (i + 1 < reci.size && reci[i] in RECI_VOZNJE && SAMO_CIFRE.matches(reci[i + 1])) {
+            broj = reci[i + 1].toIntOrNull() ?: return null
+            i += 2
+        }
+        if (i < reci.size && reci[i] == "na") i++
+
+        if (i >= reci.size || !SAMO_CIFRE.matches(reci[i])) return null
+        val iznos = reci[i].toIntOrNull() ?: return null
+        i++
+        if (i < reci.size && reci[i] in RECI_VALUTE) i++
+        if (i != reci.size) return null
+
+        if (iznos < CenaParser.MIN_CENA || iznos > CenaParser.MAX_CENA) return null
+        return Korekcija.PromeniCenu(iznos, broj)
+    }
+
+    private fun ispraviAdresu(reci: List<String>): Korekcija? {
+        var i = 0
+        if (reci.getOrNull(i) == "poslednju") i++
+        if (reci.getOrNull(i) != "adresu") return null
+        i++
+
+        var broj: Int? = null
+        if (i + 1 < reci.size && reci[i] in RECI_VOZNJE && SAMO_CIFRE.matches(reci[i + 1])) {
+            broj = reci[i + 1].toIntOrNull() ?: return null
+            i += 2
+        }
+        if (i != reci.size) return null
+        return Korekcija.IspraviAdresu(broj)
+    }
+
+    private fun obrisiVoznju(reci: List<String>): Korekcija? {
+        var i = 0
+        var poslednju = false
+        if (reci.getOrNull(i) == "poslednju") {
+            poslednju = true
+            i++
+        }
+
+        val rec = reci.getOrNull(i)
+        if (rec == null || rec !in RECI_VOZNJE) return null
+        i++
+
+        var broj: Int? = null
+        if (i < reci.size && SAMO_CIFRE.matches(reci[i])) {
+            broj = reci[i].toIntOrNull() ?: return null
+            i++
+        }
+        if (i != reci.size) return null
+
+        if (!poslednju && broj == null) return null
+        if (poslednju && broj != null) return null
+        return Korekcija.ObrisiVoznju(broj)
+    }
+}
