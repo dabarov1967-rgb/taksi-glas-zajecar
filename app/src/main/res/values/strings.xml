@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Taksi glas Zaječar</string>
     <string name="ekran_naslov">TAKSI GLAS – ZAJEČAR</string>
-    <string name="ekran_podnaslov">Vožnje (faza 4)</string>
+    <string name="ekran_podnaslov">Vožnje i cene (faza 5)</string>
 
     <string name="status_slusam">Slušam…</string>
     <string name="status_obradjujem">Obrađujem…</string>
@@ -12,6 +12,8 @@
     <string name="status_nedostupno">Prepoznavanje govora nije dostupno na ovom telefonu</string>
 
     <string name="dugme_dozvola">Dozvoli mikrofon</string>
+    <string name="dugme_cena">CENA</string>
+    <string name="dugme_cena_ceka">Čekam cenu…</string>
 
     <string name="label_voznje">Vožnji u smeni:</string>
     <string name="label_ukupno">Ukupno:</string>
