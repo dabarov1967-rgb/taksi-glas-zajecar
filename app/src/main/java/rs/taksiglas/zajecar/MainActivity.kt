@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,8 +56,10 @@ class MainActivity : ComponentActivity() {
     private var offlineServis by mutableStateOf(false)
     private var voznje by mutableStateOf<List<Voznja>>(emptyList())
     private var govorOpis by mutableStateOf("")
+    private var cekaCenu by mutableStateOf(false)
 
     private var dozvolaVecTrazena = false
+    private val glavna = Handler(Looper.getMainLooper())
     private lateinit var kontroler: SpeechController
     private lateinit var govor: AndroidGovor
     private var upravljac: UpravljacVoznji? = null
@@ -95,7 +101,12 @@ class MainActivity : ComponentActivity() {
                 govor = govor,
                 skladiste = SkladisteSqlite(this),
                 sat = { System.currentTimeMillis() },
-                naPromena = { upravljac?.let { voznje = it.voznje } }
+                naPromena = {
+                    upravljac?.let {
+                        voznje = it.voznje
+                        cekaCenu = it.cekaCenu
+                    }
+                }
             )
             upravljac = novi
             voznje = novi.voznje
@@ -116,7 +127,9 @@ class MainActivity : ComponentActivity() {
                         offlineServis = offlineServis,
                         voznje = voznje,
                         govorOpis = govorOpis,
-                        naDozvolu = { traziIliOtvoriPostavke() }
+                        cekaCenu = cekaCenu,
+                        naDozvolu = { traziIliOtvoriPostavke() },
+                        naCenu = { pritisnutoDugmeCena() }
                     )
                 }
             }
@@ -146,6 +159,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        glavna.removeCallbacksAndMessages(null)
         kontroler.zaustavi()
         govor.ugasi()
         super.onDestroy()
@@ -158,6 +172,22 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) {
             poslednjaGreska = "Greška u obradi: ${e.message}"
         }
+    }
+
+    /** Dugme CENA: sledeći izgovoreni iznos je cena najstarije vožnje bez cene. */
+    private fun pritisnutoDugmeCena() {
+        val u = upravljac ?: return
+        try {
+            u.pocniCenu()
+        } catch (e: Exception) {
+            poslednjaGreska = "Greška: ${e.message}"
+        }
+        cekaCenu = u.cekaCenu
+        glavna.removeCallbacksAndMessages(null)
+        glavna.postDelayed(
+            { cekaCenu = upravljac?.cekaCenu ?: false },
+            UpravljacVoznji.TRAJANJE_CENE_MS + 1000L
+        )
     }
 
     private fun traziIliOtvoriPostavke() {
@@ -189,7 +219,9 @@ private fun Ekran(
     offlineServis: Boolean,
     voznje: List<Voznja>,
     govorOpis: String,
-    naDozvolu: () -> Unit
+    cekaCenu: Boolean,
+    naDozvolu: () -> Unit,
+    naCenu: () -> Unit
 ) {
     val bojaIndikatora = when (stanje) {
         Stanje.MIRUJE -> Color(0xFF9E9E9E)
@@ -248,6 +280,24 @@ private fun Ekran(
             Spacer(modifier = Modifier.height(16.dp))
             Button(onClick = naDozvolu) {
                 Text(text = stringResource(R.string.dugme_dozvola), fontSize = 20.sp)
+            }
+        } else {
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(
+                onClick = naCenu,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(96.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (cekaCenu) Color(0xFFF57C00) else Color(0xFF1565C0)
+                )
+            ) {
+                Text(
+                    text = stringResource(
+                        if (cekaCenu) R.string.dugme_cena_ceka else R.string.dugme_cena
+                    ),
+                    fontSize = 32.sp
+                )
             }
         }
 
