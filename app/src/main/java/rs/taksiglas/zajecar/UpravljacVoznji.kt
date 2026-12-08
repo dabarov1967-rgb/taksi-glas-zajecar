@@ -11,6 +11,7 @@ interface Govor {
 interface Skladiste {
     fun ucitaj(oznakaSmene: String): List<Voznja>
     fun dodaj(oznakaSmene: String, voznja: Voznja): Boolean
+    fun azuriraj(oznakaSmene: String, voznja: Voznja): Boolean
     fun ucitajSmenu(): SmenaStanje?
     fun sacuvajSmenu(smena: SmenaStanje?)
 }
@@ -26,6 +27,7 @@ class UpravljacVoznji(
     private sealed class Cekanje {
         data class PotvrdaAdrese(val adresa: String) : Cekanje()
         data class PotvrdaDuplikata(val adresa: String) : Cekanje()
+        data class PotvrdaCene(val cena: Cena) : Cekanje()
     }
 
     private enum class Odgovor { DA, NE, NIJE_ODGOVOR }
@@ -34,10 +36,28 @@ class UpravljacVoznji(
     private var red: RedVoznji =
         RedVoznji(smena?.let { skladiste.ucitaj(it.oznaka) } ?: emptyList())
     private var cekanje: Cekanje? = null
+    private var cekamCenu = false
+    private var cenaTrazenaU = 0L
 
     val voznje: List<Voznja> get() = red.sve()
     val oznakaSmene: String? get() = smena?.oznaka
     val cekaPotvrdu: Boolean get() = cekanje != null
+
+    /** Tačno dok je pritisnuto dugme za cenu i nije isteklo 30 sekundi. */
+    val cekaCenu: Boolean get() = cekamCenu && sat() - cenaTrazenaU <= TRAJANJE_CENE_MS
+
+    /** Poziva se kad se pritisne dugme za cenu: sledeći izgovoreni iznos je cena. */
+    fun pocniCenu() {
+        cekanje = null
+        if (red.sve().none { it.cena == null }) {
+            cekamCenu = false
+            govor.reci("Nema vožnje bez cene.")
+        } else {
+            cekamCenu = true
+            cenaTrazenaU = sat()
+        }
+        naPromena()
+    }
 
     /** Poziva se kad prepoznavač govora vrati rezultat. */
     fun naRezultat(p: Prepoznato) {
@@ -53,7 +73,12 @@ class UpravljacVoznji(
                     govor.reci("U redu, odbačeno.")
                 }
                 Odgovor.NIJE_ODGOVOR -> {
-                    if (KomandaParser.razumi(p.tekst) is Komanda.NovaAdresa) {
+                    val novaCena =
+                        if (cek is Cekanje.PotvrdaCene) CenaParser.razumi(p.tekst, true) else null
+                    if (novaCena != null) {
+                        cekanje = null
+                        obradiCenu(novaCena, p)
+                    } else if (KomandaParser.razumi(p.tekst) is Komanda.NovaAdresa) {
                         cekanje = null
                         obradiKomandu(p)
                     } else {
@@ -68,6 +93,13 @@ class UpravljacVoznji(
     }
 
     private fun obradiKomandu(p: Prepoznato) {
+        val cenaAktivna = cekaCenu
+        val cena = CenaParser.razumi(p.tekst, cenaAktivna)
+        if (cena != null) {
+            obradiCenu(cena, p)
+            return
+        }
+
         when (val komanda = KomandaParser.razumi(p.tekst)) {
             is Komanda.NovaAdresa -> {
                 if (nepouzdano(p)) {
@@ -80,8 +112,46 @@ class UpravljacVoznji(
             is Komanda.Nepoznata -> {
                 if (liciNaNovuAdresu(p.tekst)) {
                     govor.reci("Nije jasno. Ponovite adresu.")
+                } else if (liciNaCenu(p.tekst) || cenaAktivna) {
+                    govor.reci("Nije jasno. Ponovite cenu.")
                 }
             }
+        }
+    }
+
+    private fun obradiCenu(cena: Cena, p: Prepoznato) {
+        val sumnjivo = nepouzdano(p) || cena.iznos % ZAOKRUZENO_NA != 0
+        if (sumnjivo) {
+            cekanje = Cekanje.PotvrdaCene(cena)
+            val zaVoznju = cena.brojVoznje?.let { " za vožnju $it" } ?: ""
+            govor.reci("Da li je cena ${cena.iznos} dinara$zaVoznju? Reci da ili ne.")
+        } else {
+            postaviCenu(cena)
+        }
+    }
+
+    private fun postaviCenu(cena: Cena) {
+        cekamCenu = false
+        when (val rezultat = red.postaviCenu(cena.iznos, cena.brojVoznje, sat())) {
+            is CenaRezultat.Postavljena -> {
+                val voznja = rezultat.voznja
+                val oznaka = smena?.oznaka
+                val sacuvano = oznaka != null && skladiste.azuriraj(oznaka, voznja)
+                if (!sacuvano) {
+                    govor.reci(
+                        "Cena za vožnju ${voznja.broj} je upisana, ali nije sačuvana. Proverite telefon."
+                    )
+                } else if (rezultat.prethodnaCena == null) {
+                    govor.reci("Vožnja ${voznja.broj}, ${voznja.adresa}, ${cena.iznos} dinara")
+                } else {
+                    govor.reci(
+                        "Vožnja ${voznja.broj}, cena promenjena sa ${rezultat.prethodnaCena} " +
+                            "na ${cena.iznos} dinara."
+                    )
+                }
+            }
+            is CenaRezultat.NemaVoznjeBezCene -> govor.reci("Nema vožnje bez cene.")
+            is CenaRezultat.NepostojecaVoznja -> govor.reci("Ne postoji vožnja ${rezultat.broj}.")
         }
     }
 
@@ -89,10 +159,12 @@ class UpravljacVoznji(
         when (cek) {
             is Cekanje.PotvrdaAdrese -> dodajAdresu(cek.adresa, false)
             is Cekanje.PotvrdaDuplikata -> dodajAdresu(cek.adresa, true)
+            is Cekanje.PotvrdaCene -> postaviCenu(cek.cena)
         }
     }
 
     private fun dodajAdresu(adresa: String, ipak: Boolean) {
+        cekamCenu = false
         val sada = sat()
         val trenutna = smena
         val potrebna = SmenaPravilo.zaNovuVoznju(trenutna, sada, zona)
@@ -129,12 +201,21 @@ class UpravljacVoznji(
         return pouzdanost < PRAG_POUZDANOSTI
     }
 
-    private fun liciNaNovuAdresu(tekst: String): Boolean {
+    private fun prvaRec(tekst: String): String? {
         val prva = KomandaParser.pripremi(tekst)
             .split(" ")
             .firstOrNull { it.isNotEmpty() }
-            ?: return false
-        return TekstLatinica.bezDijakritika(prva).startsWith("nov")
+            ?: return null
+        return TekstLatinica.bezDijakritika(prva)
+    }
+
+    private fun liciNaNovuAdresu(tekst: String): Boolean {
+        return prvaRec(tekst)?.startsWith("nov") ?: false
+    }
+
+    private fun liciNaCenu(tekst: String): Boolean {
+        val prva = prvaRec(tekst)
+        return prva == "cena" || prva == "cenu"
     }
 
     private fun odgovor(tekst: String): Odgovor {
@@ -152,6 +233,8 @@ class UpravljacVoznji(
 
     companion object {
         const val PRAG_POUZDANOSTI: Float = 0.75f
+        const val TRAJANJE_CENE_MS: Long = 30_000L
+        const val ZAOKRUZENO_NA: Int = 10
         private val DA_ODGOVORI = setOf("da", "tacno", "u redu", "ok", "okej", "upisi", "dodaj")
         private val NE_ODGOVORI = setOf("ne", "netacno", "pogresno", "nemoj", "odbaci")
     }
