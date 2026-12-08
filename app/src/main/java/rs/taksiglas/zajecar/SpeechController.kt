@@ -29,6 +29,7 @@ class SpeechController(
     private var recognizer: SpeechRecognizer? = null
     private var aktivan = false
     private var pauzirano = false
+    private var stalno = false
     private var brojGresaka = 0
 
     fun pocni() {
@@ -47,10 +48,10 @@ class SpeechController(
             naStanje(Stanje.NEDOSTUPNO)
             return
         }
-        if (pauzirano) {
-            naStanje(Stanje.GOVORI)
-        } else {
-            slusaj()
+        when {
+            pauzirano -> naStanje(Stanje.GOVORI)
+            stalno -> slusaj()
+            else -> naStanje(Stanje.MIRUJE)
         }
     }
 
@@ -61,6 +62,35 @@ class SpeechController(
         recognizer?.destroy()
         recognizer = null
         naStanje(Stanje.MIRUJE)
+    }
+
+    /** Stalno slušanje (uključeno) ili slušanje samo posle pritiska na dugme (isključeno). */
+    fun postaviStalno(vrednost: Boolean) {
+        stalno = vrednost
+        if (!aktivan) return
+        if (vrednost) {
+            if (!pauzirano) zakazi(300L)
+        } else {
+            handler.removeCallbacksAndMessages(null)
+            try {
+                recognizer?.cancel()
+            } catch (e: Exception) {
+                // Nije bitno: slušanje se ionako više ne nastavlja samo od sebe.
+            }
+            if (!pauzirano) naStanje(Stanje.MIRUJE)
+        }
+    }
+
+    /** Pritisak na dugme: sluša jednu rečenicu (kad nije uključeno stalno slušanje). */
+    fun slusajSada() {
+        if (!aktivan || pauzirano || stalno) return
+        try {
+            recognizer?.cancel()
+        } catch (e: Exception) {
+            // Ako nema šta da se otkaže, nastavljamo dalje.
+        }
+        brojGresaka = 0
+        zakazi(150L)
     }
 
     /** Pauzira slušanje dok telefon govori, da ne čuje sam sebe. */
@@ -75,10 +105,18 @@ class SpeechController(
         if (aktivan) naStanje(Stanje.GOVORI)
     }
 
-    /** Nastavlja slušanje kad telefon završi sa govorom. */
-    fun nastavi() {
+    /**
+     * Nastavlja posle govora telefona. Kad stalno slušanje nije uključeno,
+     * sluša se ponovo samo ako je potreban odgovor (forsiraj = true).
+     */
+    fun nastavi(forsiraj: Boolean = false) {
         pauzirano = false
-        if (aktivan) zakazi(600L)
+        if (!aktivan) return
+        if (stalno || forsiraj) {
+            zakazi(600L)
+        } else {
+            naStanje(Stanje.MIRUJE)
+        }
     }
 
     private fun napraviRecognizer() {
@@ -117,8 +155,10 @@ class SpeechController(
         } catch (e: Exception) {
             naGresku("Greška pri slušanju: ${e.message}")
             naStanje(Stanje.GRESKA)
-            brojGresaka++
-            zakazi(kasnjenje(), true)
+            if (stalno) {
+                brojGresaka++
+                zakazi(kasnjenje(), true)
+            }
         }
     }
 
@@ -135,7 +175,7 @@ class SpeechController(
             } catch (e: Exception) {
                 naGresku("Greška pri ponovnom pokretanju: ${e.message}")
                 naStanje(Stanje.GRESKA)
-                zakazi(5000L, true)
+                if (stalno) zakazi(5000L, true)
             }
         }, kasnjenjeMs)
     }
@@ -183,12 +223,16 @@ class SpeechController(
 
     override fun onError(error: Int) {
         if (!aktivan || pauzirano) return
+        if (!stalno && error == SpeechRecognizer.ERROR_CLIENT) {
+            naStanje(Stanje.MIRUJE)
+            return
+        }
         naGresku("Greška $error: ${opisGreske(error)}")
         when (error) {
             SpeechRecognizer.ERROR_NO_MATCH,
             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
                 brojGresaka = 0
-                zakazi(300L)
+                if (stalno) zakazi(300L) else naStanje(Stanje.MIRUJE)
             }
             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
                 zaustaviZbogGreske(Stanje.BEZ_DOZVOLE)
@@ -197,8 +241,16 @@ class SpeechController(
                 zaustaviZbogGreske(Stanje.NEDOSTUPNO)
             else -> {
                 naStanje(Stanje.GRESKA)
-                brojGresaka++
-                zakazi(kasnjenje(), true)
+                if (stalno) {
+                    brojGresaka++
+                    zakazi(kasnjenje(), true)
+                } else {
+                    try {
+                        napraviRecognizer()
+                    } catch (e: Exception) {
+                        naGresku("Greška pri obnavljanju prepoznavača: ${e.message}")
+                    }
+                }
             }
         }
     }
@@ -217,7 +269,11 @@ class SpeechController(
                 )
             )
         }
-        zakazi(300L)
+        if (stalno) {
+            zakazi(300L)
+        } else if (!pauzirano) {
+            naStanje(Stanje.MIRUJE)
+        }
     }
 
     override fun onPartialResults(partialResults: Bundle?) {}
