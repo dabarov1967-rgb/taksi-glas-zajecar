@@ -13,11 +13,20 @@ sealed class DodavanjeRezultat {
     data class MoguciDuplikat(val postojeca: Voznja) : DodavanjeRezultat()
 }
 
+sealed class CenaRezultat {
+    /** prethodnaCena je prazna kad je to prva cena vožnje, a popunjena kad se cena ispravlja. */
+    data class Postavljena(val voznja: Voznja, val prethodnaCena: Int?) : CenaRezultat()
+    object NemaVoznjeBezCene : CenaRezultat()
+    data class NepostojecaVoznja(val broj: Int) : CenaRezultat()
+}
+
 class RedVoznji(pocetne: List<Voznja> = emptyList()) {
 
     private val lista: MutableList<Voznja> = pocetne.sortedBy { it.broj }.toMutableList()
 
     fun sve(): List<Voznja> = lista.toList()
+
+    fun voznja(broj: Int): Voznja? = lista.firstOrNull { it.broj == broj }
 
     fun sledeciBroj(): Int = (lista.maxOfOrNull { it.broj } ?: 0) + 1
 
@@ -46,6 +55,37 @@ class RedVoznji(pocetne: List<Voznja> = emptyList()) {
         )
         lista.add(nova)
         return DodavanjeRezultat.Dodata(nova)
+    }
+
+    /**
+     * Upisuje cenu.
+     * Bez broja vožnje: najstarija vožnja koja još nema cenu.
+     * Sa brojem vožnje: baš ta vožnja (ako već ima cenu, to je ispravka).
+     * Vreme završetka se upisuje samo kad vožnja još nema vreme završetka.
+     */
+    fun postaviCenu(iznos: Int, broj: Int?, vreme: Long): CenaRezultat {
+        require(iznos > 0) { "Cena mora biti veća od nule" }
+
+        val indeks = if (broj == null) {
+            lista.indexOfFirst { it.cena == null }
+        } else {
+            lista.indexOfFirst { it.broj == broj }
+        }
+        if (indeks < 0) {
+            return if (broj == null) {
+                CenaRezultat.NemaVoznjeBezCene
+            } else {
+                CenaRezultat.NepostojecaVoznja(broj)
+            }
+        }
+
+        val stara = lista[indeks]
+        val nova = stara.copy(
+            cena = iznos,
+            vremeZavrsetka = stara.vremeZavrsetka ?: vreme
+        )
+        lista[indeks] = nova
+        return CenaRezultat.Postavljena(nova, stara.cena)
     }
 
     private fun istaAdresa(a: String, b: String): Boolean {
