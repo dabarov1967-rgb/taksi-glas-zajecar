@@ -7,13 +7,16 @@
     <string name="status_slusam">Slušam…</string>
     <string name="status_obradjujem">Obrađujem…</string>
     <string name="status_govorim">Govorim…</string>
+    <string name="status_pritisni">Pritisni VOŽNJA ili CENA</string>
     <string name="status_greska">Greška mikrofona, pokušavam ponovo…</string>
     <string name="status_bez_dozvole">Potrebna je dozvola za mikrofon</string>
     <string name="status_nedostupno">Prepoznavanje govora nije dostupno na ovom telefonu</string>
 
     <string name="dugme_dozvola">Dozvoli mikrofon</string>
+    <string name="dugme_voznja">VOŽNJA</string>
     <string name="dugme_cena">CENA</string>
     <string name="dugme_cena_ceka">Čekam cenu…</string>
+    <string name="label_stalno">Stalno slušanje (više pištanja)</string>
 
     <string name="label_voznje">Vožnji u smeni:</string>
     <string name="label_ukupno">Ukupno:</string>
