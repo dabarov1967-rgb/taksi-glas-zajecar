@@ -64,6 +64,16 @@ class VoznjaBaza(context: Context) :
         return promenjeno == 1
     }
 
+    /** Briše vožnju. Vraća false ako vožnja ne postoji. */
+    fun obrisi(radniDan: String, broj: Int): Boolean {
+        val obrisano = writableDatabase.delete(
+            TABELA,
+            "radni_dan = ? AND broj = ?",
+            arrayOf(radniDan, broj.toString())
+        )
+        return obrisano == 1
+    }
+
     /** Vraća sve vožnje jedne smene, od najmanjeg broja. */
     fun ucitaj(radniDan: String): List<Voznja> {
         val rezultat = ArrayList<Voznja>()
