@@ -39,6 +39,12 @@ class LazniSkladiste : Skladiste {
         return true
     }
 
+    override fun obrisi(oznakaSmene: String, broj: Int): Boolean {
+        if (odbijUpis) return false
+        val lista = voznje[oznakaSmene] ?: return false
+        return lista.removeAll { it.broj == broj }
+    }
+
     override fun ucitajSmenu(): SmenaStanje? = trenutnaSmena
 
     override fun sacuvajSmenu(smena: SmenaStanje?) {
