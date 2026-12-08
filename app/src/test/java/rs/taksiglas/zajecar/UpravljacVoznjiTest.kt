@@ -30,6 +30,15 @@ class LazniSkladiste : Skladiste {
         return true
     }
 
+    override fun azuriraj(oznakaSmene: String, voznja: Voznja): Boolean {
+        if (odbijUpis) return false
+        val lista = voznje[oznakaSmene] ?: return false
+        val indeks = lista.indexOfFirst { it.broj == voznja.broj }
+        if (indeks < 0) return false
+        lista[indeks] = voznja
+        return true
+    }
+
     override fun ucitajSmenu(): SmenaStanje? = trenutnaSmena
 
     override fun sacuvajSmenu(smena: SmenaStanje?) {
