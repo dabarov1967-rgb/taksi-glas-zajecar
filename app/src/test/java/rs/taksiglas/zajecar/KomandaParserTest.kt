@@ -12,6 +12,11 @@ class KomandaParserTest {
         return (komanda as Komanda.NovaAdresa).adresa
     }
 
+    private fun nepoznata(tekst: String) {
+        val komanda = KomandaParser.razumi(tekst)
+        assertTrue("Očekivana je Nepoznata, a dobijeno: $komanda", komanda is Komanda.Nepoznata)
+    }
+
     @Test
     fun novaAdresa_brojRecima() {
         assertEquals("Kralja Petra 15", adresa("Nova adresa Kralja Petra petnaest"))
@@ -79,27 +84,101 @@ class KomandaParserTest {
     }
 
     @Test
+    fun novaAdresa_saReciUlica() {
+        assertEquals("Durmitorska 62", adresa("nova adresa ulica durmitorska 62"))
+    }
+
+    // ---- sama adresa, bez reči "nova adresa" ----
+
+    @Test
+    fun samaAdresa_brojRecima() {
+        assertEquals("Kralja Petra 15", adresa("Kralja Petra petnaest"))
+    }
+
+    @Test
+    fun samaAdresa_saReciUlica() {
+        assertEquals("Durmitorska 62", adresa("ulica Durmitorska 62"))
+    }
+
+    @Test
+    fun samaAdresa_slovoPosleBroja() {
+        assertEquals("Nikole Pašića 24A", adresa("Nikole Pašića dvadeset četiri a"))
+    }
+
+    @Test
+    fun samaAdresa_bb() {
+        assertEquals("Bulevar Oslobođenja BB", adresa("bulevar oslobođenja bb"))
+    }
+
+    // ---- ovo ne sme da postane adresa ----
+
+    @Test
     fun nepoznata_cena() {
-        assertTrue(KomandaParser.razumi("cena 450 dinara") is Komanda.Nepoznata)
+        nepoznata("cena 450 dinara")
+    }
+
+    @Test
+    fun nepoznata_cenaBezDinara() {
+        nepoznata("cena 450")
+    }
+
+    @Test
+    fun nepoznata_promeniCenu() {
+        nepoznata("promeni cenu na petsto")
+    }
+
+    @Test
+    fun nepoznata_samoIznos() {
+        nepoznata("petsto dinara")
+    }
+
+    @Test
+    fun nepoznata_samoBrojRecima() {
+        nepoznata("četiristo pedeset")
+    }
+
+    @Test
+    fun nepoznata_voznjaIBroj() {
+        nepoznata("vožnja tri četiristo pedeset")
+    }
+
+    @Test
+    fun nepoznata_obicanRazgovor() {
+        nepoznata("dobar dan svima")
+    }
+
+    @Test
+    fun nepoznata_ulicaBezBroja() {
+        nepoznata("kralja petra")
+    }
+
+    @Test
+    fun nepoznata_obrisi() {
+        nepoznata("obriši poslednju vožnju")
     }
 
     @Test
     fun nepoznata_samoNovaAdresa() {
-        assertTrue(KomandaParser.razumi("nova adresa") is Komanda.Nepoznata)
+        nepoznata("nova adresa")
     }
 
     @Test
     fun nepoznata_jednaRec() {
-        assertTrue(KomandaParser.razumi("nova") is Komanda.Nepoznata)
+        nepoznata("nova")
     }
 
     @Test
     fun nepoznata_samoBroj() {
-        assertTrue(KomandaParser.razumi("nova adresa petnaest") is Komanda.Nepoznata)
+        nepoznata("nova adresa petnaest")
+    }
+
+    @Test
+    fun nepoznata_samoUlicaIBroj() {
+        nepoznata("ulica 5")
     }
 
     @Test
     fun nepoznata_praznoOdgovor() {
-        assertTrue(KomandaParser.razumi("") is Komanda.Nepoznata)
+        nepoznata("")
     }
 }
