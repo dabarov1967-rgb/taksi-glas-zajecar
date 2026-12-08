@@ -14,6 +14,9 @@ class SkladisteSqlite(context: Context) : Skladiste {
     override fun dodaj(oznakaSmene: String, voznja: Voznja): Boolean =
         baza.dodaj(oznakaSmene, voznja)
 
+    override fun azuriraj(oznakaSmene: String, voznja: Voznja): Boolean =
+        baza.azuriraj(oznakaSmene, voznja)
+
     override fun ucitajSmenu(): SmenaStanje? {
         val oznaka = postavke.getString(KLJUC_OZNAKA, null) ?: return null
         if (!postavke.contains(KLJUC_POCETAK)) return null
