@@ -9,7 +9,12 @@ object KomandaParser {
 
     private val SAMO_CIFRE = Regex("^\\d+$")
     private val CIFRE_I_SLOVO = Regex("^\\d+[a-z]$")
+    private val SLOVO_I_CIFRE = Regex("^[a-z]-?\\d+$")
     private val JEDNO_SLOVO = Regex("^[a-z]$")
+
+    /** Prva reč komande za novu vožnju: "nova adresa ..." ili "nova vožnja ...". */
+    private val PRVE_RECI_NOVE_VOZNJE = setOf("nova", "novu")
+    private val DRUGE_RECI_NOVE_VOZNJE = setOf("adresa", "adresu", "voznja", "voznju")
 
     /** Reči koje se ne mogu naći u običnoj adresi (cena i druge komande). */
     private val RECI_KOMANDI = setOf(
@@ -35,13 +40,36 @@ object KomandaParser {
         val prva = TekstLatinica.bezDijakritika(reci[0])
         val druga = TekstLatinica.bezDijakritika(reci[1])
 
-        if (prva == "nova" && (druga == "adresa" || druga == "adresu")) {
+        if (prva in PRVE_RECI_NOVE_VOZNJE && druga in DRUGE_RECI_NOVE_VOZNJE) {
             return napraviNovuAdresu(reci.drop(2))
         }
         if (liciNaSamuAdresu(reci)) {
             return napraviNovuAdresu(reci)
         }
         return Komanda.Nepoznata("komanda nije prepoznata")
+    }
+
+    /**
+     * Tekst posle pritiska na dugme VOŽNJA: sve što nije komanda ili cena smatra se adresom,
+     * i kad nema kućnog broja (npr. samo "Avnoj").
+     */
+    fun kaoAdresu(tekst: String): Komanda {
+        val reci = pripremi(tekst)
+            .split(" ")
+            .filter { rec -> rec.any { c -> c.isLetterOrDigit() } }
+
+        if (reci.isEmpty() || reci.size > 6) return Komanda.Nepoznata("neodgovarajuca duzina")
+
+        val mala = reci.map { TekstLatinica.bezDijakritika(it) }
+        if (mala.any { it in RECI_KOMANDI }) return Komanda.Nepoznata("komanda")
+        if (mala[0] in PRVE_RECI_NOVE_VOZNJE) return Komanda.Nepoznata("nepotpuna komanda")
+
+        val imaNaziv = reci.any { rec ->
+            rec.length >= 3 && rec.all { c -> c.isLetter() || c == '-' }
+        }
+        if (!imaNaziv) return Komanda.Nepoznata("adresa nema naziv ulice")
+
+        return napraviNovuAdresu(reci)
     }
 
     /** Sama adresa bez reči "nova adresa": mora da se završava kućnim brojem. */
@@ -55,15 +83,18 @@ object KomandaParser {
         val krajJeKucniBroj =
             SAMO_CIFRE.matches(poslednja) ||
                 CIFRE_I_SLOVO.matches(poslednja) ||
+                SLOVO_I_CIFRE.matches(poslednja) ||
                 poslednja == "bb" ||
-                (SAMO_CIFRE.matches(prethodna) && JEDNO_SLOVO.matches(poslednja))
+                (SAMO_CIFRE.matches(prethodna) && JEDNO_SLOVO.matches(poslednja)) ||
+                (JEDNO_SLOVO.matches(prethodna) && SAMO_CIFRE.matches(poslednja))
         if (!krajJeKucniBroj) return false
 
         return mala.any { rec ->
             rec.length >= 2 &&
                 rec != "bb" &&
                 rec.any { c -> c.isLetter() } &&
-                !CIFRE_I_SLOVO.matches(rec)
+                !CIFRE_I_SLOVO.matches(rec) &&
+                !SLOVO_I_CIFRE.matches(rec)
         }
     }
 
@@ -92,14 +123,25 @@ object KomandaParser {
             val slovoPosleBroja = SAMO_CIFRE.matches(rec) &&
                 i + 2 == bezBroj.size &&
                 JEDNO_SLOVO.matches(bezBroj[i + 1].lowercase())
+            val slovoPreBroja = JEDNO_SLOVO.matches(mala) &&
+                i + 2 == bezBroj.size &&
+                SAMO_CIFRE.matches(bezBroj[i + 1])
 
             when {
                 slovoPosleBroja -> {
                     izlaz.add(rec + bezBroj[i + 1].uppercase())
                     i += 2
                 }
+                slovoPreBroja -> {
+                    izlaz.add(mala.uppercase() + bezBroj[i + 1])
+                    i += 2
+                }
                 CIFRE_I_SLOVO.matches(mala) -> {
                     izlaz.add(mala.dropLast(1) + mala.last().uppercaseChar())
+                    i++
+                }
+                SLOVO_I_CIFRE.matches(mala) -> {
+                    izlaz.add(mala.replace("-", "").uppercase())
                     i++
                 }
                 mala == "bb" && poslednja -> {
