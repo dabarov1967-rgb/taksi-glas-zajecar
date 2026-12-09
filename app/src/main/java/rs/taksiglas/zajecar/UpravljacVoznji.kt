@@ -137,21 +137,32 @@ class UpravljacVoznji(
         }
 
         when (val komanda = KomandaParser.razumi(p.tekst)) {
-            is Komanda.NovaAdresa -> {
-                if (nepouzdano(p)) {
-                    cekanje = Cekanje.PotvrdaAdrese(komanda.adresa)
-                    govor.reci("Da li je tačno: ${komanda.adresa}? Reci da ili ne.")
-                } else {
-                    dodajAdresu(komanda.adresa, false)
-                }
-            }
+            is Komanda.NovaAdresa -> primiAdresu(komanda.adresa, p)
             is Komanda.Nepoznata -> {
-                if (liciNaNovuAdresu(p.tekst)) {
+                if (p.izDugmeta && !cenaAktivna) {
+                    // Pritisnuto je dugme VOŽNJA: sve što nije komanda ili cena je adresa,
+                    // pa i kad nema kućnog broja.
+                    val kaoAdresa = KomandaParser.kaoAdresu(p.tekst)
+                    if (kaoAdresa is Komanda.NovaAdresa) {
+                        primiAdresu(kaoAdresa.adresa, p)
+                    } else {
+                        govor.reci("Nije jasno. Ponovite adresu.")
+                    }
+                } else if (liciNaNovuAdresu(p.tekst)) {
                     govor.reci("Nije jasno. Ponovite adresu.")
                 } else if (liciNaCenu(p.tekst) || cenaAktivna) {
                     govor.reci("Nije jasno. Ponovite cenu.")
                 }
             }
+        }
+    }
+
+    private fun primiAdresu(adresa: String, p: Prepoznato) {
+        if (nepouzdano(p)) {
+            cekanje = Cekanje.PotvrdaAdrese(adresa)
+            govor.reci("Da li je tačno: $adresa? Reci da ili ne.")
+        } else {
+            dodajAdresu(adresa, false)
         }
     }
 
