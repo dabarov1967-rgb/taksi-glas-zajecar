@@ -9,6 +9,9 @@ sealed class Korekcija {
 
     /** brojVoznje je prazan kad se ispravlja adresa poslednje vožnje. */
     data class IspraviAdresu(val brojVoznje: Int?) : Korekcija()
+
+    /** brojVoznje je prazan kad se menja kraj vožnje kojoj je cena poslednja upisana. */
+    data class PromeniKraj(val brojVoznje: Int?, val sat: Int, val minut: Int) : Korekcija()
 }
 
 object KorekcijaParser {
@@ -35,10 +38,16 @@ object KorekcijaParser {
             glagol in GLAGOLI_IZMENE &&
                 (druga == "adresu" || (druga == "poslednju" && reci.getOrNull(2) == "adresu")) ->
                 ispraviAdresu(reci.drop(1))
+            glagol in GLAGOLI_IZMENE && (druga == "kraj" || druga == "zavrsetak") ->
+                promeniKraj(reci.drop(2))
+            glagol in GLAGOLI_IZMENE && druga == "vreme" && reci.getOrNull(2) == "zavrsetka" ->
+                promeniKraj(reci.drop(3))
             glagol in GLAGOLI_BRISANJA -> obrisiVoznju(reci.drop(1))
             else -> null
         }
     }
+
+    private fun jeVoznja(rec: String?): Boolean = rec != null && rec in RECI_VOZNJE
 
     private fun promeniCenu(reci: List<String>): Korekcija? {
         var i = 0
@@ -58,6 +67,23 @@ object KorekcijaParser {
 
         if (iznos < CenaParser.MIN_CENA || iznos > CenaParser.MAX_CENA) return null
         return Korekcija.PromeniCenu(iznos, broj)
+    }
+
+    private fun promeniKraj(reci: List<String>): Korekcija? {
+        var i = 0
+        var broj: Int? = null
+
+        if (reci.getOrNull(i) == "poslednje") {
+            i++
+            if (jeVoznja(reci.getOrNull(i))) i++
+        } else if (i + 1 < reci.size && reci[i] in RECI_VOZNJE && SAMO_CIFRE.matches(reci[i + 1])) {
+            broj = reci[i + 1].toIntOrNull() ?: return null
+            i += 2
+        }
+        if (reci.getOrNull(i) == "na") i++
+
+        val vreme = VremeZavrsetka.izReci(reci.drop(i)) ?: return null
+        return Korekcija.PromeniKraj(broj, vreme.sat, vreme.minut)
     }
 
     private fun ispraviAdresu(reci: List<String>): Korekcija? {
