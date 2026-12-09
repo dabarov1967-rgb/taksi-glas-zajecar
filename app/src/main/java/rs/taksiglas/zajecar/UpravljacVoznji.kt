@@ -32,6 +32,7 @@ class UpravljacVoznji(
         data class PotvrdaBrisanja(val broj: Int) : Cekanje()
         data class NovaAdresaZaIspravku(val broj: Int) : Cekanje()
         data class PotvrdaIspravkeAdrese(val broj: Int, val adresa: String) : Cekanje()
+        data class PotvrdaKraja(val broj: Int, val sat: Int, val minut: Int) : Cekanje()
     }
 
     private enum class Odgovor { DA, NE, NIJE_ODGOVOR }
@@ -143,6 +144,34 @@ class UpravljacVoznji(
                 }
                 obradiCenu(Cena(korekcija.iznos, broj), p)
             }
+            is Korekcija.PromeniKraj -> {
+                val broj = korekcija.brojVoznje ?: red.poslednjaSaCenom()?.broj
+                if (broj == null) {
+                    govor.reci("Nema vožnje sa cenom.")
+                    return
+                }
+                val voznja = red.voznja(broj)
+                if (voznja == null) {
+                    govor.reci("Ne postoji vožnja $broj.")
+                    return
+                }
+                if (nepouzdano(p)) {
+                    val kraj = VremeZavrsetka.izracunaj(
+                        voznja.vremeUnosa, korekcija.sat, korekcija.minut, zona
+                    )
+                    if (kraj == null) {
+                        govor.reci(NEMOGUCE_VREME)
+                        return
+                    }
+                    cekanje = Cekanje.PotvrdaKraja(broj, korekcija.sat, korekcija.minut)
+                    govor.reci(
+                        "Da li je kraj vožnje $broj u ${oblikVremena(korekcija.sat, korekcija.minut)}? " +
+                            "Reci da ili ne."
+                    )
+                } else {
+                    primeniKraj(broj, korekcija.sat, korekcija.minut)
+                }
+            }
             is Korekcija.ObrisiVoznju -> {
                 val broj = korekcija.brojVoznje ?: red.poslednja()?.broj
                 if (broj == null) {
@@ -172,6 +201,35 @@ class UpravljacVoznji(
                 govor.reci("Vožnja $broj, ${voznja.adresa}. Reci novu adresu.")
             }
         }
+    }
+
+    private fun primeniKraj(broj: Int, sat: Int, minut: Int) {
+        val voznja = red.voznja(broj)
+        if (voznja == null) {
+            govor.reci("Ne postoji vožnja $broj.")
+            return
+        }
+        val kraj = VremeZavrsetka.izracunaj(voznja.vremeUnosa, sat, minut, zona)
+        if (kraj == null) {
+            govor.reci(NEMOGUCE_VREME)
+            return
+        }
+        val izmenjena = red.postaviKraj(broj, kraj)
+        if (izmenjena == null) {
+            govor.reci("Ne postoji vožnja $broj.")
+            return
+        }
+        val oznaka = smena?.oznaka
+        val sacuvano = oznaka != null && skladiste.azuriraj(oznaka, izmenjena)
+        if (sacuvano) {
+            govor.reci("Vožnja $broj, kraj u ${oblikVremena(sat, minut)}.")
+        } else {
+            govor.reci("Kraj vožnje $broj je promenjen, ali nije sačuvan. Proverite telefon.")
+        }
+    }
+
+    private fun oblikVremena(sat: Int, minut: Int): String {
+        return sat.toString() + ":" + minut.toString().padStart(2, '0')
     }
 
     private fun obradiIspravkuAdrese(cek: Cekanje.NovaAdresaZaIspravku, p: Prepoznato) {
@@ -268,6 +326,7 @@ class UpravljacVoznji(
             is Cekanje.PotvrdaCene -> postaviCenu(cek.cena)
             is Cekanje.PotvrdaBrisanja -> obrisiVoznju(cek.broj)
             is Cekanje.PotvrdaIspravkeAdrese -> primeniIspravkuAdrese(cek.broj, cek.adresa)
+            is Cekanje.PotvrdaKraja -> primeniKraj(cek.broj, cek.sat, cek.minut)
             is Cekanje.NovaAdresaZaIspravku -> {}
         }
     }
@@ -344,6 +403,8 @@ class UpravljacVoznji(
         const val PRAG_POUZDANOSTI: Float = 0.75f
         const val TRAJANJE_CENE_MS: Long = 30_000L
         const val ZAOKRUZENO_NA: Int = 10
+        private const val NEMOGUCE_VREME =
+            "Vreme nije moguće. Vožnja ne može trajati duže od dvanaest sati."
         private val DA_ODGOVORI = setOf("da", "tacno", "u redu", "ok", "okej", "upisi", "dodaj")
         private val NE_ODGOVORI =
             setOf("ne", "netacno", "pogresno", "nemoj", "odbaci", "odustani")
