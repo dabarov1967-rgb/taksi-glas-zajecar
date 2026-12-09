@@ -33,6 +33,7 @@ class UpravljacVoznji(
         data class NovaAdresaZaIspravku(val broj: Int) : Cekanje()
         data class PotvrdaIspravkeAdrese(val broj: Int, val adresa: String) : Cekanje()
         data class PotvrdaKraja(val broj: Int, val sat: Int, val minut: Int) : Cekanje()
+        object PotvrdaZavrsetkaDana : Cekanje()
     }
 
     private enum class Odgovor { DA, NE, NIJE_ODGOVOR }
@@ -62,6 +63,26 @@ class UpravljacVoznji(
         } else {
             cekamCenu = true
             cenaTrazenaU = sat()
+        }
+        naPromena()
+    }
+
+    /** Pita da li da završi dan (glasom ili dugmetom). Dan se zatvara tek posle "da". */
+    fun pocniZavrsetakDana() {
+        cekamCenu = false
+        val sve = red.sve()
+        if (sve.isEmpty()) {
+            cekanje = null
+            govor.reci("Nema vožnji u ovom danu.")
+        } else {
+            val ukupno = sve.sumOf { it.cena ?: 0 }
+            val bezCene = sve.count { it.cena == null }
+            val upozorenje = if (bezCene > 0) " Bez cene: $bezCene." else ""
+            cekanje = Cekanje.PotvrdaZavrsetkaDana
+            govor.reci(
+                "Da li da završim dan? Vožnji ${sve.size}, ukupno $ukupno dinara.$upozorenje " +
+                    "Reci da ili ne."
+            )
         }
         naPromena()
     }
@@ -136,6 +157,7 @@ class UpravljacVoznji(
 
     private fun obradiKorekciju(korekcija: Korekcija, p: Prepoznato) {
         when (korekcija) {
+            is Korekcija.ZavrsiDan -> pocniZavrsetakDana()
             is Korekcija.PromeniCenu -> {
                 val broj = korekcija.brojVoznje ?: red.poslednjaSaCenom()?.broj
                 if (broj == null) {
@@ -201,6 +223,16 @@ class UpravljacVoznji(
                 govor.reci("Vožnja $broj, ${voznja.adresa}. Reci novu adresu.")
             }
         }
+    }
+
+    private fun zavrsiDan() {
+        val sve = red.sve()
+        val ukupno = sve.sumOf { it.cena ?: 0 }
+        skladiste.sacuvajSmenu(null)
+        smena = null
+        red = RedVoznji()
+        cekamCenu = false
+        govor.reci("Dan je završen. Vožnji ${sve.size}, ukupno $ukupno dinara.")
     }
 
     private fun primeniKraj(broj: Int, sat: Int, minut: Int) {
@@ -327,6 +359,7 @@ class UpravljacVoznji(
             is Cekanje.PotvrdaBrisanja -> obrisiVoznju(cek.broj)
             is Cekanje.PotvrdaIspravkeAdrese -> primeniIspravkuAdrese(cek.broj, cek.adresa)
             is Cekanje.PotvrdaKraja -> primeniKraj(cek.broj, cek.sat, cek.minut)
+            is Cekanje.PotvrdaZavrsetkaDana -> zavrsiDan()
             is Cekanje.NovaAdresaZaIspravku -> {}
         }
     }
