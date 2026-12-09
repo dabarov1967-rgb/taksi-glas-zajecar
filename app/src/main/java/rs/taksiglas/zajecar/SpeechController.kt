@@ -11,10 +11,15 @@ import android.speech.SpeechRecognizer
 
 enum class Stanje { MIRUJE, SLUSA, OBRADJUJE, GOVORI, GRESKA, BEZ_DOZVOLE, NEDOSTUPNO }
 
+/**
+ * Rezultat prepoznavanja govora.
+ * izDugmeta je tačno kad je slušanje pokrenuto pritiskom na dugme (VOŽNJA ili CENA).
+ */
 data class Prepoznato(
     val tekst: String,
     val alternative: List<String>,
-    val pouzdanost: Float?
+    val pouzdanost: Float?,
+    val izDugmeta: Boolean = false
 )
 
 class SpeechController(
@@ -31,6 +36,8 @@ class SpeechController(
     private var pauzirano = false
     private var stalno = false
     private var brojGresaka = 0
+    private var izDugmetaSledeca = false
+    private var sesijaIzDugmeta = false
 
     fun pocni() {
         if (aktivan) return
@@ -58,6 +65,7 @@ class SpeechController(
     fun zaustavi() {
         if (!aktivan) return
         aktivan = false
+        izDugmetaSledeca = false
         handler.removeCallbacksAndMessages(null)
         recognizer?.destroy()
         recognizer = null
@@ -90,12 +98,14 @@ class SpeechController(
             // Ako nema šta da se otkaže, nastavljamo dalje.
         }
         brojGresaka = 0
+        izDugmetaSledeca = true
         zakazi(150L)
     }
 
     /** Pauzira slušanje dok telefon govori, da ne čuje sam sebe. */
     fun pauziraj() {
         pauzirano = true
+        izDugmetaSledeca = false
         handler.removeCallbacksAndMessages(null)
         try {
             recognizer?.cancel()
@@ -150,6 +160,8 @@ class SpeechController(
 
     private fun slusaj() {
         if (!aktivan || pauzirano) return
+        sesijaIzDugmeta = izDugmetaSledeca
+        izDugmetaSledeca = false
         try {
             recognizer?.startListening(napraviIntent())
         } catch (e: Exception) {
@@ -259,13 +271,16 @@ class SpeechController(
         if (!aktivan) return
         val lista = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
         val pouzdanosti = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
+        val izDugmeta = sesijaIzDugmeta
+        sesijaIzDugmeta = false
         if (lista.isNotEmpty() && lista[0].isNotBlank()) {
             brojGresaka = 0
             naRezultat(
                 Prepoznato(
                     tekst = TekstLatinica.izCirilice(lista[0]),
                     alternative = lista.drop(1).map { TekstLatinica.izCirilice(it) },
-                    pouzdanost = pouzdanosti?.firstOrNull()?.takeIf { it >= 0f }
+                    pouzdanost = pouzdanosti?.firstOrNull()?.takeIf { it >= 0f },
+                    izDugmeta = izDugmeta
                 )
             )
         }
