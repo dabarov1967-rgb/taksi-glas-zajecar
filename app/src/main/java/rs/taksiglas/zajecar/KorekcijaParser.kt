@@ -12,6 +12,9 @@ sealed class Korekcija {
 
     /** brojVoznje je prazan kad se menja kraj vožnje kojoj je cena poslednja upisana. */
     data class PromeniKraj(val brojVoznje: Int?, val sat: Int, val minut: Int) : Korekcija()
+
+    /** Zatvara trenutni dan i počinje novi. */
+    object ZavrsiDan : Korekcija()
 }
 
 object KorekcijaParser {
@@ -19,6 +22,7 @@ object KorekcijaParser {
     private val SAMO_CIFRE = Regex("^\\d+$")
     private val GLAGOLI_IZMENE = setOf("promeni", "ispravi", "izmeni")
     private val GLAGOLI_BRISANJA = setOf("obrisi", "izbrisi")
+    private val GLAGOLI_ZAVRSETKA = setOf("zavrsi", "zatvori")
     private val RECI_CENE = setOf("cenu", "cena")
     private val RECI_VOZNJE = setOf("voznja", "voznje", "voznju")
     private val RECI_VALUTE = setOf("dinara", "dinar", "din", "rsd")
@@ -42,6 +46,9 @@ object KorekcijaParser {
                 promeniKraj(reci.drop(2))
             glagol in GLAGOLI_IZMENE && druga == "vreme" && reci.getOrNull(2) == "zavrsetka" ->
                 promeniKraj(reci.drop(3))
+            glagol in GLAGOLI_ZAVRSETKA && (druga == "dan" || druga == "smenu") && reci.size == 2 ->
+                Korekcija.ZavrsiDan
+            glagol == "kraj" && druga == "dana" && reci.size == 2 -> Korekcija.ZavrsiDan
             glagol in GLAGOLI_BRISANJA -> obrisiVoznju(reci.drop(1))
             else -> null
         }
