@@ -33,7 +33,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +52,19 @@ import androidx.core.content.ContextCompat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+
+/** Boje tamne teme: crna pozadina i zlatno žuta slova. */
+private val ZLATNA = Color(0xFFFFC400)
+private val CRNA = Color(0xFF000000)
+
+private val TAMNA_SEMA = darkColorScheme(
+    primary = ZLATNA,
+    onPrimary = CRNA,
+    background = CRNA,
+    onBackground = ZLATNA,
+    surface = CRNA,
+    onSurface = ZLATNA
+)
 
 class MainActivity : ComponentActivity() {
 
@@ -132,8 +147,8 @@ class MainActivity : ComponentActivity() {
         offlineServis = SpeechController.offlineServisPostoji(this)
 
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
+            MaterialTheme(colorScheme = TAMNA_SEMA) {
+                Surface(modifier = Modifier.fillMaxSize(), color = CRNA, contentColor = ZLATNA) {
                     Ekran(
                         stanje = stanje,
                         poslednje = poslednje,
@@ -256,11 +271,11 @@ private fun Ekran(
     naStalno: (Boolean) -> Unit
 ) {
     val bojaIndikatora = when (stanje) {
-        Stanje.MIRUJE -> Color(0xFF9E9E9E)
-        Stanje.SLUSA -> Color(0xFF2E7D32)
-        Stanje.OBRADJUJE -> Color(0xFFF57C00)
-        Stanje.GOVORI -> Color(0xFF1565C0)
-        Stanje.GRESKA, Stanje.BEZ_DOZVOLE, Stanje.NEDOSTUPNO -> Color(0xFFC62828)
+        Stanje.MIRUJE -> Color(0xFF757575)
+        Stanje.SLUSA -> Color(0xFF43A047)
+        Stanje.OBRADJUJE -> Color(0xFFFFA000)
+        Stanje.GOVORI -> Color(0xFF42A5F5)
+        Stanje.GRESKA, Stanje.BEZ_DOZVOLE, Stanje.NEDOSTUPNO -> Color(0xFFEF5350)
     }
 
     val tekstStanja = when (stanje) {
@@ -279,6 +294,7 @@ private fun Ekran(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(CRNA)
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -287,11 +303,13 @@ private fun Ekran(
         Text(
             text = stringResource(R.string.ekran_naslov),
             fontSize = 22.sp,
+            color = ZLATNA,
             textAlign = TextAlign.Center
         )
         Text(
             text = stringResource(R.string.ekran_podnaslov),
             fontSize = 16.sp,
+            color = ZLATNA,
             textAlign = TextAlign.Center
         )
 
@@ -306,12 +324,19 @@ private fun Ekran(
         Text(
             text = tekstStanja,
             fontSize = 24.sp,
+            color = ZLATNA,
             textAlign = TextAlign.Center
         )
 
         if (!imaDozvolu) {
             Spacer(modifier = Modifier.height(16.dp))
-            Button(onClick = naDozvolu) {
+            Button(
+                onClick = naDozvolu,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ZLATNA,
+                    contentColor = CRNA
+                )
+            ) {
                 Text(text = stringResource(R.string.dugme_dozvola), fontSize = 20.sp)
             }
         } else {
@@ -322,7 +347,10 @@ private fun Ekran(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(96.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF1B5E20),
+                        contentColor = ZLATNA
+                    )
                 ) {
                     Text(text = stringResource(R.string.dugme_voznja), fontSize = 32.sp)
                 }
@@ -334,7 +362,8 @@ private fun Ekran(
                     .fillMaxWidth()
                     .height(96.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (cekaCenu) Color(0xFFF57C00) else Color(0xFF1565C0)
+                    containerColor = if (cekaCenu) ZLATNA else Color(0xFF0D47A1),
+                    contentColor = if (cekaCenu) CRNA else ZLATNA
                 )
             ) {
                 Text(
@@ -351,9 +380,22 @@ private fun Ekran(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            Text(text = stringResource(R.string.label_stalno), fontSize = 16.sp)
+            Text(
+                text = stringResource(R.string.label_stalno),
+                fontSize = 16.sp,
+                color = ZLATNA
+            )
             Spacer(modifier = Modifier.width(12.dp))
-            Switch(checked = stalnoSlusanje, onCheckedChange = naStalno)
+            Switch(
+                checked = stalnoSlusanje,
+                onCheckedChange = naStalno,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = CRNA,
+                    checkedTrackColor = ZLATNA,
+                    uncheckedThumbColor = ZLATNA,
+                    uncheckedTrackColor = Color(0xFF333333)
+                )
+            )
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -361,18 +403,24 @@ private fun Ekran(
             text = stringResource(R.string.label_voznje) + " " + voznje.size +
                 "     " + stringResource(R.string.label_ukupno) + " " + ukupno + " RSD",
             fontSize = 20.sp,
+            color = ZLATNA,
             textAlign = TextAlign.Center
         )
 
         if (voznje.isEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
-            Text(text = stringResource(R.string.label_nema_voznji), fontSize = 18.sp)
+            Text(
+                text = stringResource(R.string.label_nema_voznji),
+                fontSize = 18.sp,
+                color = ZLATNA
+            )
         } else {
             for (v in voznje) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = "${v.broj}. ${v.adresa}",
                     fontSize = 26.sp,
+                    color = ZLATNA,
                     textAlign = TextAlign.Center
                 )
                 val pocetak = vremeTekst(v.vremeUnosa)
@@ -381,16 +429,18 @@ private fun Ekran(
                 Text(
                     text = "$pocetak – $kraj  ·  $cena",
                     fontSize = 18.sp,
+                    color = ZLATNA,
                     textAlign = TextAlign.Center
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        Text(text = stringResource(R.string.label_poslednje), fontSize = 16.sp)
+        Text(text = stringResource(R.string.label_poslednje), fontSize = 16.sp, color = ZLATNA)
         Text(
             text = poslednje?.tekst ?: stringResource(R.string.label_nista),
             fontSize = 22.sp,
+            color = ZLATNA,
             textAlign = TextAlign.Center
         )
 
@@ -398,14 +448,20 @@ private fun Ekran(
         if (pouzdanost != null) {
             Text(
                 text = "Pouzdanost: ${(pouzdanost * 100).toInt()}%",
-                fontSize = 16.sp
+                fontSize = 16.sp,
+                color = ZLATNA
             )
         }
 
         if (poslednjaGreska.isNotEmpty()) {
             Spacer(modifier = Modifier.height(16.dp))
-            Text(text = stringResource(R.string.label_greska), fontSize = 14.sp)
-            Text(text = poslednjaGreska, fontSize = 16.sp, textAlign = TextAlign.Center)
+            Text(text = stringResource(R.string.label_greska), fontSize = 14.sp, color = ZLATNA)
+            Text(
+                text = poslednjaGreska,
+                fontSize = 16.sp,
+                color = ZLATNA,
+                textAlign = TextAlign.Center
+            )
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -415,12 +471,14 @@ private fun Ekran(
                     if (offlineServis) R.string.offline_postoji else R.string.offline_ne_postoji
                 ),
             fontSize = 14.sp,
+            color = ZLATNA,
             textAlign = TextAlign.Center
         )
         if (govorOpis.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.label_govor) + " " + govorOpis,
                 fontSize = 14.sp,
+                color = ZLATNA,
                 textAlign = TextAlign.Center
             )
         }
