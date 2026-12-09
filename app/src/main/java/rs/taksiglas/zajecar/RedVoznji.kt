@@ -95,6 +95,15 @@ class RedVoznji(pocetne: List<Voznja> = emptyList()) {
         return CenaRezultat.Postavljena(nova, stara.cena)
     }
 
+    /** Menja vreme završetka vožnje i vraća izmenjenu vožnju, ili null ako ne postoji. */
+    fun postaviKraj(broj: Int, kraj: Long): Voznja? {
+        val indeks = lista.indexOfFirst { it.broj == broj }
+        if (indeks < 0) return null
+        val nova = lista[indeks].copy(vremeZavrsetka = kraj)
+        lista[indeks] = nova
+        return nova
+    }
+
     /** Briše vožnju i vraća je, ili vraća null ako ne postoji. */
     fun obrisi(broj: Int): Voznja? {
         val indeks = lista.indexOfFirst { it.broj == broj }
