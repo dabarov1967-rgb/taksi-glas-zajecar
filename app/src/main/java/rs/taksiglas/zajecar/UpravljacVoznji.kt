@@ -1,5 +1,6 @@
 package rs.taksiglas.zajecar
 
+import java.time.Instant
 import java.time.ZoneId
 
 /** Izgovara tekst naglas. U aplikaciji je to Android govor, u testovima lažna verzija. */
@@ -146,6 +147,7 @@ class UpravljacVoznji(
             is Komanda.NovaAdresa -> primiAdresu(komanda.adresa, p)
             is Komanda.NapraviTotal -> izgovoriTotal()
             is Komanda.KolikoVoznji -> izgovoriBrojVoznji()
+            is Komanda.Gotovo -> upisiKrajGotovo()
             is Komanda.Nepoznata -> {
                 if (p.izDugmeta && !cenaAktivna) {
                     // Pritisnuto je dugme VOŽNJA: sve što nije komanda ili cena je adresa,
@@ -185,6 +187,38 @@ class UpravljacVoznji(
             govor.reci("Nema vožnji u ovom danu.")
         } else {
             govor.reci("Vožnji $broj.")
+        }
+    }
+
+    /**
+     * "Gotovo": upisuje trenutno vreme kao kraj poslednje vožnje koja ima cenu
+     * (unapred upisanu) a nema vreme završetka.
+     */
+    private fun upisiKrajGotovo() {
+        val voznja = red.sve()
+            .filter { it.cena != null && it.vremeZavrsetka == null }
+            .maxByOrNull { it.broj }
+        if (voznja == null) {
+            govor.reci("Nema vožnje kojoj čeka kraj.")
+            return
+        }
+        val sada = sat()
+        val izmenjena = red.postaviKraj(voznja.broj, sada)
+        if (izmenjena == null) {
+            govor.reci("Ne postoji vožnja ${voznja.broj}.")
+            return
+        }
+        val oznaka = smena?.oznaka
+        val sacuvano = oznaka != null && skladiste.azuriraj(oznaka, izmenjena)
+        if (sacuvano) {
+            val vreme = Instant.ofEpochMilli(sada).atZone(zona)
+            govor.reci(
+                "Vožnja ${izmenjena.broj}, kraj u ${oblikVremena(vreme.hour, vreme.minute)}."
+            )
+        } else {
+            govor.reci(
+                "Kraj vožnje ${izmenjena.broj} je upisan, ali nije sačuvan. Proverite telefon."
+            )
         }
     }
 
