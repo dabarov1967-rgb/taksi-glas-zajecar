@@ -15,6 +15,12 @@ interface Skladiste {
     fun obrisi(oznakaSmene: String, broj: Int): Boolean
     fun ucitajSmenu(): SmenaStanje?
     fun sacuvajSmenu(smena: SmenaStanje?)
+
+    /** Zapamćene cene sela (ključ, cena). Podrazumevano ništa nije zapamćeno. */
+    fun stalneCene(): Map<String, Int> = emptyMap()
+
+    /** Pamti cenu za selo. Podrazumevano ne radi ništa. */
+    fun zapamtiCenu(kljuc: String, cena: Int) {}
 }
 
 class UpravljacVoznji(
@@ -348,18 +354,32 @@ class UpravljacVoznji(
                     govor.reci(
                         "Cena za vožnju ${voznja.broj} je upisana, ali nije sačuvana. Proverite telefon."
                     )
-                } else if (rezultat.prethodnaCena == null) {
-                    govor.reci("Vožnja ${voznja.broj}, ${voznja.adresa}, ${cena.iznos} dinara")
                 } else {
-                    govor.reci(
+                    val osnova = if (rezultat.prethodnaCena == null) {
+                        "Vožnja ${voznja.broj}, ${voznja.adresa}, ${cena.iznos} dinara"
+                    } else {
                         "Vožnja ${voznja.broj}, cena promenjena sa ${rezultat.prethodnaCena} " +
                             "na ${cena.iznos} dinara."
-                    )
+                    }
+                    val dodatak = zapamtiAkoSelo(voznja.adresa, cena.iznos)
+                    if (dodatak != null) {
+                        govor.reci(osnova.trimEnd('.') + ". " + dodatak)
+                    } else {
+                        govor.reci(osnova)
+                    }
                 }
             }
             is CenaRezultat.NemaVoznjeBezCene -> govor.reci("Nema vožnje bez cene.")
             is CenaRezultat.NepostojecaVoznja -> govor.reci("Ne postoji vožnja ${rezultat.broj}.")
         }
+    }
+
+    /** Za adrese koje počinju sa "selo" pamti cenu. Vraća rečenicu za izgovor ili null. */
+    private fun zapamtiAkoSelo(adresa: String, iznos: Int): String? {
+        val kljuc = StalneCene.kljuc(adresa) ?: return null
+        if (skladiste.stalneCene()[kljuc] == iznos) return null
+        skladiste.zapamtiCenu(kljuc, iznos)
+        return "Zapamćena cena za $adresa."
     }
 
     private fun potvrdi(cek: Cekanje) {
@@ -390,12 +410,19 @@ class UpravljacVoznji(
             is DodavanjeRezultat.Dodata -> {
                 val voznja = rezultat.voznja
                 val sacuvano = skladiste.dodaj(potrebna.oznaka, voznja)
-                if (sacuvano) {
-                    govor.reci("Vožnja ${voznja.broj}, ${voznja.adresa}")
-                } else {
+                if (!sacuvano) {
                     govor.reci(
                         "Vožnja ${voznja.broj} je upisana, ali nije sačuvana. Proverite telefon."
                     )
+                } else {
+                    val kljuc = StalneCene.kljuc(voznja.adresa)
+                    val zapamcena =
+                        if (kljuc != null) StalneCene.nadji(skladiste.stalneCene(), kljuc) else null
+                    if (zapamcena == null) {
+                        govor.reci("Vožnja ${voznja.broj}, ${voznja.adresa}")
+                    } else {
+                        upisiZapamcenuCenu(potrebna.oznaka, voznja, zapamcena)
+                    }
                 }
             }
             is DodavanjeRezultat.MoguciDuplikat -> {
@@ -405,6 +432,24 @@ class UpravljacVoznji(
                         "Da li da je upišem ponovo? Reci da ili ne."
                 )
             }
+        }
+    }
+
+    /** Odmah upisuje zapamćenu cenu sela; vreme završetka ostaje prazno dok vožnja ne završi. */
+    private fun upisiZapamcenuCenu(oznaka: String, voznja: Voznja, iznos: Int) {
+        val saCenom = red.postaviCenuBezKraja(voznja.broj, iznos)
+        if (saCenom == null) {
+            govor.reci("Vožnja ${voznja.broj}, ${voznja.adresa}")
+            return
+        }
+        val sacuvano = skladiste.azuriraj(oznaka, saCenom)
+        if (sacuvano) {
+            govor.reci("Vožnja ${saCenom.broj}, ${saCenom.adresa}, cena $iznos dinara, upisano.")
+        } else {
+            govor.reci(
+                "Vožnja ${saCenom.broj}, ${saCenom.adresa}, cena $iznos dinara, " +
+                    "ali nije sačuvana. Proverite telefon."
+            )
         }
     }
 
