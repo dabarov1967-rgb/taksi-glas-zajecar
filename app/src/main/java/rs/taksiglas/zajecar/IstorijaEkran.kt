@@ -1,1 +1,318 @@
 
+package rs.taksiglas.zajecar
+
+import java.time.ZoneId
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val ZLATNA_BOJA = Color(0xFFFFC400)
+private val CRNA_BOJA = Color(0xFF000000)
+private val CRVENA_BOJA = Color(0xFFEF5350)
+private val LINIJA_BOJA = Color(0xFF4E4000)
+private val DIJALOG_BOJA = Color(0xFF1A1A1A)
+
+/**
+ * Istorija: spisak dana, pa vožnje izabranog dana.
+ * naSacuvaj vraća poruku o grešci ili null ako je izmena uspela.
+ */
+@Composable
+fun IstorijaEkran(
+    dani: List<SmenaPregled>,
+    izabraniDan: String?,
+    voznje: List<Voznja>,
+    naNazad: () -> Unit,
+    naDan: (String) -> Unit,
+    naSacuvaj: (Voznja, UnosIzmene) -> String?,
+    naObrisi: (Voznja) -> Unit
+) {
+    val zona = ZoneId.systemDefault()
+    var izabrana by remember { mutableStateOf<Voznja?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CRNA_BOJA)
+            .padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(
+                onClick = naNazad,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ZLATNA_BOJA,
+                    contentColor = CRNA_BOJA
+                )
+            ) {
+                Text(text = "NAZAD", fontSize = 20.sp)
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(
+                text = if (izabraniDan == null) "Istorija" else IzmenaVoznje.lepaOznaka(izabraniDan),
+                fontSize = 24.sp,
+                color = ZLATNA_BOJA
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (izabraniDan == null) {
+            if (dani.isEmpty()) {
+                Text(text = "Još nema sačuvanih dana.", fontSize = 18.sp, color = ZLATNA_BOJA)
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    items(dani) { dan ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { naDan(dan.oznaka) }
+                                .padding(vertical = 14.dp)
+                        ) {
+                            Text(
+                                text = IzmenaVoznje.lepaOznaka(dan.oznaka),
+                                fontSize = 24.sp,
+                                color = ZLATNA_BOJA
+                            )
+                            Text(
+                                text = "Vožnji: ${dan.brojVoznji}     Ukupno: ${dan.ukupno} RSD",
+                                fontSize = 18.sp,
+                                color = ZLATNA_BOJA
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(LINIJA_BOJA)
+                        )
+                    }
+                }
+            }
+        } else {
+            val ukupno = voznje.sumOf { it.cena ?: 0 }
+            Text(
+                text = "Vožnji: ${voznje.size}     Ukupno: $ukupno RSD",
+                fontSize = 20.sp,
+                color = ZLATNA_BOJA
+            )
+            Text(
+                text = "Dodirni vožnju da je ispraviš ili obrišeš.",
+                fontSize = 14.sp,
+                color = ZLATNA_BOJA
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                items(voznje) { v ->
+                    val pocetak = IzmenaVoznje.formatVreme(v.vremeUnosa, zona)
+                    val kraj = v.vremeZavrsetka?.let { IzmenaVoznje.formatVreme(it, zona) } ?: "..."
+                    val cena = v.cena?.let { "$it RSD" } ?: "cena: čeka"
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { izabrana = v }
+                            .padding(vertical = 12.dp)
+                    ) {
+                        Text(text = "${v.broj}. ${v.adresa}", fontSize = 24.sp, color = ZLATNA_BOJA)
+                        Text(
+                            text = "$pocetak – $kraj  ·  $cena",
+                            fontSize = 18.sp,
+                            color = ZLATNA_BOJA
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(LINIJA_BOJA)
+                    )
+                }
+            }
+        }
+    }
+
+    val trenutna = izabrana
+    if (trenutna != null) {
+        IzmenaDijalog(
+            voznja = trenutna,
+            zona = zona,
+            naSacuvaj = naSacuvaj,
+            naObrisi = {
+                naObrisi(it)
+                izabrana = null
+            },
+            naZatvori = { izabrana = null }
+        )
+    }
+}
+
+@Composable
+private fun poljeBoje() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = ZLATNA_BOJA,
+    unfocusedTextColor = ZLATNA_BOJA,
+    focusedBorderColor = ZLATNA_BOJA,
+    unfocusedBorderColor = Color(0xFF8A7000),
+    focusedLabelColor = ZLATNA_BOJA,
+    unfocusedLabelColor = Color(0xFFB39200),
+    cursorColor = ZLATNA_BOJA
+)
+
+@Composable
+private fun IzmenaDijalog(
+    voznja: Voznja,
+    zona: ZoneId,
+    naSacuvaj: (Voznja, UnosIzmene) -> String?,
+    naObrisi: (Voznja) -> Unit,
+    naZatvori: () -> Unit
+) {
+    var adresa by remember(voznja) { mutableStateOf(voznja.adresa) }
+    var pocetak by remember(voznja) {
+        mutableStateOf(IzmenaVoznje.formatVreme(voznja.vremeUnosa, zona))
+    }
+    var kraj by remember(voznja) {
+        mutableStateOf(voznja.vremeZavrsetka?.let { IzmenaVoznje.formatVreme(it, zona) } ?: "")
+    }
+    var cena by remember(voznja) { mutableStateOf(voznja.cena?.toString() ?: "") }
+    var greska by remember(voznja) { mutableStateOf("") }
+    var potvrdaBrisanja by remember(voznja) { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = naZatvori,
+        containerColor = DIJALOG_BOJA,
+        titleContentColor = ZLATNA_BOJA,
+        textContentColor = ZLATNA_BOJA,
+        title = { Text(text = "Vožnja ${voznja.broj}") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = adresa,
+                    onValueChange = { adresa = it },
+                    label = { Text("Adresa") },
+                    singleLine = true,
+                    colors = poljeBoje(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = pocetak,
+                        onValueChange = { pocetak = it },
+                        label = { Text("Početak") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = poljeBoje(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = kraj,
+                        onValueChange = { kraj = it },
+                        label = { Text("Kraj") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = poljeBoje(),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = cena,
+                    onValueChange = { cena = it },
+                    label = { Text("Cena (RSD)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = poljeBoje(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Vreme npr. 22:15 ili 2215. Prazno polje Kraj ili Cena ih briše.",
+                    fontSize = 12.sp,
+                    color = ZLATNA_BOJA
+                )
+                if (greska.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(text = greska, fontSize = 16.sp, color = CRVENA_BOJA, textAlign = TextAlign.Start)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val poruka = naSacuvaj(voznja, UnosIzmene(adresa, pocetak, kraj, cena))
+                    if (poruka == null) naZatvori() else greska = poruka
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ZLATNA_BOJA,
+                    contentColor = CRNA_BOJA
+                )
+            ) {
+                Text(text = "SAČUVAJ", fontSize = 18.sp)
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = naZatvori) {
+                    Text(text = "OTKAŽI", fontSize = 16.sp, color = ZLATNA_BOJA)
+                }
+                TextButton(onClick = { potvrdaBrisanja = true }) {
+                    Text(text = "OBRIŠI", fontSize = 16.sp, color = CRVENA_BOJA)
+                }
+            }
+        }
+    )
+
+    if (potvrdaBrisanja) {
+        AlertDialog(
+            onDismissRequest = { potvrdaBrisanja = false },
+            containerColor = DIJALOG_BOJA,
+            titleContentColor = ZLATNA_BOJA,
+            textContentColor = ZLATNA_BOJA,
+            title = { Text(text = "Obriši vožnju ${voznja.broj}?") },
+            text = { Text(text = voznja.adresa) },
+            confirmButton = {
+                Button(
+                    onClick = { naObrisi(voznja) },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CRVENA_BOJA,
+                        contentColor = CRNA_BOJA
+                    )
+                ) {
+                    Text(text = "DA, OBRIŠI", fontSize = 18.sp)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { potvrdaBrisanja = false }) {
+                    Text(text = "NE", fontSize = 16.sp, color = ZLATNA_BOJA)
+                }
+            }
+        )
+    }
+}
