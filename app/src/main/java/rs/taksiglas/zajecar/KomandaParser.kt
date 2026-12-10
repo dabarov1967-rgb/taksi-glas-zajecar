@@ -4,6 +4,7 @@ sealed class Komanda {
     data class NovaAdresa(val adresa: String) : Komanda()
     object NapraviTotal : Komanda()
     object KolikoVoznji : Komanda()
+    object Gotovo : Komanda()
     data class Nepoznata(val razlog: String) : Komanda()
 }
 
@@ -39,6 +40,10 @@ object KomandaParser {
         val reci = pripremi(tekst)
             .split(" ")
             .filter { rec -> rec.any { c -> c.isLetterOrDigit() } }
+
+        if (reci.size == 1 && TekstLatinica.bezDijakritika(reci[0]).lowercase() == "gotovo") {
+            return Komanda.Gotovo
+        }
 
         if (reci.size < 2) return Komanda.Nepoznata("prekratko")
 
