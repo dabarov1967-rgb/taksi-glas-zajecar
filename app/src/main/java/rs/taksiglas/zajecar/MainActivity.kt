@@ -67,7 +67,7 @@ private val TAMNA_SEMA = darkColorScheme(
     onSurface = ZLATNA
 )
 
-private enum class EkranTip { GLAVNI, ISTORIJA }
+private enum class EkranTip { GLAVNI, ISTORIJA, CENE }
 
 class MainActivity : ComponentActivity() {
 
@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
     private var istorijaDani by mutableStateOf<List<SmenaPregled>>(emptyList())
     private var istorijaDan by mutableStateOf<String?>(null)
     private var istorijaVoznje by mutableStateOf<List<Voznja>>(emptyList())
+    private var ceneSela by mutableStateOf<Map<String, Int>>(emptyMap())
 
     private var dozvolaVecTrazena = false
     private val glavna = Handler(Looper.getMainLooper())
@@ -148,7 +149,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = TAMNA_SEMA) {
                 Surface(modifier = Modifier.fillMaxSize(), color = CRNA, contentColor = ZLATNA) {
-                    BackHandler(enabled = ekran == EkranTip.ISTORIJA) { nazad() }
+                    BackHandler(enabled = ekran != EkranTip.GLAVNI) { nazad() }
                     if (ekran == EkranTip.ISTORIJA) {
                         IstorijaEkran(
                             dani = istorijaDani,
@@ -158,6 +159,13 @@ class MainActivity : ComponentActivity() {
                             naDan = { otvoriDan(it) },
                             naSacuvaj = { stara, unos -> sacuvajIzmenu(stara, unos) },
                             naObrisi = { obrisiIzIstorije(it) }
+                        )
+                    } else if (ekran == EkranTip.CENE) {
+                        CeneEkran(
+                            cene = ceneSela,
+                            naNazad = { nazad() },
+                            naSacuvaj = { kljuc, iznos -> sacuvajCenuSela(kljuc, iznos) },
+                            naObrisi = { obrisiCenuSela(it) }
                         )
                     } else {
                         Ekran(
@@ -175,6 +183,7 @@ class MainActivity : ComponentActivity() {
                             naCenu = { pritisnutoDugmeCena() },
                             naZavrsiDan = { pritisnutoZavrsiDan() },
                             naIstoriju = { otvoriIstoriju() },
+                            naCeneSela = { otvoriCene() },
                             naStalno = { promeniStalno(it) }
                         )
                     }
@@ -270,391 +279,22 @@ class MainActivity : ComponentActivity() {
         kontroler.postaviStalno(vrednost)
     }
 
-    // ---- istorija ----
+    // ---- cene sela ----
 
-    private fun otvoriIstoriju() {
+    private fun otvoriCene() {
         kontroler.zaustavi()
         cekaCenu = false
-        istorijaDan = null
-        ucitajDane()
-        ekran = EkranTip.ISTORIJA
+        ucitajCene()
+        ekran = EkranTip.CENE
     }
 
-    private fun ucitajDane() {
-        istorijaDani = try {
-            skladiste?.smene() ?: emptyList()
+    private fun ucitajCene() {
+        ceneSela = try {
+            skladiste?.stalneCene() ?: emptyMap()
         } catch (e: Exception) {
-            poslednjaGreska = "Ne mogu da učitam istoriju: ${e.message}"
-            emptyList()
+            poslednjaGreska = "Ne mogu da učitam cene sela: ${e.message}"
+            emptyMap()
         }
     }
 
-    private fun otvoriDan(oznaka: String) {
-        istorijaVoznje = try {
-            skladiste?.ucitaj(oznaka) ?: emptyList()
-        } catch (e: Exception) {
-            poslednjaGreska = "Ne mogu da učitam dan: ${e.message}"
-            emptyList()
-        }
-        istorijaDan = oznaka
-    }
-
-    private fun zatvoriIstoriju() {
-        ekran = EkranTip.GLAVNI
-        istorijaDan = null
-        try {
-            upravljac = napraviUpravljac()
-            voznje = upravljac?.voznje ?: emptyList()
-        } catch (e: Exception) {
-            poslednjaGreska = "Ne mogu da obnovim vožnje: ${e.message}"
-        }
-        cekaCenu = false
-        if (imaDozvolu) kontroler.pocni()
-    }
-
-    private fun nazad() {
-        if (istorijaDan != null) {
-            istorijaDan = null
-            ucitajDane()
-        } else {
-            zatvoriIstoriju()
-        }
-    }
-
-    /** Vraća poruku o grešci ili null ako je izmena sačuvana. */
-    private fun sacuvajIzmenu(stara: Voznja, unos: UnosIzmene): String? {
-        val oznaka = istorijaDan ?: return "Dan nije izabran."
-        return when (val rezultat = IzmenaVoznje.primeni(stara, unos, ZoneId.systemDefault())) {
-            is IzmenaRezultat.Greska -> rezultat.poruka
-            is IzmenaRezultat.Uspesno -> {
-                val sacuvano = try {
-                    skladiste?.azuriraj(oznaka, rezultat.voznja) == true
-                } catch (e: Exception) {
-                    false
-                }
-                if (sacuvano) {
-                    otvoriDan(oznaka)
-                    null
-                } else {
-                    "Izmena nije sačuvana. Proverite telefon."
-                }
-            }
-        }
-    }
-
-    private fun obrisiIzIstorije(voznja: Voznja) {
-        val oznaka = istorijaDan ?: return
-        val obrisano = try {
-            skladiste?.obrisi(oznaka, voznja.broj) == true
-        } catch (e: Exception) {
-            false
-        }
-        if (!obrisano) {
-            poslednjaGreska = "Vožnja nije obrisana. Proverite telefon."
-            return
-        }
-        otvoriDan(oznaka)
-        if (istorijaVoznje.isEmpty()) {
-            istorijaDan = null
-            ucitajDane()
-        }
-    }
-
-    private fun traziIliOtvoriPostavke() {
-        if (trajnoOdbijeno) {
-            startActivity(
-                Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", packageName, null)
-                )
-            )
-        } else {
-            trazenjeDozvole.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }
-
-    companion object {
-        private const val KLJUC_STALNO = "stalno_slusanje"
-    }
-}
-
-private val FORMAT_VREMENA: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
-private fun vremeTekst(ms: Long): String {
-    return Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(FORMAT_VREMENA)
-}
-
-@Composable
-private fun Ekran(
-    stanje: Stanje,
-    poslednje: Prepoznato?,
-    poslednjaGreska: String,
-    imaDozvolu: Boolean,
-    offlineServis: Boolean,
-    voznje: List<Voznja>,
-    govorOpis: String,
-    cekaCenu: Boolean,
-    stalnoSlusanje: Boolean,
-    naDozvolu: () -> Unit,
-    naVoznju: () -> Unit,
-    naCenu: () -> Unit,
-    naZavrsiDan: () -> Unit,
-    naIstoriju: () -> Unit,
-    naStalno: (Boolean) -> Unit
-) {
-    val bojaIndikatora = when (stanje) {
-        Stanje.MIRUJE -> Color(0xFF757575)
-        Stanje.SLUSA -> Color(0xFF43A047)
-        Stanje.OBRADJUJE -> Color(0xFFFFA000)
-        Stanje.GOVORI -> Color(0xFF42A5F5)
-        Stanje.GRESKA, Stanje.BEZ_DOZVOLE, Stanje.NEDOSTUPNO -> Color(0xFFEF5350)
-    }
-
-    val tekstStanja = when (stanje) {
-        Stanje.MIRUJE ->
-            if (stalnoSlusanje) "" else stringResource(R.string.status_pritisni)
-        Stanje.SLUSA -> stringResource(R.string.status_slusam)
-        Stanje.OBRADJUJE -> stringResource(R.string.status_obradjujem)
-        Stanje.GOVORI -> stringResource(R.string.status_govorim)
-        Stanje.GRESKA -> stringResource(R.string.status_greska)
-        Stanje.BEZ_DOZVOLE -> stringResource(R.string.status_bez_dozvole)
-        Stanje.NEDOSTUPNO -> stringResource(R.string.status_nedostupno)
-    }
-
-    val ukupno = voznje.sumOf { it.cena ?: 0 }
-    val bezCene = voznje.count { it.cena == null }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(CRNA)
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.ekran_naslov),
-            fontSize = 22.sp,
-            color = ZLATNA,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = stringResource(R.string.ekran_podnaslov),
-            fontSize = 16.sp,
-            color = ZLATNA,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-        Box(
-            modifier = Modifier
-                .size(120.dp)
-                .clip(CircleShape)
-                .background(bojaIndikatora)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = tekstStanja,
-            fontSize = 24.sp,
-            color = ZLATNA,
-            textAlign = TextAlign.Center
-        )
-
-        if (!imaDozvolu) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Button(
-                onClick = naDozvolu,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ZLATNA,
-                    contentColor = CRNA
-                )
-            ) {
-                Text(text = stringResource(R.string.dugme_dozvola), fontSize = 20.sp)
-            }
-        } else {
-            if (!stalnoSlusanje) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(
-                    onClick = naVoznju,
-                    modifier = Modifier
-                        .fillMaxWidth(SIRINA_DUGMADI)
-                        .height(64.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF1B5E20),
-                        contentColor = ZLATNA
-                    )
-                ) {
-                    Text(text = stringResource(R.string.dugme_voznja), fontSize = 21.sp)
-                }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            Button(
-                onClick = naCenu,
-                modifier = Modifier
-                    .fillMaxWidth(SIRINA_DUGMADI)
-                    .height(64.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (cekaCenu) ZLATNA else Color(0xFF0D47A1),
-                    contentColor = if (cekaCenu) CRNA else ZLATNA
-                )
-            ) {
-                Text(
-                    text = stringResource(
-                        if (cekaCenu) R.string.dugme_cena_ceka else R.string.dugme_cena
-                    ),
-                    fontSize = 21.sp
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Button(
-            onClick = naIstoriju,
-            modifier = Modifier
-                .fillMaxWidth(SIRINA_DUGMADI)
-                .height(48.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF4E4000),
-                contentColor = ZLATNA
-            )
-        ) {
-            Text(text = "ISTORIJA", fontSize = 17.sp)
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = stringResource(R.string.label_stalno),
-                fontSize = 16.sp,
-                color = ZLATNA
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Switch(
-                checked = stalnoSlusanje,
-                onCheckedChange = naStalno,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = CRNA,
-                    checkedTrackColor = ZLATNA,
-                    uncheckedThumbColor = ZLATNA,
-                    uncheckedTrackColor = Color(0xFF333333)
-                )
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(
-            text = stringResource(R.string.label_voznje) + " " + voznje.size +
-                "     " + stringResource(R.string.label_ukupno) + " " + ukupno + " RSD",
-            fontSize = 20.sp,
-            color = ZLATNA,
-            textAlign = TextAlign.Center
-        )
-        if (bezCene > 0) {
-            Text(
-                text = "Bez cene: $bezCene",
-                fontSize = 16.sp,
-                color = ZLATNA,
-                textAlign = TextAlign.Center
-            )
-        }
-
-        if (voznje.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Button(
-                onClick = naZavrsiDan,
-                modifier = Modifier
-                    .fillMaxWidth(SIRINA_DUGMADI)
-                    .height(56.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFB71C1C),
-                    contentColor = ZLATNA
-                )
-            ) {
-                Text(text = "ZAVRŠI DAN", fontSize = 19.sp)
-            }
-        }
-
-        if (voznje.isEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.label_nema_voznji),
-                fontSize = 18.sp,
-                color = ZLATNA
-            )
-        } else {
-            for (v in voznje) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "${v.broj}. ${v.adresa}",
-                    fontSize = 26.sp,
-                    color = ZLATNA,
-                    textAlign = TextAlign.Center
-                )
-                val pocetak = vremeTekst(v.vremeUnosa)
-                val kraj = v.vremeZavrsetka?.let { vremeTekst(it) } ?: "..."
-                val cena = v.cena?.let { "$it RSD" } ?: "cena: čeka"
-                Text(
-                    text = "$pocetak – $kraj  ·  $cena",
-                    fontSize = 18.sp,
-                    color = ZLATNA,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(text = stringResource(R.string.label_poslednje), fontSize = 16.sp, color = ZLATNA)
-        Text(
-            text = poslednje?.tekst ?: stringResource(R.string.label_nista),
-            fontSize = 22.sp,
-            color = ZLATNA,
-            textAlign = TextAlign.Center
-        )
-
-        val pouzdanost = poslednje?.pouzdanost
-        if (pouzdanost != null) {
-            Text(
-                text = "Pouzdanost: ${(pouzdanost * 100).toInt()}%",
-                fontSize = 16.sp,
-                color = ZLATNA
-            )
-        }
-
-        if (poslednjaGreska.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(text = stringResource(R.string.label_greska), fontSize = 14.sp, color = ZLATNA)
-            Text(
-                text = poslednjaGreska,
-                fontSize = 16.sp,
-                color = ZLATNA,
-                textAlign = TextAlign.Center
-            )
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = stringResource(R.string.label_offline_servis) + " " +
-                stringResource(
-                    if (offlineServis) R.string.offline_postoji else R.string.offline_ne_postoji
-                ),
-            fontSize = 14.sp,
-            color = ZLATNA,
-            textAlign = TextAlign.Center
-        )
-        if (govorOpis.isNotEmpty()) {
-            Text(
-                text = stringResource(R.string.label_govor) + " " + govorOpis,
-                fontSize = 14.sp,
-                color = ZLATNA,
-                textAlign = TextAlign.Center
-            )
-        }
-    }
-}
-
-/** Širina VOŽNJA, CENA i ISTORIJA dugmadi: 67% širine ekrana (33% manje nego ranije). */
-private const val SIRINA_DUGMADI = 0.67f
+    private fun zatvoriCene() {
