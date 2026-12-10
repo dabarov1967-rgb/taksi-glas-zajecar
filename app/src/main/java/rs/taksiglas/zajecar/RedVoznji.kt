@@ -95,6 +95,16 @@ class RedVoznji(pocetne: List<Voznja> = emptyList()) {
         return CenaRezultat.Postavljena(nova, stara.cena)
     }
 
+    /** Upisuje unapred zapamćenu cenu a ne dira vreme završetka. Vraća null ako vožnja ne postoji. */
+    fun postaviCenuBezKraja(broj: Int, iznos: Int): Voznja? {
+        require(iznos > 0) { "Cena mora biti veća od nule" }
+        val indeks = lista.indexOfFirst { it.broj == broj }
+        if (indeks < 0) return null
+        val nova = lista[indeks].copy(cena = iznos)
+        lista[indeks] = nova
+        return nova
+    }
+
     /** Menja vreme završetka vožnje i vraća izmenjenu vožnju, ili null ako ne postoji. */
     fun postaviKraj(broj: Int, kraj: Long): Voznja? {
         val indeks = lista.indexOfFirst { it.broj == broj }
