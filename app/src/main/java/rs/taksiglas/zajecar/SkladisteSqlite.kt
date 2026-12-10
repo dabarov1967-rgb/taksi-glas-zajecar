@@ -20,6 +20,9 @@ class SkladisteSqlite(context: Context) : Skladiste {
     override fun obrisi(oznakaSmene: String, broj: Int): Boolean =
         baza.obrisi(oznakaSmene, broj)
 
+    /** Svi sačuvani dani, od najnovijeg ka najstarijem. */
+    fun smene(): List<SmenaPregled> = baza.smene()
+
     override fun ucitajSmenu(): SmenaStanje? {
         val oznaka = postavke.getString(KLJUC_OZNAKA, null) ?: return null
         if (!postavke.contains(KLJUC_POCETAK)) return null
