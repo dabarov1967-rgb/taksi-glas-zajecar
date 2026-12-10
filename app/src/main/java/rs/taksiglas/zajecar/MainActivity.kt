@@ -11,6 +11,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -66,6 +67,8 @@ private val TAMNA_SEMA = darkColorScheme(
     onSurface = ZLATNA
 )
 
+private enum class EkranTip { GLAVNI, ISTORIJA }
+
 class MainActivity : ComponentActivity() {
 
     private var stanje by mutableStateOf(Stanje.MIRUJE)
@@ -79,6 +82,11 @@ class MainActivity : ComponentActivity() {
     private var cekaCenu by mutableStateOf(false)
     private var stalnoSlusanje by mutableStateOf(false)
 
+    private var ekran by mutableStateOf(EkranTip.GLAVNI)
+    private var istorijaDani by mutableStateOf<List<SmenaPregled>>(emptyList())
+    private var istorijaDan by mutableStateOf<String?>(null)
+    private var istorijaVoznje by mutableStateOf<List<Voznja>>(emptyList())
+
     private var dozvolaVecTrazena = false
     private val glavna = Handler(Looper.getMainLooper())
     private val postavke by lazy {
@@ -86,6 +94,7 @@ class MainActivity : ComponentActivity() {
     }
     private lateinit var kontroler: SpeechController
     private lateinit var govor: AndroidGovor
+    private var skladiste: SkladisteSqlite? = null
     private var upravljac: UpravljacVoznji? = null
 
     private val trazenjeDozvole = registerForActivityResult(
@@ -94,7 +103,7 @@ class MainActivity : ComponentActivity() {
         imaDozvolu = odobreno
         if (odobreno) {
             trajnoOdbijeno = false
-            kontroler.pocni()
+            if (ekran == EkranTip.GLAVNI) kontroler.pocni()
         } else {
             trajnoOdbijeno =
                 !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
@@ -127,19 +136,9 @@ class MainActivity : ComponentActivity() {
         )
 
         try {
-            val novi = UpravljacVoznji(
-                govor = govor,
-                skladiste = SkladisteSqlite(this),
-                sat = { System.currentTimeMillis() },
-                naPromena = {
-                    upravljac?.let {
-                        voznje = it.voznje
-                        cekaCenu = it.cekaCenu
-                    }
-                }
-            )
-            upravljac = novi
-            voznje = novi.voznje
+            skladiste = SkladisteSqlite(this)
+            upravljac = napraviUpravljac()
+            voznje = upravljac?.voznje ?: emptyList()
         } catch (e: Exception) {
             poslednjaGreska = "Ne mogu da otvorim bazu vožnji: ${e.message}"
         }
@@ -149,21 +148,35 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = TAMNA_SEMA) {
                 Surface(modifier = Modifier.fillMaxSize(), color = CRNA, contentColor = ZLATNA) {
-                    Ekran(
-                        stanje = stanje,
-                        poslednje = poslednje,
-                        poslednjaGreska = poslednjaGreska,
-                        imaDozvolu = imaDozvolu,
-                        offlineServis = offlineServis,
-                        voznje = voznje,
-                        govorOpis = govorOpis,
-                        cekaCenu = cekaCenu,
-                        stalnoSlusanje = stalnoSlusanje,
-                        naDozvolu = { traziIliOtvoriPostavke() },
-                        naVoznju = { kontroler.slusajSada() },
-                        naCenu = { pritisnutoDugmeCena() },
-                        naStalno = { promeniStalno(it) }
-                    )
+                    BackHandler(enabled = ekran == EkranTip.ISTORIJA) { nazad() }
+                    if (ekran == EkranTip.ISTORIJA) {
+                        IstorijaEkran(
+                            dani = istorijaDani,
+                            izabraniDan = istorijaDan,
+                            voznje = istorijaVoznje,
+                            naNazad = { nazad() },
+                            naDan = { otvoriDan(it) },
+                            naSacuvaj = { stara, unos -> sacuvajIzmenu(stara, unos) },
+                            naObrisi = { obrisiIzIstorije(it) }
+                        )
+                    } else {
+                        Ekran(
+                            stanje = stanje,
+                            poslednje = poslednje,
+                            poslednjaGreska = poslednjaGreska,
+                            imaDozvolu = imaDozvolu,
+                            offlineServis = offlineServis,
+                            voznje = voznje,
+                            govorOpis = govorOpis,
+                            cekaCenu = cekaCenu,
+                            stalnoSlusanje = stalnoSlusanje,
+                            naDozvolu = { traziIliOtvoriPostavke() },
+                            naVoznju = { kontroler.slusajSada() },
+                            naCenu = { pritisnutoDugmeCena() },
+                            naIstoriju = { otvoriIstoriju() },
+                            naStalno = { promeniStalno(it) }
+                        )
+                    }
                 }
             }
         }
@@ -176,7 +189,7 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (imaDozvolu) {
-            kontroler.pocni()
+            if (ekran == EkranTip.GLAVNI) kontroler.pocni()
         } else {
             stanje = Stanje.BEZ_DOZVOLE
             if (!dozvolaVecTrazena) {
@@ -196,6 +209,21 @@ class MainActivity : ComponentActivity() {
         kontroler.zaustavi()
         govor.ugasi()
         super.onDestroy()
+    }
+
+    private fun napraviUpravljac(): UpravljacVoznji? {
+        val s = skladiste ?: return null
+        return UpravljacVoznji(
+            govor = govor,
+            skladiste = s,
+            sat = { System.currentTimeMillis() },
+            naPromena = {
+                upravljac?.let {
+                    voznje = it.voznje
+                    cekaCenu = it.cekaCenu
+                }
+            }
+        )
     }
 
     private fun obradi(rezultat: Prepoznato) {
@@ -228,6 +256,96 @@ class MainActivity : ComponentActivity() {
         stalnoSlusanje = vrednost
         postavke.edit().putBoolean(KLJUC_STALNO, vrednost).apply()
         kontroler.postaviStalno(vrednost)
+    }
+
+    // ---- istorija ----
+
+    private fun otvoriIstoriju() {
+        kontroler.zaustavi()
+        cekaCenu = false
+        istorijaDan = null
+        ucitajDane()
+        ekran = EkranTip.ISTORIJA
+    }
+
+    private fun ucitajDane() {
+        istorijaDani = try {
+            skladiste?.smene() ?: emptyList()
+        } catch (e: Exception) {
+            poslednjaGreska = "Ne mogu da učitam istoriju: ${e.message}"
+            emptyList()
+        }
+    }
+
+    private fun otvoriDan(oznaka: String) {
+        istorijaVoznje = try {
+            skladiste?.ucitaj(oznaka) ?: emptyList()
+        } catch (e: Exception) {
+            poslednjaGreska = "Ne mogu da učitam dan: ${e.message}"
+            emptyList()
+        }
+        istorijaDan = oznaka
+    }
+
+    private fun zatvoriIstoriju() {
+        ekran = EkranTip.GLAVNI
+        istorijaDan = null
+        try {
+            upravljac = napraviUpravljac()
+            voznje = upravljac?.voznje ?: emptyList()
+        } catch (e: Exception) {
+            poslednjaGreska = "Ne mogu da obnovim vožnje: ${e.message}"
+        }
+        cekaCenu = false
+        if (imaDozvolu) kontroler.pocni()
+    }
+
+    private fun nazad() {
+        if (istorijaDan != null) {
+            istorijaDan = null
+            ucitajDane()
+        } else {
+            zatvoriIstoriju()
+        }
+    }
+
+    /** Vraća poruku o grešci ili null ako je izmena sačuvana. */
+    private fun sacuvajIzmenu(stara: Voznja, unos: UnosIzmene): String? {
+        val oznaka = istorijaDan ?: return "Dan nije izabran."
+        return when (val rezultat = IzmenaVoznje.primeni(stara, unos, ZoneId.systemDefault())) {
+            is IzmenaRezultat.Greska -> rezultat.poruka
+            is IzmenaRezultat.Uspesno -> {
+                val sacuvano = try {
+                    skladiste?.azuriraj(oznaka, rezultat.voznja) == true
+                } catch (e: Exception) {
+                    false
+                }
+                if (sacuvano) {
+                    otvoriDan(oznaka)
+                    null
+                } else {
+                    "Izmena nije sačuvana. Proverite telefon."
+                }
+            }
+        }
+    }
+
+    private fun obrisiIzIstorije(voznja: Voznja) {
+        val oznaka = istorijaDan ?: return
+        val obrisano = try {
+            skladiste?.obrisi(oznaka, voznja.broj) == true
+        } catch (e: Exception) {
+            false
+        }
+        if (!obrisano) {
+            poslednjaGreska = "Vožnja nije obrisana. Proverite telefon."
+            return
+        }
+        otvoriDan(oznaka)
+        if (istorijaVoznje.isEmpty()) {
+            istorijaDan = null
+            ucitajDane()
+        }
     }
 
     private fun traziIliOtvoriPostavke() {
@@ -268,6 +386,7 @@ private fun Ekran(
     naDozvolu: () -> Unit,
     naVoznju: () -> Unit,
     naCenu: () -> Unit,
+    naIstoriju: () -> Unit,
     naStalno: (Boolean) -> Unit
 ) {
     val bojaIndikatora = when (stanje) {
@@ -373,6 +492,20 @@ private fun Ekran(
                     fontSize = 32.sp
                 )
             }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = naIstoriju,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF4E4000),
+                contentColor = ZLATNA
+            )
+        ) {
+            Text(text = "ISTORIJA", fontSize = 26.sp)
         }
 
         Spacer(modifier = Modifier.height(16.dp))
