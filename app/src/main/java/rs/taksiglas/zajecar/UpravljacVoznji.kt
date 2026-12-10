@@ -144,6 +144,8 @@ class UpravljacVoznji(
 
         when (val komanda = KomandaParser.razumi(p.tekst)) {
             is Komanda.NovaAdresa -> primiAdresu(komanda.adresa, p)
+            is Komanda.NapraviTotal -> izgovoriTotal()
+            is Komanda.KolikoVoznji -> izgovoriBrojVoznji()
             is Komanda.Nepoznata -> {
                 if (p.izDugmeta && !cenaAktivna) {
                     // Pritisnuto je dugme VOŽNJA: sve što nije komanda ili cena je adresa,
@@ -160,6 +162,29 @@ class UpravljacVoznji(
                     govor.reci("Nije jasno. Ponovite cenu.")
                 }
             }
+        }
+    }
+
+    /** "Napravi total": izgovara broj vožnji i zbir dana. Ništa ne menja i ne zatvara dan. */
+    private fun izgovoriTotal() {
+        val sve = red.sve()
+        if (sve.isEmpty()) {
+            govor.reci("Nema vožnji u ovom danu.")
+            return
+        }
+        val ukupno = sve.sumOf { it.cena ?: 0 }
+        val bezCene = sve.count { it.cena == null }
+        val upozorenje = if (bezCene > 0) " Bez cene: $bezCene." else ""
+        govor.reci("Vožnji ${sve.size}, ukupno $ukupno dinara.$upozorenje")
+    }
+
+    /** "Koliko imam vožnji": izgovara samo broj vožnji u ovom danu. */
+    private fun izgovoriBrojVoznji() {
+        val broj = red.sve().size
+        if (broj == 0) {
+            govor.reci("Nema vožnji u ovom danu.")
+        } else {
+            govor.reci("Vožnji $broj.")
         }
     }
 
