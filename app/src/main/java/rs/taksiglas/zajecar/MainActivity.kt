@@ -464,22 +464,22 @@ private fun Ekran(
                 Button(
                     onClick = naVoznju,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(96.dp),
+                        .fillMaxWidth(SIRINA_DUGMADI)
+                        .height(64.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF1B5E20),
                         contentColor = ZLATNA
                     )
                 ) {
-                    Text(text = stringResource(R.string.dugme_voznja), fontSize = 32.sp)
+                    Text(text = stringResource(R.string.dugme_voznja), fontSize = 21.sp)
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
             Button(
                 onClick = naCenu,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(96.dp),
+                    .fillMaxWidth(SIRINA_DUGMADI)
+                    .height(64.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (cekaCenu) ZLATNA else Color(0xFF0D47A1),
                     contentColor = if (cekaCenu) CRNA else ZLATNA
@@ -489,7 +489,7 @@ private fun Ekran(
                     text = stringResource(
                         if (cekaCenu) R.string.dugme_cena_ceka else R.string.dugme_cena
                     ),
-                    fontSize = 32.sp
+                    fontSize = 21.sp
                 )
             }
         }
@@ -498,14 +498,14 @@ private fun Ekran(
         Button(
             onClick = naIstoriju,
             modifier = Modifier
-                .fillMaxWidth()
-                .height(72.dp),
+                .fillMaxWidth(SIRINA_DUGMADI)
+                .height(48.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color(0xFF4E4000),
                 contentColor = ZLATNA
             )
         ) {
-            Text(text = "ISTORIJA", fontSize = 26.sp)
+            Text(text = "ISTORIJA", fontSize = 17.sp)
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -617,3 +617,6 @@ private fun Ekran(
         }
     }
 }
+
+/** Širina VOŽNJA, CENA i ISTORIJA dugmadi: 67% širine ekrana (33% manje nego ranije). */
+private const val SIRINA_DUGMADI = 0.67f
