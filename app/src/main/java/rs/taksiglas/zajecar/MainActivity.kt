@@ -173,6 +173,7 @@ class MainActivity : ComponentActivity() {
                             naDozvolu = { traziIliOtvoriPostavke() },
                             naVoznju = { kontroler.slusajSada() },
                             naCenu = { pritisnutoDugmeCena() },
+                            naZavrsiDan = { pritisnutoZavrsiDan() },
                             naIstoriju = { otvoriIstoriju() },
                             naStalno = { promeniStalno(it) }
                         )
@@ -250,6 +251,17 @@ class MainActivity : ComponentActivity() {
             UpravljacVoznji.TRAJANJE_CENE_MS + 1000L
         )
         kontroler.slusajSada()
+    }
+
+    /** Dugme ZAVRŠI DAN: isto kao glasom "završi dan", pita "da ili ne" pre zatvaranja. */
+    private fun pritisnutoZavrsiDan() {
+        val u = upravljac ?: return
+        try {
+            u.pocniZavrsetakDana()
+        } catch (e: Exception) {
+            poslednjaGreska = "Greška: ${e.message}"
+        }
+        cekaCenu = u.cekaCenu
     }
 
     private fun promeniStalno(vrednost: Boolean) {
@@ -386,6 +398,7 @@ private fun Ekran(
     naDozvolu: () -> Unit,
     naVoznju: () -> Unit,
     naCenu: () -> Unit,
+    naZavrsiDan: () -> Unit,
     naIstoriju: () -> Unit,
     naStalno: (Boolean) -> Unit
 ) {
@@ -409,6 +422,7 @@ private fun Ekran(
     }
 
     val ukupno = voznje.sumOf { it.cena ?: 0 }
+    val bezCene = voznje.count { it.cena == null }
 
     Column(
         modifier = Modifier
@@ -539,6 +553,30 @@ private fun Ekran(
             color = ZLATNA,
             textAlign = TextAlign.Center
         )
+        if (bezCene > 0) {
+            Text(
+                text = "Bez cene: $bezCene",
+                fontSize = 16.sp,
+                color = ZLATNA,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        if (voznje.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = naZavrsiDan,
+                modifier = Modifier
+                    .fillMaxWidth(SIRINA_DUGMADI)
+                    .height(56.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFB71C1C),
+                    contentColor = ZLATNA
+                )
+            ) {
+                Text(text = "ZAVRŠI DAN", fontSize = 19.sp)
+            }
+        }
 
         if (voznje.isEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
