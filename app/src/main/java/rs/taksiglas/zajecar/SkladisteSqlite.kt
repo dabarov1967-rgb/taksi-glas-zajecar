@@ -2,7 +2,7 @@ package rs.taksiglas.zajecar
 
 import android.content.Context
 
-/** Čuva vožnje u SQLite bazi, a podatke o trenutnoj smeni u malim postavkama aplikacije. */
+/** Čuva vožnje u SQLite bazi, a podatke o trenutnoj smeni i cene sela u malim postavkama aplikacije. */
 class SkladisteSqlite(context: Context) : Skladiste {
 
     private val baza = VoznjaBaza(context)
@@ -39,9 +39,24 @@ class SkladisteSqlite(context: Context) : Skladiste {
         izmena.commit()
     }
 
+    override fun stalneCene(): Map<String, Int> {
+        val rezultat = HashMap<String, Int>()
+        for ((kljuc, vrednost) in postavke.all) {
+            if (kljuc.startsWith(PREFIKS_CENE) && vrednost is Int) {
+                rezultat[kljuc.removePrefix(PREFIKS_CENE)] = vrednost
+            }
+        }
+        return rezultat
+    }
+
+    override fun zapamtiCenu(kljuc: String, cena: Int) {
+        postavke.edit().putInt(PREFIKS_CENE + kljuc, cena).commit()
+    }
+
     companion object {
         private const val IME_POSTAVKI = "taksi_glas_smena"
         private const val KLJUC_OZNAKA = "oznaka"
         private const val KLJUC_POCETAK = "pocetak"
+        private const val PREFIKS_CENE = "stalna_cena_"
     }
 }
