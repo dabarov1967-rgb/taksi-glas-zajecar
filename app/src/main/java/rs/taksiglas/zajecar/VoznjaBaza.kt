@@ -5,6 +5,9 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
+/** Jedan sačuvan dan (smena) sa brojem vožnji i zbirom cena. */
+data class SmenaPregled(val oznaka: String, val brojVoznji: Int, val ukupno: Int)
+
 class VoznjaBaza(context: Context) :
     SQLiteOpenHelper(context.applicationContext, IME_BAZE, null, VERZIJA) {
 
@@ -46,13 +49,17 @@ class VoznjaBaza(context: Context) :
         return writableDatabase.insert(TABELA, null, vrednosti) != -1L
     }
 
-    /** Menja adresu, cenu i vreme završetka postojeće vožnje. Vraća false ako vožnja ne postoji. */
+    /**
+     * Menja adresu, cenu, početak i vreme završetka postojeće vožnje.
+     * Vraća false ako vožnja ne postoji.
+     */
     fun azuriraj(radniDan: String, voznja: Voznja): Boolean {
         val cena = voznja.cena
         val kraj = voznja.vremeZavrsetka
         val vrednosti = ContentValues().apply {
             put("adresa", voznja.adresa)
             if (cena == null) putNull("cena") else put("cena", cena)
+            put("vreme_unosa", voznja.vremeUnosa)
             if (kraj == null) putNull("vreme_zavrsetka") else put("vreme_zavrsetka", kraj)
         }
         val promenjeno = writableDatabase.update(
@@ -96,6 +103,27 @@ class VoznjaBaza(context: Context) :
                         cena = cena,
                         vremeUnosa = kursor.getLong(3),
                         vremeZavrsetka = kraj
+                    )
+                )
+            }
+        }
+        return rezultat
+    }
+
+    /** Vraća sve sačuvane dane, od najnovijeg ka najstarijem. */
+    fun smene(): List<SmenaPregled> {
+        val rezultat = ArrayList<SmenaPregled>()
+        readableDatabase.rawQuery(
+            "SELECT radni_dan, COUNT(*), COALESCE(SUM(cena), 0) FROM $TABELA " +
+                "GROUP BY radni_dan ORDER BY radni_dan DESC",
+            null
+        ).use { kursor ->
+            while (kursor.moveToNext()) {
+                rezultat.add(
+                    SmenaPregled(
+                        oznaka = kursor.getString(0),
+                        brojVoznji = kursor.getInt(1),
+                        ukupno = kursor.getInt(2)
                     )
                 )
             }
