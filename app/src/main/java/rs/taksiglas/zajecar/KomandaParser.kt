@@ -2,6 +2,8 @@ package rs.taksiglas.zajecar
 
 sealed class Komanda {
     data class NovaAdresa(val adresa: String) : Komanda()
+    object NapraviTotal : Komanda()
+    object KolikoVoznji : Komanda()
     data class Nepoznata(val razlog: String) : Komanda()
 }
 
@@ -15,6 +17,9 @@ object KomandaParser {
     /** Prva reč komande za novu vožnju: "nova adresa ..." ili "nova vožnja ...". */
     private val PRVE_RECI_NOVE_VOZNJE = setOf("nova", "novu")
     private val DRUGE_RECI_NOVE_VOZNJE = setOf("adresa", "adresu", "voznja", "voznju")
+
+    /** Reči za upit "koliko imam vožnji" (u svim oblicima). */
+    private val RECI_O_VOZNJAMA = setOf("voznja", "voznje", "voznju", "voznji")
 
     /** Reči koje se ne mogu naći u običnoj adresi (cena i druge komande). */
     private val RECI_KOMANDI = setOf(
@@ -42,6 +47,14 @@ object KomandaParser {
 
         if (prva in PRVE_RECI_NOVE_VOZNJE && druga in DRUGE_RECI_NOVE_VOZNJE) {
             return napraviNovuAdresu(reci.drop(2))
+        }
+        if (prva == "napravi" && druga == "total" && reci.size == 2) {
+            return Komanda.NapraviTotal
+        }
+        if (prva == "koliko" && reci.size <= 4 &&
+            reci.drop(1).any { TekstLatinica.bezDijakritika(it) in RECI_O_VOZNJAMA }
+        ) {
+            return Komanda.KolikoVoznji
         }
         if (liciNaSamuAdresu(reci)) {
             return napraviNovuAdresu(reci)
