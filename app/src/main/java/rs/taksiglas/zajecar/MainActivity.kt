@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
     private var popisProzor by mutableStateOf(false)
     private var popisPodaci by mutableStateOf(PopisPodaci())
     private var popisOznaka: String? = null
+    private var popisPazar by mutableStateOf(0)
 
     private var dozvolaVecTrazena = false
     private val glavna = Handler(Looper.getMainLooper())
@@ -222,7 +223,7 @@ class MainActivity : ComponentActivity() {
                         if (popisProzor) {
                             PopisDijalog(
                                 podaci = popisPodaci,
-                                pazar = voznje.sumOf { it.cena ?: 0 },
+                                pazar = popisPazar,
                                 naSacuvaj = { sacuvajPopis(it) },
                                 naStampaj = { stampajPopis(it) },
                                 naZatvori = { zatvoriPopis() }
@@ -325,16 +326,38 @@ class MainActivity : ComponentActivity() {
             poslednjaGreska = "Baza nije otvorena."
             return
         }
-        val oznaka = try {
-            u.obezbediSmenu()
+        var oznaka: String? = u.oznakaSmene
+        var pazar = 0
+        try {
+            if (oznaka != null) {
+                // Smena je u toku (ma koliko dugo traje): popis ide u nju.
+                pazar = u.voznje.sumOf { it.cena ?: 0 }
+            } else {
+                // Dan je već završen: popis ide u poslednju smenu ako je skorašnja.
+                val poslednja = skladiste?.smene()?.firstOrNull()
+                if (poslednja != null) {
+                    val voznjeSmene = skladiste?.ucitaj(poslednja.oznaka) ?: emptyList()
+                    val poslednjiUnos = voznjeSmene.maxOfOrNull { it.vremeUnosa } ?: 0L
+                    if (System.currentTimeMillis() - poslednjiUnos <= SKORASNJA_SMENA_MS) {
+                        oznaka = poslednja.oznaka
+                        pazar = voznjeSmene.sumOf { it.cena ?: 0 }
+                    }
+                }
+                if (oznaka == null) {
+                    oznaka = u.obezbediSmenu()
+                    pazar = 0
+                }
+            }
         } catch (e: Exception) {
             poslednjaGreska = "Ne mogu da otvorim popis: ${e.message}"
             return
         }
+        val izabrana = oznaka ?: return
         kontroler.zaustavi()
         cekaCenu = false
-        popisOznaka = oznaka
-        popisPodaci = ps.ucitaj(oznaka)
+        popisOznaka = izabrana
+        popisPazar = pazar
+        popisPodaci = ps.ucitaj(izabrana)
         popisProzor = true
     }
 
@@ -362,8 +385,7 @@ class MainActivity : ComponentActivity() {
         if (poruka != null) return poruka
         val oznaka = popisOznaka ?: return "Smena nije izabrana."
         val datum = datumOznake(oznaka) ?: return "Ne mogu da pročitam datum smene."
-        val pazar = voznje.sumOf { it.cena ?: 0 }
-        val obracun = PopisPravilo.izracunaj(pazar, podaci)
+        val obracun = PopisPravilo.izracunaj(popisPazar, podaci)
         return try {
             PopisPdf.stampaj(this, "Popis_" + datum.toString(), datum, podaci, obracun)
             null
@@ -666,6 +688,9 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val KLJUC_STALNO = "stalno_slusanje"
+
+        /** Posle završenog dana, popis ide u poslednju smenu ako je njena poslednja vožnja mlađa od 24 sata. */
+        private const val SKORASNJA_SMENA_MS = 24L * 60L * 60L * 1000L
     }
 }
 
