@@ -108,6 +108,24 @@ class UpravljacVoznji(
         naPromena()
     }
 
+    /**
+     * Vraća oznaku trenutne smene. Ako smena ne postoji (ili je prošlo više od 12 sati
+     * od njenog početka), počinje novu, na primer kad se upiše početna kilometraža
+     * pre prve vožnje. Prva vožnja posle toga ulazi u istu smenu.
+     */
+    fun obezbediSmenu(): String {
+        val sada = sat()
+        val trenutna = smena
+        val potrebna = SmenaPravilo.zaNovuVoznju(trenutna, sada, zona)
+        if (trenutna == null || potrebna.oznaka != trenutna.oznaka) {
+            smena = potrebna
+            red = RedVoznji()
+            skladiste.sacuvajSmenu(potrebna)
+            naPromena()
+        }
+        return potrebna.oznaka
+    }
+
     /** Poziva se kad prepoznavač govora vrati rezultat. */
     fun naRezultat(p: Prepoznato) {
         val cek = cekanje
