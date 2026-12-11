@@ -94,6 +94,9 @@ class MainActivity : ComponentActivity() {
     private var ceneSela by mutableStateOf<Map<String, Int>>(emptyMap())
     private var rucniUnos by mutableStateOf(false)
     private var zavrsiDanProzor by mutableStateOf(false)
+    private var popisProzor by mutableStateOf(false)
+    private var popisPodaci by mutableStateOf(PopisPodaci())
+    private var popisOznaka: String? = null
 
     private var dozvolaVecTrazena = false
     private val glavna = Handler(Looper.getMainLooper())
@@ -103,6 +106,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var kontroler: SpeechController
     private lateinit var govor: AndroidGovor
     private var skladiste: SkladisteSqlite? = null
+    private var popisSkladiste: PopisSkladiste? = null
     private var upravljac: UpravljacVoznji? = null
 
     private val trazenjeDozvole = registerForActivityResult(
@@ -111,7 +115,9 @@ class MainActivity : ComponentActivity() {
         imaDozvolu = odobreno
         if (odobreno) {
             trajnoOdbijeno = false
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor) kontroler.pocni()
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !popisProzor) {
+                kontroler.pocni()
+            }
         } else {
             trajnoOdbijeno =
                 !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
@@ -142,6 +148,8 @@ class MainActivity : ComponentActivity() {
             },
             naOpis = { govorOpis = it }
         )
+
+        popisSkladiste = PopisSkladiste(this)
 
         try {
             skladiste = SkladisteSqlite(this)
@@ -191,6 +199,7 @@ class MainActivity : ComponentActivity() {
                             naCenu = { pritisnutoDugmeCena() },
                             naRucno = { otvoriRucniUnos() },
                             naZavrsiDan = { otvoriZavrsiDan() },
+                            naPopis = { otvoriPopis() },
                             naIstoriju = { otvoriIstoriju() },
                             naCeneSela = { otvoriCene() },
                             naStalno = { promeniStalno(it) }
@@ -210,6 +219,15 @@ class MainActivity : ComponentActivity() {
                                 naZatvori = { zatvoriZavrsiDan() }
                             )
                         }
+                        if (popisProzor) {
+                            PopisDijalog(
+                                podaci = popisPodaci,
+                                pazar = voznje.sumOf { it.cena ?: 0 },
+                                naSacuvaj = { sacuvajPopis(it) },
+                                naStampaj = { stampajPopis(it) },
+                                naZatvori = { zatvoriPopis() }
+                            )
+                        }
                     }
                 }
             }
@@ -223,7 +241,9 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (imaDozvolu) {
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor) kontroler.pocni()
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !popisProzor) {
+                kontroler.pocni()
+            }
         } else {
             stanje = Stanje.BEZ_DOZVOLE
             if (!dozvolaVecTrazena) {
@@ -292,6 +312,66 @@ class MainActivity : ComponentActivity() {
         kontroler.postaviStalno(vrednost)
     }
 
+    // ---- popis smene ----
+
+    /**
+     * Dugme POPIS: otvara prozor popisa za trenutnu smenu. Ako smena ne postoji,
+     * počinje nova, da se početna kilometraža može upisati pre prve vožnje.
+     */
+    private fun otvoriPopis() {
+        val u = upravljac
+        val ps = popisSkladiste
+        if (u == null || ps == null) {
+            poslednjaGreska = "Baza nije otvorena."
+            return
+        }
+        val oznaka = try {
+            u.obezbediSmenu()
+        } catch (e: Exception) {
+            poslednjaGreska = "Ne mogu da otvorim popis: ${e.message}"
+            return
+        }
+        kontroler.zaustavi()
+        cekaCenu = false
+        popisOznaka = oznaka
+        popisPodaci = ps.ucitaj(oznaka)
+        popisProzor = true
+    }
+
+    private fun zatvoriPopis() {
+        popisProzor = false
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor) {
+            kontroler.pocni()
+        }
+    }
+
+    /** Vraća poruku o grešci ili null ako je popis sačuvan. */
+    private fun sacuvajPopis(podaci: PopisPodaci): String? {
+        val ps = popisSkladiste ?: return "Baza nije otvorena."
+        val oznaka = popisOznaka ?: return "Smena nije izabrana."
+        return try {
+            if (ps.sacuvaj(oznaka, podaci)) null else "Popis nije sačuvan. Proverite telefon."
+        } catch (e: Exception) {
+            "Popis nije sačuvan. Proverite telefon."
+        }
+    }
+
+    /** Čuva popis i otvara štampu obrasca. Vraća poruku o grešci ili null. */
+    private fun stampajPopis(podaci: PopisPodaci): String? {
+        val poruka = sacuvajPopis(podaci)
+        if (poruka != null) return poruka
+        val oznaka = popisOznaka ?: return "Smena nije izabrana."
+        val datum = datumOznake(oznaka) ?: return "Ne mogu da pročitam datum smene."
+        val pazar = voznje.sumOf { it.cena ?: 0 }
+        val obracun = PopisPravilo.izracunaj(pazar, podaci)
+        return try {
+            PopisPdf.stampaj(this, "Popis_" + datum.toString(), datum, podaci, obracun)
+            null
+        } catch (e: Exception) {
+            "Ne mogu da otvorim štampu: ${e.message}"
+        }
+    }
+
     // ---- završetak dana (prozor sa presekom) ----
 
     /** Dugme ZAVRŠI DAN: otvara prozor sa presekom, dan se zatvara tek posle DA, ZAVRŠI. */
@@ -303,7 +383,9 @@ class MainActivity : ComponentActivity() {
 
     private fun zatvoriZavrsiDan() {
         zavrsiDanProzor = false
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos) kontroler.pocni()
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor) {
+            kontroler.pocni()
+        }
     }
 
     private fun potvrdiZavrsiDan() {
@@ -317,7 +399,9 @@ class MainActivity : ComponentActivity() {
             }
             cekaCenu = u.cekaCenu
         }
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos) kontroler.pocni()
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor) {
+            kontroler.pocni()
+        }
     }
 
     // ---- ručni unos ----
@@ -607,6 +691,7 @@ private fun Ekran(
     naCenu: () -> Unit,
     naRucno: () -> Unit,
     naZavrsiDan: () -> Unit,
+    naPopis: () -> Unit,
     naIstoriju: () -> Unit,
     naCeneSela: () -> Unit,
     naStalno: (Boolean) -> Unit
@@ -729,6 +814,20 @@ private fun Ekran(
             )
         ) {
             Text(text = "UPIŠI RUČNO", fontSize = 19.sp)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = naPopis,
+            modifier = Modifier
+                .fillMaxWidth(SIRINA_DUGMADI)
+                .height(48.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF4E4000),
+                contentColor = ZLATNA
+            )
+        ) {
+            Text(text = "POPIS", fontSize = 17.sp)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
