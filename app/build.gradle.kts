@@ -3,6 +3,12 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val kljucFajl: String? = System.getenv("KEYSTORE_FILE")
+val kljucLozinka: String? = System.getenv("KEYSTORE_PASSWORD")
+val kljucAlias: String? = System.getenv("KEY_ALIAS")
+val imaKljuc: Boolean =
+    kljucFajl != null && kljucLozinka != null && kljucAlias != null && file(kljucFajl).exists()
+
 android {
     namespace = "rs.taksiglas.zajecar"
     compileSdk = 34
@@ -11,11 +17,27 @@ android {
         applicationId = "rs.taksiglas.zajecar"
         minSdk = 33
         targetSdk = 34
-        versionCode = 1
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "0.1"
     }
 
+    signingConfigs {
+        if (imaKljuc) {
+            create("taksi") {
+                storeFile = file(kljucFajl!!)
+                storePassword = kljucLozinka
+                keyAlias = kljucAlias
+                keyPassword = kljucLozinka
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (imaKljuc) {
+                signingConfig = signingConfigs.getByName("taksi")
+            }
+        }
         release {
             isMinifyEnabled = false
         }
