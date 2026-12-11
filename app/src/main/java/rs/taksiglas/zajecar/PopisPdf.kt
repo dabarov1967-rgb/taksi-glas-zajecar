@@ -231,6 +231,9 @@ private class PopisCrtez(
         red(platno, levo, desno, y, visinaReda, "Plin", IzvozPdf.iznos(podaci.plin), false)
         y += visinaReda
 
+        red(platno, levo, desno, y, visinaReda, "Benzin", IzvozPdf.iznos(podaci.benzin), false)
+        y += visinaReda
+
         red(platno, levo, desno, y, visinaReda, "Pazar", IzvozPdf.iznos(obracun.pazar), false)
         y += visinaReda
 
@@ -250,9 +253,6 @@ private class PopisCrtez(
         y += visinaReda
 
         red(platno, levo, desno, y, visinaReda, "Platio dispičarku", "", false)
-        y += visinaReda
-
-        red(platno, levo, desno, y, visinaReda, "Benzin", IzvozPdf.iznos(podaci.benzin), false)
         y += visinaReda
 
         platno.drawRect(levo, gore, desno, y, okvir)
