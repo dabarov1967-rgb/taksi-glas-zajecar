@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
     private var istorijaVoznje by mutableStateOf<List<Voznja>>(emptyList())
     private var ceneSela by mutableStateOf<Map<String, Int>>(emptyMap())
     private var rucniUnos by mutableStateOf(false)
+    private var zavrsiDanProzor by mutableStateOf(false)
 
     private var dozvolaVecTrazena = false
     private val glavna = Handler(Looper.getMainLooper())
@@ -105,7 +106,7 @@ class MainActivity : ComponentActivity() {
         imaDozvolu = odobreno
         if (odobreno) {
             trajnoOdbijeno = false
-            if (ekran == EkranTip.GLAVNI && !rucniUnos) kontroler.pocni()
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor) kontroler.pocni()
         } else {
             trajnoOdbijeno =
                 !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
@@ -183,7 +184,7 @@ class MainActivity : ComponentActivity() {
                             naVoznju = { kontroler.slusajSada() },
                             naCenu = { pritisnutoDugmeCena() },
                             naRucno = { otvoriRucniUnos() },
-                            naZavrsiDan = { pritisnutoZavrsiDan() },
+                            naZavrsiDan = { otvoriZavrsiDan() },
                             naIstoriju = { otvoriIstoriju() },
                             naCeneSela = { otvoriCene() },
                             naStalno = { promeniStalno(it) }
@@ -192,6 +193,15 @@ class MainActivity : ComponentActivity() {
                             RucniUnosDijalog(
                                 naUpisi = { adresa, cena -> upisiRucno(adresa, cena) },
                                 naZatvori = { zatvoriRucniUnos() }
+                            )
+                        }
+                        if (zavrsiDanProzor) {
+                            ZavrsiDanDijalog(
+                                brojVoznji = voznje.size,
+                                ukupno = voznje.sumOf { it.cena ?: 0 },
+                                bezCene = voznje.count { it.cena == null },
+                                naZavrsi = { potvrdiZavrsiDan() },
+                                naZatvori = { zatvoriZavrsiDan() }
                             )
                         }
                     }
@@ -207,7 +217,7 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (imaDozvolu) {
-            if (ekran == EkranTip.GLAVNI && !rucniUnos) kontroler.pocni()
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor) kontroler.pocni()
         } else {
             stanje = Stanje.BEZ_DOZVOLE
             if (!dozvolaVecTrazena) {
@@ -270,21 +280,38 @@ class MainActivity : ComponentActivity() {
         kontroler.slusajSada()
     }
 
-    /** Dugme ZAVRŠI DAN: isto kao glasom "završi dan", pita "da ili ne" pre zatvaranja. */
-    private fun pritisnutoZavrsiDan() {
-        val u = upravljac ?: return
-        try {
-            u.pocniZavrsetakDana()
-        } catch (e: Exception) {
-            poslednjaGreska = "Greška: ${e.message}"
-        }
-        cekaCenu = u.cekaCenu
-    }
-
     private fun promeniStalno(vrednost: Boolean) {
         stalnoSlusanje = vrednost
         postavke.edit().putBoolean(KLJUC_STALNO, vrednost).apply()
         kontroler.postaviStalno(vrednost)
+    }
+
+    // ---- završetak dana (prozor sa presekom) ----
+
+    /** Dugme ZAVRŠI DAN: otvara prozor sa presekom, dan se zatvara tek posle DA, ZAVRŠI. */
+    private fun otvoriZavrsiDan() {
+        kontroler.zaustavi()
+        cekaCenu = false
+        zavrsiDanProzor = true
+    }
+
+    private fun zatvoriZavrsiDan() {
+        zavrsiDanProzor = false
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos) kontroler.pocni()
+    }
+
+    private fun potvrdiZavrsiDan() {
+        zavrsiDanProzor = false
+        val u = upravljac
+        if (u != null) {
+            try {
+                u.zavrsiDanDugmetom()
+            } catch (e: Exception) {
+                poslednjaGreska = "Greška: ${e.message}"
+            }
+            cekaCenu = u.cekaCenu
+        }
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos) kontroler.pocni()
     }
 
     // ---- ručni unos ----
