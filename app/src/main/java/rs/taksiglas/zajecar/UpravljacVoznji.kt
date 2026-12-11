@@ -94,6 +94,20 @@ class UpravljacVoznji(
         naPromena()
     }
 
+    /**
+     * Zatvara dan odmah, bez glasovne potvrde. Poziva se kad je potvrda data dodirom
+     * u prozoru sa presekom.
+     */
+    fun zavrsiDanDugmetom() {
+        cekanje = null
+        if (red.sve().isEmpty()) {
+            govor.reci("Nema vožnji u ovom danu.")
+        } else {
+            zavrsiDan()
+        }
+        naPromena()
+    }
+
     /** Poziva se kad prepoznavač govora vrati rezultat. */
     fun naRezultat(p: Prepoznato) {
         val cek = cekanje
