@@ -222,6 +222,32 @@ class UpravljacVoznji(
         }
     }
 
+    /**
+     * Ručni unos (kad nema glasa ili interneta): dodaje vožnju sa adresom i, ako je upisana, cenom.
+     * Vraća poruku o grešci ili null ako je vožnja upisana.
+     */
+    fun upisiRucno(adresaTekst: String, cenaTekst: String): String? {
+        val komanda = KomandaParser.kaoAdresu(adresaTekst)
+        if (komanda !is Komanda.NovaAdresa) return "Adresa nije jasna. Proverite unos."
+
+        val ciste = cenaTekst.trim()
+        val iznos: Int? = if (ciste.isEmpty()) null else ciste.toIntOrNull()
+        if (ciste.isNotEmpty() &&
+            (iznos == null || iznos < CenaParser.MIN_CENA || iznos > CenaParser.MAX_CENA)
+        ) {
+            return "Cena mora biti od ${CenaParser.MIN_CENA} do ${CenaParser.MAX_CENA} RSD."
+        }
+
+        cekanje = null
+        dodajAdresu(komanda.adresa, true)
+        val nova = red.poslednja()
+        if (iznos != null && nova != null) {
+            postaviCenu(Cena(iznos, nova.broj))
+        }
+        naPromena()
+        return null
+    }
+
     private fun primiAdresu(adresa: String, p: Prepoznato) {
         if (nepouzdano(p)) {
             cekanje = Cekanje.PotvrdaAdrese(adresa)
