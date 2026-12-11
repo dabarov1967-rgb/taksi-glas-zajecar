@@ -1,4 +1,3 @@
-
 package rs.taksiglas.zajecar
 
 import java.time.ZoneId
@@ -43,9 +42,13 @@ private val CRVENA_BOJA = Color(0xFFEF5350)
 private val LINIJA_BOJA = Color(0xFF4E4000)
 private val DIJALOG_BOJA = Color(0xFF1A1A1A)
 
+/** Za koji period se pravi PDF izveštaj, računato od izabranog dana. */
+enum class PeriodIzvoza { DAN, NEDELJA, MESEC }
+
 /**
  * Istorija: spisak dana, pa vožnje izabranog dana.
  * naSacuvaj vraća poruku o grešci ili null ako je izmena uspela.
+ * naIzvoz se poziva kad se izabere period za PDF izveštaj.
  */
 @Composable
 fun IstorijaEkran(
@@ -55,10 +58,12 @@ fun IstorijaEkran(
     naNazad: () -> Unit,
     naDan: (String) -> Unit,
     naSacuvaj: (Voznja, UnosIzmene) -> String?,
-    naObrisi: (Voznja) -> Unit
+    naObrisi: (Voznja) -> Unit,
+    naIzvoz: (PeriodIzvoza) -> Unit
 ) {
     val zona = ZoneId.systemDefault()
     var izabrana by remember { mutableStateOf<Voznja?>(null) }
+    var izvozProzor by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -129,6 +134,21 @@ fun IstorijaEkran(
                 fontSize = 14.sp,
                 color = ZLATNA_BOJA
             )
+            if (voznje.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = { izvozProzor = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ZLATNA_BOJA,
+                        contentColor = CRNA_BOJA
+                    )
+                ) {
+                    Text(text = "PDF / ŠTAMPA", fontSize = 18.sp)
+                }
+            }
             Spacer(modifier = Modifier.height(8.dp))
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 items(voznje) { v ->
@@ -172,6 +192,78 @@ fun IstorijaEkran(
             naZatvori = { izabrana = null }
         )
     }
+
+    if (izvozProzor) {
+        IzvozDijalog(
+            naIzbor = { period ->
+                izvozProzor = false
+                naIzvoz(period)
+            },
+            naZatvori = { izvozProzor = false }
+        )
+    }
+}
+
+@Composable
+private fun IzvozDijalog(
+    naIzbor: (PeriodIzvoza) -> Unit,
+    naZatvori: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = naZatvori,
+        containerColor = DIJALOG_BOJA,
+        titleContentColor = ZLATNA_BOJA,
+        textContentColor = ZLATNA_BOJA,
+        title = { Text(text = "PDF izveštaj") },
+        text = {
+            Column {
+                Button(
+                    onClick = { naIzbor(PeriodIzvoza.DAN) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ZLATNA_BOJA,
+                        contentColor = CRNA_BOJA
+                    )
+                ) {
+                    Text(text = "OVAJ DAN", fontSize = 18.sp)
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(
+                    onClick = { naIzbor(PeriodIzvoza.NEDELJA) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ZLATNA_BOJA,
+                        contentColor = CRNA_BOJA
+                    )
+                ) {
+                    Text(text = "CELA NEDELJA", fontSize = 18.sp)
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(
+                    onClick = { naIzbor(PeriodIzvoza.MESEC) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ZLATNA_BOJA,
+                        contentColor = CRNA_BOJA
+                    )
+                ) {
+                    Text(text = "CEO MESEC", fontSize = 18.sp)
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = naZatvori) {
+                Text(text = "OTKAŽI", fontSize = 16.sp, color = ZLATNA_BOJA)
+            }
+        }
+    )
 }
 
 @Composable
