@@ -1,0 +1,29 @@
+name: Napravi kljuc
+
+on:
+  workflow_dispatch:
+
+jobs:
+  kljuc:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Napravi potpisni kljuc
+        env:
+          LOZINKA: ${{ secrets.KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          keytool -genkeypair -v \
+            -storetype PKCS12 \
+            -keystore taksiglas.jks \
+            -alias "$ALIAS" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$LOZINKA" -keypass "$LOZINKA" \
+            -dname "CN=Taksi Glas Zajecar, O=Taksi Glas, C=RS"
+          base64 -w 0 taksiglas.jks > kljuc-base64.txt
+
+      - name: Sacuvaj kljuc
+        uses: actions/upload-artifact@v4
+        with:
+          name: kljuc-za-tajnu
+          path: kljuc-base64.txt
+          retention-days: 1
