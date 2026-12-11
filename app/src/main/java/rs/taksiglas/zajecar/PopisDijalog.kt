@@ -1,0 +1,267 @@
+package rs.taksiglas.zajecar
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val ZLATNA_POPIS = Color(0xFFFFC400)
+private val CRNA_POPIS = Color(0xFF000000)
+private val CRVENA_POPIS = Color(0xFFEF5350)
+private val DIJALOG_POPIS = Color(0xFF1A1A1A)
+private val VISE_RAZMAKA_POPIS = Regex("\\s+")
+
+private class ProveraPopisa(val podaci: PopisPodaci?, val greska: String?)
+
+/** Kilometraža: prazno polje ili samo cifre (najviše 7). */
+private fun popisKmIspravan(tekst: String): Boolean {
+    return tekst.isEmpty() || (tekst.length <= 7 && tekst.all { c -> c.isDigit() })
+}
+
+private fun popisKmVrednost(tekst: String): Int? {
+    return if (tekst.isEmpty()) null else tekst.toIntOrNull()
+}
+
+private fun proveriPopis(
+    vozac: String,
+    dispicarka: String,
+    pocetna: String,
+    zavrsna: String,
+    plin: String,
+    benzin: String
+): ProveraPopisa {
+    val p = pocetna.trim()
+    val z = zavrsna.trim()
+    if (!popisKmIspravan(p)) {
+        return ProveraPopisa(null, "Početna kilometraža mora biti broj, npr. 437667.")
+    }
+    if (!popisKmIspravan(z)) {
+        return ProveraPopisa(null, "Završna kilometraža mora biti broj, npr. 437886.")
+    }
+    val pocetnaKm = popisKmVrednost(p)
+    val zavrsnaKm = popisKmVrednost(z)
+    if (pocetnaKm != null && zavrsnaKm != null && zavrsnaKm < pocetnaKm) {
+        return ProveraPopisa(null, "Završna kilometraža ne može biti manja od početne.")
+    }
+    val plinIznos = PopisPravilo.saberi(plin)
+        ?: return ProveraPopisa(null, "Plin: upiši iznos, npr. 2650 ili 2650+1000.")
+    val benzinIznos = PopisPravilo.saberi(benzin)
+        ?: return ProveraPopisa(null, "Benzin: upiši iznos, npr. 500 ili 500+300.")
+    return ProveraPopisa(
+        PopisPodaci(
+            vozac = vozac.trim().replace(VISE_RAZMAKA_POPIS, " "),
+            dispicarka = dispicarka.trim().replace(VISE_RAZMAKA_POPIS, " "),
+            pocetnaKm = pocetnaKm,
+            zavrsnaKm = zavrsnaKm,
+            plin = plinIznos,
+            benzin = benzinIznos
+        ),
+        null
+    )
+}
+
+@Composable
+private fun poljeBojePopis() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = ZLATNA_POPIS,
+    unfocusedTextColor = ZLATNA_POPIS,
+    focusedBorderColor = ZLATNA_POPIS,
+    unfocusedBorderColor = Color(0xFF8A7000),
+    focusedLabelColor = ZLATNA_POPIS,
+    unfocusedLabelColor = Color(0xFFB39200),
+    cursorColor = ZLATNA_POPIS
+)
+
+/**
+ * Prozor za popis smene. pazar je zbir cena vožnji smene.
+ * naSacuvaj i naStampaj vraćaju poruku o grešci ili null ako je uspelo.
+ */
+@Composable
+fun PopisDijalog(
+    podaci: PopisPodaci,
+    pazar: Int,
+    naSacuvaj: (PopisPodaci) -> String?,
+    naStampaj: (PopisPodaci) -> String?,
+    naZatvori: () -> Unit
+) {
+    var vozac by remember { mutableStateOf(podaci.vozac) }
+    var dispicarka by remember { mutableStateOf(podaci.dispicarka) }
+    var pocetna by remember { mutableStateOf(podaci.pocetnaKm?.toString() ?: "") }
+    var zavrsna by remember { mutableStateOf(podaci.zavrsnaKm?.toString() ?: "") }
+    var plin by remember { mutableStateOf(if (podaci.plin > 0) podaci.plin.toString() else "") }
+    var benzin by remember {
+        mutableStateOf(if (podaci.benzin > 0) podaci.benzin.toString() else "")
+    }
+    var greska by remember { mutableStateOf("") }
+
+    val pregled = PopisPravilo.izracunaj(
+        pazar,
+        PopisPodaci(
+            pocetnaKm = popisKmVrednost(pocetna.trim()),
+            zavrsnaKm = popisKmVrednost(zavrsna.trim()),
+            plin = PopisPravilo.saberi(plin) ?: 0,
+            benzin = PopisPravilo.saberi(benzin) ?: 0
+        )
+    )
+    val gorivo = (PopisPravilo.saberi(plin) ?: 0) + (PopisPravilo.saberi(benzin) ?: 0)
+
+    val izvrsi: ((PopisPodaci) -> String?) -> Unit = { akcija ->
+        val provera = proveriPopis(vozac, dispicarka, pocetna, zavrsna, plin, benzin)
+        val novi = provera.podaci
+        if (novi == null) {
+            greska = provera.greska ?: "Proveri unos."
+        } else {
+            val poruka = akcija(novi)
+            if (poruka == null) naZatvori() else greska = poruka
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = naZatvori,
+        containerColor = DIJALOG_POPIS,
+        titleContentColor = ZLATNA_POPIS,
+        textContentColor = ZLATNA_POPIS,
+        title = { Text(text = "Popis") },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = vozac,
+                    onValueChange = { vozac = it },
+                    label = { Text("Vozač") },
+                    singleLine = true,
+                    colors = poljeBojePopis(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = dispicarka,
+                    onValueChange = { dispicarka = it },
+                    label = { Text("Dispičarka") },
+                    singleLine = true,
+                    colors = poljeBojePopis(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = pocetna,
+                    onValueChange = { pocetna = it },
+                    label = { Text("Početna kilometraža") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = poljeBojePopis(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = zavrsna,
+                    onValueChange = { zavrsna = it },
+                    label = { Text("Završna kilometraža") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = poljeBojePopis(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = plin,
+                    onValueChange = { plin = it },
+                    label = { Text("Plin (RSD)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    colors = poljeBojePopis(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = benzin,
+                    onValueChange = { benzin = it },
+                    label = { Text("Benzin (RSD)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    colors = poljeBojePopis(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Plin i benzin mogu kao zbir, npr. 2650+1000.",
+                    fontSize = 12.sp,
+                    color = ZLATNA_POPIS
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Pazar: " + IzvozPdf.iznos(pregled.pazar),
+                    fontSize = 16.sp,
+                    color = ZLATNA_POPIS
+                )
+                Text(
+                    text = "Pređeno: " + (pregled.predjeno?.let { "$it km" } ?: "—"),
+                    fontSize = 16.sp,
+                    color = ZLATNA_POPIS
+                )
+                Text(
+                    text = "Dnevnica (${pregled.procenat}%): " + IzvozPdf.iznos(pregled.dnevnica),
+                    fontSize = 16.sp,
+                    color = ZLATNA_POPIS
+                )
+                Text(
+                    text = "Plin + benzin: " + IzvozPdf.iznos(gorivo),
+                    fontSize = 16.sp,
+                    color = ZLATNA_POPIS
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "OSTALO: " + IzvozPdf.iznos(pregled.ostalo),
+                    fontSize = 22.sp,
+                    color = ZLATNA_POPIS
+                )
+
+                if (greska.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(text = greska, fontSize = 16.sp, color = CRVENA_POPIS)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { izvrsi(naSacuvaj) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ZLATNA_POPIS,
+                    contentColor = CRNA_POPIS
+                )
+            ) {
+                Text(text = "SAČUVAJ", fontSize = 18.sp)
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = naZatvori) {
+                    Text(text = "OTKAŽI", fontSize = 16.sp, color = ZLATNA_POPIS)
+                }
+                TextButton(onClick = { izvrsi(naStampaj) }) {
+                    Text(text = "ŠTAMPAJ", fontSize = 16.sp, color = ZLATNA_POPIS)
+                }
+            }
+        }
+    )
+}
