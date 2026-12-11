@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -68,6 +70,9 @@ private val TAMNA_SEMA = darkColorScheme(
 )
 
 private enum class EkranTip { GLAVNI, ISTORIJA, CENE }
+
+/** Oznaka dana je datum i sat početka smene, npr. 2026-12-07 22:00. */
+private val FORMAT_OZNAKE: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
 class MainActivity : ComponentActivity() {
 
@@ -160,7 +165,8 @@ class MainActivity : ComponentActivity() {
                             naNazad = { nazad() },
                             naDan = { otvoriDan(it) },
                             naSacuvaj = { stara, unos -> sacuvajIzmenu(stara, unos) },
-                            naObrisi = { obrisiIzIstorije(it) }
+                            naObrisi = { obrisiIzIstorije(it) },
+                            naIzvoz = { izvezi(it) }
                         )
                     } else if (ekran == EkranTip.CENE) {
                         CeneEkran(
@@ -474,6 +480,90 @@ class MainActivity : ComponentActivity() {
         if (istorijaVoznje.isEmpty()) {
             istorijaDan = null
             ucitajDane()
+        }
+    }
+
+    // ---- PDF izveštaj ----
+
+    private fun datumOznake(oznaka: String): LocalDate? {
+        return try {
+            LocalDateTime.parse(oznaka, FORMAT_OZNAKE).toLocalDate()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Pravi PDF izveštaj za dan, nedelju (ponedeljak do nedelje) ili mesec,
+     * računato od dana koji je otvoren u istoriji, pa otvara prozor za štampu.
+     */
+    private fun izvezi(period: PeriodIzvoza) {
+        val oznakaDana = istorijaDan ?: return
+        val sidro = datumOznake(oznakaDana)
+        if (sidro == null) {
+            poslednjaGreska = "Ne mogu da pročitam datum dana."
+            return
+        }
+        val s = skladiste
+        if (s == null) {
+            poslednjaGreska = "Baza nije otvorena."
+            return
+        }
+
+        val raspon: Pair<LocalDate, LocalDate> = when (period) {
+            PeriodIzvoza.DAN -> Pair(sidro, sidro)
+            PeriodIzvoza.NEDELJA -> {
+                val ponedeljak = sidro.minusDays((sidro.dayOfWeek.value - 1).toLong())
+                Pair(ponedeljak, ponedeljak.plusDays(6))
+            }
+            PeriodIzvoza.MESEC -> {
+                val prvi = sidro.withDayOfMonth(1)
+                Pair(prvi, prvi.plusMonths(1).minusDays(1))
+            }
+        }
+        val od = raspon.first
+        val doDatuma = raspon.second
+
+        val poDatumu = LinkedHashMap<LocalDate, MutableList<Voznja>>()
+        for (dan in istorijaDani) {
+            val datum = datumOznake(dan.oznaka) ?: continue
+            if (datum.isBefore(od) || datum.isAfter(doDatuma)) continue
+            val ucitane = try {
+                s.ucitaj(dan.oznaka)
+            } catch (e: Exception) {
+                emptyList()
+            }
+            poDatumu.getOrPut(datum) { ArrayList() }.addAll(ucitane)
+        }
+
+        val dani = ArrayList<DanIzvoza>()
+        for ((datum, lista) in poDatumu) {
+            val poredjane = lista
+                .sortedWith(compareBy<Voznja>({ it.vremeUnosa }, { it.broj }))
+                .mapIndexed { i, v -> v.copy(broj = i + 1) }
+            if (poredjane.isNotEmpty()) dani.add(DanIzvoza(datum, poredjane))
+        }
+        if (dani.isEmpty()) {
+            poslednjaGreska = "Nema vožnji za izabrani period."
+            return
+        }
+
+        val naslov = when (period) {
+            PeriodIzvoza.DAN -> IzvozPdf.naslovDana(sidro)
+            PeriodIzvoza.NEDELJA -> IzvozPdf.naslovNedelje(od, doDatuma)
+            PeriodIzvoza.MESEC -> IzvozPdf.naslovMeseca(sidro)
+        }
+        val mesec = sidro.monthValue.toString().padStart(2, '0')
+        val ime = when (period) {
+            PeriodIzvoza.DAN -> "Izvestaj_voznji_" + sidro.toString()
+            PeriodIzvoza.NEDELJA -> "Izvestaj_voznji_nedelja_" + od.toString()
+            PeriodIzvoza.MESEC -> "Izvestaj_voznji_" + sidro.year + "-" + mesec
+        }
+
+        try {
+            IzvozPdf.stampaj(this, ime, naslov, dani)
+        } catch (e: Exception) {
+            poslednjaGreska = "Ne mogu da otvorim štampu: ${e.message}"
         }
     }
 
