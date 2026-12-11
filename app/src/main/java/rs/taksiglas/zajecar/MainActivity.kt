@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
     private var istorijaDan by mutableStateOf<String?>(null)
     private var istorijaVoznje by mutableStateOf<List<Voznja>>(emptyList())
     private var ceneSela by mutableStateOf<Map<String, Int>>(emptyMap())
+    private var rucniUnos by mutableStateOf(false)
 
     private var dozvolaVecTrazena = false
     private val glavna = Handler(Looper.getMainLooper())
@@ -104,7 +105,7 @@ class MainActivity : ComponentActivity() {
         imaDozvolu = odobreno
         if (odobreno) {
             trajnoOdbijeno = false
-            if (ekran == EkranTip.GLAVNI) kontroler.pocni()
+            if (ekran == EkranTip.GLAVNI && !rucniUnos) kontroler.pocni()
         } else {
             trajnoOdbijeno =
                 !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
@@ -181,11 +182,18 @@ class MainActivity : ComponentActivity() {
                             naDozvolu = { traziIliOtvoriPostavke() },
                             naVoznju = { kontroler.slusajSada() },
                             naCenu = { pritisnutoDugmeCena() },
+                            naRucno = { otvoriRucniUnos() },
                             naZavrsiDan = { pritisnutoZavrsiDan() },
                             naIstoriju = { otvoriIstoriju() },
                             naCeneSela = { otvoriCene() },
                             naStalno = { promeniStalno(it) }
                         )
+                        if (rucniUnos) {
+                            RucniUnosDijalog(
+                                naUpisi = { adresa, cena -> upisiRucno(adresa, cena) },
+                                naZatvori = { zatvoriRucniUnos() }
+                            )
+                        }
                     }
                 }
             }
@@ -199,7 +207,7 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (imaDozvolu) {
-            if (ekran == EkranTip.GLAVNI) kontroler.pocni()
+            if (ekran == EkranTip.GLAVNI && !rucniUnos) kontroler.pocni()
         } else {
             stanje = Stanje.BEZ_DOZVOLE
             if (!dozvolaVecTrazena) {
@@ -277,6 +285,29 @@ class MainActivity : ComponentActivity() {
         stalnoSlusanje = vrednost
         postavke.edit().putBoolean(KLJUC_STALNO, vrednost).apply()
         kontroler.postaviStalno(vrednost)
+    }
+
+    // ---- ručni unos ----
+
+    private fun otvoriRucniUnos() {
+        kontroler.zaustavi()
+        cekaCenu = false
+        rucniUnos = true
+    }
+
+    private fun zatvoriRucniUnos() {
+        rucniUnos = false
+        if (imaDozvolu && ekran == EkranTip.GLAVNI) kontroler.pocni()
+    }
+
+    /** Vraća poruku o grešci ili null ako je vožnja upisana. */
+    private fun upisiRucno(adresa: String, cena: String): String? {
+        val u = upravljac ?: return "Baza nije otvorena."
+        return try {
+            u.upisiRucno(adresa, cena)
+        } catch (e: Exception) {
+            "Greška: ${e.message}"
+        }
     }
 
     // ---- cene sela ----
@@ -457,6 +488,7 @@ private fun Ekran(
     naDozvolu: () -> Unit,
     naVoznju: () -> Unit,
     naCenu: () -> Unit,
+    naRucno: () -> Unit,
     naZavrsiDan: () -> Unit,
     naIstoriju: () -> Unit,
     naCeneSela: () -> Unit,
@@ -566,6 +598,20 @@ private fun Ekran(
                     fontSize = 21.sp
                 )
             }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = naRucno,
+            modifier = Modifier
+                .fillMaxWidth(SIRINA_DUGMADI)
+                .height(56.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF1B5E20),
+                contentColor = ZLATNA
+            )
+        ) {
+            Text(text = "UPIŠI RUČNO", fontSize = 19.sp)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
