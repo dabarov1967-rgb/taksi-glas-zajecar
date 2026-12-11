@@ -1,0 +1,474 @@
+package rs.taksiglas.zajecar
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
+import java.io.FileOutputStream
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** Jedan dan u izveštaju: datum i vožnje tog dana. */
+data class DanIzvoza(val datum: LocalDate, val voznje: List<Voznja>)
+
+/** Pravi PDF izveštaj vožnji i šalje ga u Androidov prozor za štampu (ili Sačuvaj kao PDF). */
+object IzvozPdf {
+
+    private val DANI = arrayOf(
+        "Ponedeljak", "Utorak", "Sreda", "Četvrtak", "Petak", "Subota", "Nedelja"
+    )
+    private val MESECI = arrayOf(
+        "Januar", "Februar", "Mart", "April", "Maj", "Jun",
+        "Jul", "Avgust", "Septembar", "Oktobar", "Novembar", "Decembar"
+    )
+
+    /** Datum u obliku 11.12.2026. */
+    fun datumTekst(d: LocalDate): String {
+        return d.dayOfMonth.toString().padStart(2, '0') + "." +
+            d.monthValue.toString().padStart(2, '0') + "." + d.year + "."
+    }
+
+    /** Npr. "Petak, 11.12.2026." */
+    fun naslovDana(d: LocalDate): String {
+        return DANI[d.dayOfWeek.value - 1] + ", " + datumTekst(d)
+    }
+
+    /** Npr. "Nedelja: 07.12.2026. – 13.12.2026." */
+    fun naslovNedelje(od: LocalDate, doDatuma: LocalDate): String {
+        return "Nedelja: " + datumTekst(od) + " – " + datumTekst(doDatuma)
+    }
+
+    /** Npr. "Decembar 2026." */
+    fun naslovMeseca(d: LocalDate): String {
+        return MESECI[d.monthValue - 1] + " " + d.year + "."
+    }
+
+    /** Iznos sa tačkom za hiljade, npr. "1.200 RSD". */
+    fun iznos(n: Int): String {
+        val grupe = n.toString().reversed().chunked(3).joinToString(".")
+        return grupe.reversed() + " RSD"
+    }
+
+    /**
+     * Otvara prozor za štampu sa izveštajem. Mora da se pozove iz aktivnosti.
+     * imeDokumenta: npr. "Izvestaj_voznji_2026-12-11" (bez razmaka).
+     */
+    fun stampaj(
+        context: Context,
+        imeDokumenta: String,
+        naslovPerioda: String,
+        dani: List<DanIzvoza>
+    ) {
+        val upravljac = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
+        val atributi = PrintAttributes.Builder()
+            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+            .build()
+        upravljac.print(imeDokumenta, IzvozAdapter(imeDokumenta, naslovPerioda, dani), atributi)
+    }
+}
+
+private class IzvozAdapter(
+    private val imeDokumenta: String,
+    private val naslovPerioda: String,
+    private val dani: List<DanIzvoza>
+) : PrintDocumentAdapter() {
+
+    private var dokument: PdfDocument? = null
+
+    override fun onLayout(
+        oldAttributes: PrintAttributes?,
+        newAttributes: PrintAttributes?,
+        cancellationSignal: CancellationSignal?,
+        callback: LayoutResultCallback?,
+        extras: Bundle?
+    ) {
+        val cb = callback ?: return
+        if (cancellationSignal?.isCanceled == true) {
+            cb.onLayoutCancelled()
+            return
+        }
+        try {
+            dokument?.close()
+            dokument = null
+
+            val velicina = newAttributes?.mediaSize
+            val sirina = if (velicina != null) velicina.widthMils * 72 / 1000 else 595
+            val visina = if (velicina != null) velicina.heightMils * 72 / 1000 else 842
+
+            val probni = PdfDocument()
+            val brojStrana = Crtac(probni, sirina, visina, naslovPerioda, 0).nacrtaj(dani)
+            probni.close()
+
+            val pravi = PdfDocument()
+            Crtac(pravi, sirina, visina, naslovPerioda, brojStrana).nacrtaj(dani)
+            dokument = pravi
+
+            val info = PrintDocumentInfo.Builder(imeDokumenta + ".pdf")
+                .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                .setPageCount(brojStrana)
+                .build()
+            cb.onLayoutFinished(info, true)
+        } catch (e: Exception) {
+            cb.onLayoutFailed("Ne mogu da napravim PDF.")
+        }
+    }
+
+    override fun onWrite(
+        pages: Array<out PageRange>?,
+        destination: ParcelFileDescriptor?,
+        cancellationSignal: CancellationSignal?,
+        callback: WriteResultCallback?
+    ) {
+        val cb = callback ?: return
+        val doc = dokument
+        if (doc == null || destination == null) {
+            cb.onWriteFailed("Nema dokumenta.")
+            return
+        }
+        if (cancellationSignal?.isCanceled == true) {
+            cb.onWriteCancelled()
+            return
+        }
+        try {
+            doc.writeTo(FileOutputStream(destination.fileDescriptor))
+            cb.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+        } catch (e: Exception) {
+            cb.onWriteFailed(e.message)
+        }
+    }
+
+    override fun onFinish() {
+        dokument?.close()
+        dokument = null
+        super.onFinish()
+    }
+}
+
+/** Crta ceo izveštaj na stranice PDF dokumenta. Vraća broj stranica. */
+private class Crtac(
+    private val dokument: PdfDocument,
+    private val sirina: Int,
+    private val visina: Int,
+    private val naslovPerioda: String,
+    private val ukupnoStrana: Int
+) {
+    private val zona: ZoneId = ZoneId.systemDefault()
+
+    private val margina = 36f
+    private val sirinaSadrzaja = sirina - 2f * margina
+    private val donjaGranica = visina - margina - 20f
+    private val visinaReda = 20f
+    private val visinaDana = 28f
+    private val visinaZaglavljaTabele = 22f
+
+    private val kolBr = 8f
+    private val kolPocetak = 44f
+    private val kolKraj = 104f
+    private val kolAdresa = 164f
+    private val sirinaCene = 90f
+
+    private val zlatna = Color.rgb(255, 196, 0)
+    private val tamna = Color.rgb(26, 26, 26)
+    private val tekstBoja = Color.rgb(33, 33, 33)
+    private val sivaTekst = Color.rgb(120, 120, 120)
+    private val siva = Color.rgb(247, 247, 247)
+    private val linija = Color.rgb(224, 224, 224)
+    private val blaga = Color.rgb(255, 243, 205)
+    private val bela = Color.rgb(255, 255, 255)
+
+    private val bojaZlatna = ispuna(zlatna)
+    private val bojaTamna = ispuna(tamna)
+    private val bojaSiva = ispuna(siva)
+    private val bojaLinija = ispuna(linija)
+    private val bojaBlaga = ispuna(blaga)
+
+    private val naslovVeliki = pisac(30f, tamna, true)
+    private val podnaslov = pisac(15f, tamna, false)
+    private val periodDesno = pisac(14f, tamna, true, Paint.Align.RIGHT)
+    private val maliNaslov = pisac(11f, tamna, true)
+    private val maliPeriodDesno = pisac(11f, tamna, true, Paint.Align.RIGHT)
+    private val danNaslov = pisac(13f, tamna, true)
+    private val zaglavljeTabele = pisac(10f, bela, true)
+    private val zaglavljeTabeleDesno = pisac(10f, bela, true, Paint.Align.RIGHT)
+    private val obican = pisac(11f, tekstBoja, false)
+    private val obicanDesno = pisac(11f, tekstBoja, false, Paint.Align.RIGHT)
+    private val podebljan = pisac(11f, tekstBoja, true)
+    private val podebljanDesno = pisac(11f, tekstBoja, true, Paint.Align.RIGHT)
+    private val sitan = pisac(9f, sivaTekst, false)
+    private val sitanDesno = pisac(9f, sivaTekst, false, Paint.Align.RIGHT)
+    private val ukupnoLabela = pisac(12f, zlatna, true)
+    private val ukupnoBelo = pisac(14f, bela, true)
+    private val ukupnoIznos = pisac(22f, zlatna, true, Paint.Align.RIGHT)
+    private val sitnoBelo = pisac(9f, bela, false)
+
+    private val izradjeno: String
+
+    private lateinit var strana: PdfDocument.Page
+    private lateinit var platno: Canvas
+    private var otvorena = false
+    private var brojStrane = 0
+    private var y = 0f
+
+    init {
+        val sada = System.currentTimeMillis()
+        izradjeno = IzvozPdf.datumTekst(Instant.ofEpochMilli(sada).atZone(zona).toLocalDate()) +
+            " " + vreme(sada)
+    }
+
+    private fun ispuna(boja: Int): Paint {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = boja
+        p.style = Paint.Style.FILL
+        return p
+    }
+
+    private fun pisac(
+        velicina: Float,
+        boja: Int,
+        podebljano: Boolean,
+        poravnanje: Paint.Align = Paint.Align.LEFT
+    ): Paint {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = boja
+        p.textSize = velicina
+        p.textAlign = poravnanje
+        p.typeface = Typeface.create(
+            Typeface.SANS_SERIF,
+            if (podebljano) Typeface.BOLD else Typeface.NORMAL
+        )
+        return p
+    }
+
+    private fun vreme(ms: Long): String {
+        val t = Instant.ofEpochMilli(ms).atZone(zona)
+        return t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0')
+    }
+
+    private fun skrati(tekst: String, paint: Paint, najvise: Float): String {
+        if (paint.measureText(tekst) <= najvise) return tekst
+        val tackice = "…"
+        val dozvoljeno = najvise - paint.measureText(tackice)
+        if (dozvoljeno <= 0f) return ""
+        val n = paint.breakText(tekst, true, dozvoljeno, null)
+        return tekst.substring(0, n).trimEnd() + tackice
+    }
+
+    fun nacrtaj(dani: List<DanIzvoza>): Int {
+        novaStrana()
+        val sortirani = dani.filter { it.voznje.isNotEmpty() }.sortedBy { it.datum }
+        if (sortirani.isEmpty()) {
+            platno.drawText("Nema vožnji u izabranom periodu.", margina, y + 20f, obican)
+            y += 30f
+        } else {
+            for (dan in sortirani) {
+                crtajDan(dan)
+            }
+            crtajUkupno(sortirani)
+        }
+        zavrsiStranu()
+        return brojStrane
+    }
+
+    private fun novaStrana() {
+        if (otvorena) zavrsiStranu()
+        brojStrane++
+        val info = PdfDocument.PageInfo.Builder(sirina, visina, brojStrane).create()
+        strana = dokument.startPage(info)
+        platno = strana.canvas
+        otvorena = true
+        y = if (brojStrane == 1) crtajVelikoZaglavlje() else crtajMaloZaglavlje()
+    }
+
+    private fun zavrsiStranu() {
+        crtajPodnozje()
+        dokument.finishPage(strana)
+        otvorena = false
+    }
+
+    private fun crtajVelikoZaglavlje(): Float {
+        val visinaTrake = 92f
+        val punaSirina = sirina.toFloat()
+        platno.drawRect(0f, 0f, punaSirina, visinaTrake, bojaZlatna)
+        platno.drawRect(0f, visinaTrake, punaSirina, visinaTrake + 4f, bojaTamna)
+        platno.drawText("TAKSI", margina, 48f, naslovVeliki)
+        platno.drawText("Izveštaj vožnji", margina, 72f, podnaslov)
+        platno.drawText(
+            skrati(naslovPerioda, periodDesno, sirinaSadrzaja * 0.6f),
+            sirina - margina,
+            48f,
+            periodDesno
+        )
+        return visinaTrake + 24f
+    }
+
+    private fun crtajMaloZaglavlje(): Float {
+        platno.drawRect(0f, 0f, sirina.toFloat(), 30f, bojaZlatna)
+        platno.drawText("TAKSI  ·  Izveštaj vožnji", margina, 20f, maliNaslov)
+        platno.drawText(
+            skrati(naslovPerioda, maliPeriodDesno, sirinaSadrzaja * 0.6f),
+            sirina - margina,
+            20f,
+            maliPeriodDesno
+        )
+        return 30f + 18f
+    }
+
+    private fun crtajPodnozje() {
+        val liniaY = visina - margina
+        platno.drawRect(margina, liniaY, sirina - margina, liniaY + 1f, bojaLinija)
+        platno.drawText("Izrađeno: $izradjeno", margina, liniaY + 14f, sitan)
+        val tekstStrane =
+            if (ukupnoStrana > 0) "Strana $brojStrane / $ukupnoStrana" else "Strana $brojStrane"
+        platno.drawText(tekstStrane, sirina - margina, liniaY + 14f, sitanDesno)
+    }
+
+    private fun crtajDan(dan: DanIzvoza) {
+        val voznje = dan.voznje.sortedWith(compareBy<Voznja>({ it.vremeUnosa }, { it.broj }))
+
+        if (y + visinaDana + visinaZaglavljaTabele + 2 * visinaReda > donjaGranica) {
+            novaStrana()
+        }
+        crtajZaglavljeDana(dan.datum, voznje.size, false)
+
+        var i = 0
+        for (v in voznje) {
+            if (y + visinaReda > donjaGranica) {
+                novaStrana()
+                crtajZaglavljeDana(dan.datum, voznje.size, true)
+            }
+            crtajRed(v, i % 2 == 1)
+            i++
+        }
+
+        if (y + 30f > donjaGranica) {
+            novaStrana()
+            crtajZaglavljeDana(dan.datum, voznje.size, true)
+        }
+        crtajZbirDana(voznje)
+        y += 16f
+    }
+
+    private fun crtajZaglavljeDana(datum: LocalDate, broj: Int, nastavak: Boolean) {
+        val desno = margina + sirinaSadrzaja
+        val naslov = IzvozPdf.naslovDana(datum) + if (nastavak) "  (nastavak)" else ""
+        platno.drawRect(margina, y, desno, y + visinaDana, bojaBlaga)
+        platno.drawRect(margina, y, margina + 5f, y + visinaDana, bojaZlatna)
+        platno.drawText(naslov, margina + 16f, y + 19f, danNaslov)
+        platno.drawText("Vožnji: $broj", desno - 10f, y + 19f, obicanDesno)
+        y += visinaDana
+
+        platno.drawRect(margina, y, desno, y + visinaZaglavljaTabele, bojaTamna)
+        platno.drawText("Br.", margina + kolBr, y + 15f, zaglavljeTabele)
+        platno.drawText("Početak", margina + kolPocetak, y + 15f, zaglavljeTabele)
+        platno.drawText("Kraj", margina + kolKraj, y + 15f, zaglavljeTabele)
+        platno.drawText("Adresa", margina + kolAdresa, y + 15f, zaglavljeTabele)
+        platno.drawText("Cena", desno - 8f, y + 15f, zaglavljeTabeleDesno)
+        y += visinaZaglavljaTabele
+    }
+
+    private fun crtajRed(v: Voznja, zebra: Boolean) {
+        val desno = margina + sirinaSadrzaja
+        if (zebra) platno.drawRect(margina, y, desno, y + visinaReda, bojaSiva)
+        platno.drawRect(margina, y + visinaReda - 0.5f, desno, y + visinaReda, bojaLinija)
+
+        val baza = y + 14f
+        platno.drawText(v.broj.toString() + ".", margina + kolBr, baza, obican)
+        platno.drawText(vreme(v.vremeUnosa), margina + kolPocetak, baza, obican)
+        val kraj = v.vremeZavrsetka
+        platno.drawText(if (kraj != null) vreme(kraj) else "—", margina + kolKraj, baza, obican)
+        val najvise = sirinaSadrzaja - kolAdresa - sirinaCene
+        platno.drawText(skrati(v.adresa, obican, najvise), margina + kolAdresa, baza, obican)
+        val cena = v.cena
+        platno.drawText(
+            if (cena != null) IzvozPdf.iznos(cena) else "—",
+            desno - 8f,
+            baza,
+            obicanDesno
+        )
+        y += visinaReda
+    }
+
+    private fun crtajZbirDana(voznje: List<Voznja>) {
+        val desno = margina + sirinaSadrzaja
+        val zbir = voznje.sumOf { it.cena ?: 0 }
+        val bezCene = voznje.count { it.cena == null }
+        platno.drawRect(margina, y, desno, y + 2f, bojaZlatna)
+        val oznaka = if (bezCene > 0) "ZBIR DANA  (bez cene: $bezCene)" else "ZBIR DANA"
+        platno.drawText(oznaka, margina + kolPocetak, y + 19f, podebljan)
+        platno.drawText(IzvozPdf.iznos(zbir), desno - 8f, y + 19f, podebljanDesno)
+        y += 26f
+    }
+
+    private fun crtajUkupno(dani: List<DanIzvoza>) {
+        val sve = dani.flatMap { it.voznje }
+        val ukupno = sve.sumOf { it.cena ?: 0 }
+        val bezCene = sve.count { it.cena == null }
+
+        if (dani.size > 1) crtajPregledPoDanima(dani)
+
+        val visinaKutije = if (bezCene > 0) 70f else 56f
+        if (y + visinaKutije > donjaGranica) novaStrana()
+
+        val desno = margina + sirinaSadrzaja
+        platno.drawRoundRect(margina, y, desno, y + visinaKutije, 8f, 8f, bojaTamna)
+        platno.drawText("UKUPNO", margina + 16f, y + 24f, ukupnoLabela)
+        platno.drawText("Vožnji: ${sve.size}", margina + 16f, y + 44f, ukupnoBelo)
+        platno.drawText(IzvozPdf.iznos(ukupno), desno - 16f, y + 38f, ukupnoIznos)
+        if (bezCene > 0) {
+            platno.drawText(
+                "Vožnje bez cene (nisu u zbiru): $bezCene",
+                margina + 16f,
+                y + 62f,
+                sitnoBelo
+            )
+        }
+        y += visinaKutije
+    }
+
+    private fun crtajPregledPoDanima(dani: List<DanIzvoza>) {
+        val desno = margina + sirinaSadrzaja
+
+        fun zaglavljePregleda() {
+            platno.drawRect(margina, y, desno, y + visinaZaglavljaTabele, bojaTamna)
+            platno.drawText("PREGLED PO DANIMA", margina + kolBr, y + 15f, zaglavljeTabele)
+            platno.drawText("Vožnji", desno - 130f, y + 15f, zaglavljeTabeleDesno)
+            platno.drawText("Ukupno", desno - 8f, y + 15f, zaglavljeTabeleDesno)
+            y += visinaZaglavljaTabele
+        }
+
+        if (y + visinaZaglavljaTabele + 2 * visinaReda > donjaGranica) novaStrana()
+        zaglavljePregleda()
+
+        var i = 0
+        for (dan in dani) {
+            if (y + visinaReda > donjaGranica) {
+                novaStrana()
+                zaglavljePregleda()
+            }
+            if (i % 2 == 1) platno.drawRect(margina, y, desno, y + visinaReda, bojaSiva)
+            platno.drawRect(margina, y + visinaReda - 0.5f, desno, y + visinaReda, bojaLinija)
+            platno.drawText(IzvozPdf.naslovDana(dan.datum), margina + kolBr, y + 14f, obican)
+            platno.drawText(dan.voznje.size.toString(), desno - 130f, y + 14f, obicanDesno)
+            platno.drawText(
+                IzvozPdf.iznos(dan.voznje.sumOf { it.cena ?: 0 }),
+                desno - 8f,
+                y + 14f,
+                obicanDesno
+            )
+            y += visinaReda
+            i++
+        }
+        y += 14f
+    }
+}
