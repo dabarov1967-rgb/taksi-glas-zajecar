@@ -1,6 +1,7 @@
 package rs.taksiglas.zajecar
 
 import java.time.ZoneId
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +62,41 @@ fun IstorijaEkran(
     naObrisi: (Voznja) -> Unit,
     naIzvoz: (PeriodIzvoza) -> Unit
 ) {
+    var statistika by remember { mutableStateOf(false) }
+
+    if (statistika) {
+        BackHandler { statistika = false }
+        StatistikaEkran(
+            dani = dani,
+            naNazad = { statistika = false }
+        )
+    } else {
+        IstorijaSadrzaj(
+            dani = dani,
+            izabraniDan = izabraniDan,
+            voznje = voznje,
+            naNazad = naNazad,
+            naDan = naDan,
+            naSacuvaj = naSacuvaj,
+            naObrisi = naObrisi,
+            naIzvoz = naIzvoz,
+            naStatistiku = { statistika = true }
+        )
+    }
+}
+
+@Composable
+private fun IstorijaSadrzaj(
+    dani: List<SmenaPregled>,
+    izabraniDan: String?,
+    voznje: List<Voznja>,
+    naNazad: () -> Unit,
+    naDan: (String) -> Unit,
+    naSacuvaj: (Voznja, UnosIzmene) -> String?,
+    naObrisi: (Voznja) -> Unit,
+    naIzvoz: (PeriodIzvoza) -> Unit,
+    naStatistiku: () -> Unit
+) {
     val zona = ZoneId.systemDefault()
     var izabrana by remember { mutableStateOf<Voznja?>(null) }
     var izvozProzor by remember { mutableStateOf(false) }
@@ -94,6 +130,19 @@ fun IstorijaEkran(
             if (dani.isEmpty()) {
                 Text(text = "Još nema sačuvanih dana.", fontSize = 18.sp, color = ZLATNA_BOJA)
             } else {
+                Button(
+                    onClick = naStatistiku,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ZLATNA_BOJA,
+                        contentColor = CRNA_BOJA
+                    )
+                ) {
+                    Text(text = "STATISTIKA ADRESA", fontSize = 18.sp)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
                 LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     items(dani) { dan ->
                         Column(
