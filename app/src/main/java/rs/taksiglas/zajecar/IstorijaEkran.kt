@@ -46,6 +46,8 @@ private val DIJALOG_BOJA = Color(0xFF1A1A1A)
 /** Za koji period se pravi PDF izveštaj, računato od izabranog dana. */
 enum class PeriodIzvoza { DAN, NEDELJA, MESEC }
 
+private enum class PodEkran { NISTA, STATISTIKA, KOPIJA }
+
 /**
  * Istorija: spisak dana, pa vožnje izabranog dana.
  * naSacuvaj vraća poruku o grešci ili null ako je izmena uspela.
@@ -62,14 +64,17 @@ fun IstorijaEkran(
     naObrisi: (Voznja) -> Unit,
     naIzvoz: (PeriodIzvoza) -> Unit
 ) {
-    var statistika by remember { mutableStateOf(false) }
+    var podEkran by remember { mutableStateOf(PodEkran.NISTA) }
 
-    if (statistika) {
-        BackHandler { statistika = false }
+    if (podEkran == PodEkran.STATISTIKA) {
+        BackHandler { podEkran = PodEkran.NISTA }
         StatistikaEkran(
             dani = dani,
-            naNazad = { statistika = false }
+            naNazad = { podEkran = PodEkran.NISTA }
         )
+    } else if (podEkran == PodEkran.KOPIJA) {
+        BackHandler { podEkran = PodEkran.NISTA }
+        KopijaEkran(naNazad = { podEkran = PodEkran.NISTA })
     } else {
         IstorijaSadrzaj(
             dani = dani,
@@ -80,7 +85,8 @@ fun IstorijaEkran(
             naSacuvaj = naSacuvaj,
             naObrisi = naObrisi,
             naIzvoz = naIzvoz,
-            naStatistiku = { statistika = true }
+            naStatistiku = { podEkran = PodEkran.STATISTIKA },
+            naKopiju = { podEkran = PodEkran.KOPIJA }
         )
     }
 }
@@ -95,7 +101,8 @@ private fun IstorijaSadrzaj(
     naSacuvaj: (Voznja, UnosIzmene) -> String?,
     naObrisi: (Voznja) -> Unit,
     naIzvoz: (PeriodIzvoza) -> Unit,
-    naStatistiku: () -> Unit
+    naStatistiku: () -> Unit,
+    naKopiju: () -> Unit
 ) {
     val zona = ZoneId.systemDefault()
     var izabrana by remember { mutableStateOf<Voznja?>(null) }
@@ -127,9 +134,7 @@ private fun IstorijaSadrzaj(
         Spacer(modifier = Modifier.height(12.dp))
 
         if (izabraniDan == null) {
-            if (dani.isEmpty()) {
-                Text(text = "Još nema sačuvanih dana.", fontSize = 18.sp, color = ZLATNA_BOJA)
-            } else {
+            if (dani.isNotEmpty()) {
                 Button(
                     onClick = naStatistiku,
                     modifier = Modifier
@@ -143,6 +148,23 @@ private fun IstorijaSadrzaj(
                     Text(text = "STATISTIKA ADRESA", fontSize = 18.sp)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
+            }
+            Button(
+                onClick = naKopiju,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = LINIJA_BOJA,
+                    contentColor = ZLATNA_BOJA
+                )
+            ) {
+                Text(text = "REZERVNA KOPIJA", fontSize = 18.sp)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            if (dani.isEmpty()) {
+                Text(text = "Još nema sačuvanih dana.", fontSize = 18.sp, color = ZLATNA_BOJA)
+            } else {
                 LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     items(dani) { dan ->
                         Column(
