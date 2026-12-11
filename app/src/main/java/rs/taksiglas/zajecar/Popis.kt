@@ -1,0 +1,128 @@
+package rs.taksiglas.zajecar
+
+import android.content.Context
+import org.json.JSONObject
+
+/** Podaci popisa za jednu smenu. Vozač i dispičarka su samo imena. */
+data class PopisPodaci(
+    val vozac: String = "",
+    val dispicarka: String = "",
+    val pocetnaKm: Int? = null,
+    val zavrsnaKm: Int? = null,
+    val plin: Int = 0,
+    val benzin: Int = 0
+)
+
+/** Izračunate vrednosti popisa. predjeno je null dok kilometraža nije upisana kako treba. */
+data class PopisObracun(
+    val pazar: Int,
+    val predjeno: Int?,
+    val procenat: Int,
+    val dnevnica: Int,
+    val ostalo: Int
+)
+
+object PopisPravilo {
+
+    /** Pazar od ove vrednosti naviše daje veći procenat dnevnice. */
+    const val PRAG_PAZARA: Int = 10_000
+    const val PROCENAT_IZNAD: Int = 30
+    const val PROCENAT_ISPOD: Int = 25
+
+    fun procenat(pazar: Int): Int {
+        return if (pazar >= PRAG_PAZARA) PROCENAT_IZNAD else PROCENAT_ISPOD
+    }
+
+    /** Dnevnica zaokružena na ceo dinar (od pola naviše). */
+    fun dnevnica(pazar: Int): Int {
+        return (pazar * procenat(pazar) + 50) / 100
+    }
+
+    fun izracunaj(pazar: Int, podaci: PopisPodaci): PopisObracun {
+        val pocetna = podaci.pocetnaKm
+        val zavrsna = podaci.zavrsnaKm
+        val predjeno =
+            if (pocetna != null && zavrsna != null && zavrsna >= pocetna) zavrsna - pocetna else null
+        val dnevnica = dnevnica(pazar)
+        val ostalo = pazar - dnevnica - podaci.plin - podaci.benzin
+        return PopisObracun(
+            pazar = pazar,
+            predjeno = predjeno,
+            procenat = procenat(pazar),
+            dnevnica = dnevnica,
+            ostalo = ostalo
+        )
+    }
+
+    /**
+     * Prihvata broj ili zbir više brojeva, npr. "2650+1000". Prazno polje daje 0.
+     * Vraća null ako tekst nije jasan broj.
+     */
+    fun saberi(tekst: String): Int? {
+        val ciste = tekst.replace(" ", "").replace(".", "")
+        if (ciste.isEmpty()) return 0
+        var zbir = 0L
+        for (deo in ciste.split("+")) {
+            if (deo.isEmpty() || !deo.all { c -> c.isDigit() }) return null
+            zbir += deo.toLongOrNull() ?: return null
+            if (zbir > 1_000_000L) return null
+        }
+        return zbir.toInt()
+    }
+}
+
+/** Čuva popis svake smene u malim postavkama aplikacije (baza se ne dira). */
+class PopisSkladiste(context: Context) {
+
+    private val postavke =
+        context.applicationContext.getSharedPreferences(IME_POSTAVKI, Context.MODE_PRIVATE)
+
+    /** Popis smene. Ako još nije upisan, vozač i dispičarka se preuzimaju iz poslednjeg popisa. */
+    fun ucitaj(oznakaSmene: String): PopisPodaci {
+        val sirov = postavke.getString(PREFIKS + oznakaSmene, null)
+        if (sirov == null) {
+            return PopisPodaci(
+                vozac = postavke.getString(KLJUC_VOZAC, "") ?: "",
+                dispicarka = postavke.getString(KLJUC_DISPICARKA, "") ?: ""
+            )
+        }
+        return try {
+            val o = JSONObject(sirov)
+            PopisPodaci(
+                vozac = o.optString("vozac", ""),
+                dispicarka = o.optString("dispicarka", ""),
+                pocetnaKm = if (o.has("pocetnaKm")) o.getInt("pocetnaKm") else null,
+                zavrsnaKm = if (o.has("zavrsnaKm")) o.getInt("zavrsnaKm") else null,
+                plin = o.optInt("plin", 0),
+                benzin = o.optInt("benzin", 0)
+            )
+        } catch (e: Exception) {
+            PopisPodaci()
+        }
+    }
+
+    /** Vraća tačno ako je popis sačuvan. */
+    fun sacuvaj(oznakaSmene: String, podaci: PopisPodaci): Boolean {
+        val o = JSONObject()
+        o.put("vozac", podaci.vozac)
+        o.put("dispicarka", podaci.dispicarka)
+        val pocetna = podaci.pocetnaKm
+        if (pocetna != null) o.put("pocetnaKm", pocetna)
+        val zavrsna = podaci.zavrsnaKm
+        if (zavrsna != null) o.put("zavrsnaKm", zavrsna)
+        o.put("plin", podaci.plin)
+        o.put("benzin", podaci.benzin)
+        return postavke.edit()
+            .putString(PREFIKS + oznakaSmene, o.toString())
+            .putString(KLJUC_VOZAC, podaci.vozac)
+            .putString(KLJUC_DISPICARKA, podaci.dispicarka)
+            .commit()
+    }
+
+    companion object {
+        private const val IME_POSTAVKI = "taksi_glas_popis"
+        private const val PREFIKS = "popis_"
+        private const val KLJUC_VOZAC = "poslednji_vozac"
+        private const val KLJUC_DISPICARKA = "poslednja_dispicarka"
+    }
+}
