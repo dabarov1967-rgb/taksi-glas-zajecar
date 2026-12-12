@@ -5,7 +5,11 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import java.util.Locale
+
+/** Jedan glas koji telefon nudi: tehničko ime (za čuvanje) i naslov za prikaz. */
+class GlasOpis(val ime: String, val naslov: String)
 
 /**
  * Izgovara tekst preko Android govora.
@@ -21,6 +25,8 @@ class AndroidGovor(
 ) : Govor {
 
     private val glavna = Handler(Looper.getMainLooper())
+    private val postavke =
+        context.applicationContext.getSharedPreferences("taksi_glas_postavke", Context.MODE_PRIVATE)
     private var tts: TextToSpeech? = null
     private var spreman = false
     private var neuspeo = false
@@ -68,6 +74,7 @@ class AndroidGovor(
             return
         }
         naOpis(izaberiJezik(motor))
+        primeniSacuvanGlas(motor)
         motor.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
 
@@ -87,6 +94,97 @@ class AndroidGovor(
         val zaIzgovor = ArrayList(cekaju)
         cekaju.clear()
         for (tekst in zaIzgovor) izgovori(tekst)
+    }
+
+    // ---- izbor glasa i brzine ----
+
+    /** Vraća sačuvanu brzinu govora (1.0 je normalna). */
+    fun brzina(): Float = postavke.getFloat(KLJUC_BRZINA, 1.0f)
+
+    /** Tehničko ime izabranog glasa, ili null kad se koristi podrazumevani. */
+    fun izabranGlas(): String? = postavke.getString(KLJUC_GLAS, null)
+
+    /** Glasovi koje telefon nudi: srpski prvo, pa hrvatski i bosanski. */
+    fun dostupniGlasovi(): List<GlasOpis> {
+        val motor = tts ?: return emptyList()
+        if (!spreman) return emptyList()
+        val svi: List<Voice> = try {
+            motor.voices?.toList() ?: emptyList()
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val instalirani = svi.filter {
+            it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
+        }
+        val jezici = setOf("sr", "hr", "bs")
+        val nasi = instalirani.filter { it.locale.language in jezici }
+        val lista = nasi.ifEmpty { instalirani }
+        val sortirano = lista.sortedWith(
+            compareBy<Voice>(
+                { it.locale.language != "sr" },
+                { it.isNetworkConnectionRequired },
+                { it.name }
+            )
+        )
+        return sortirano.mapIndexed { i, glas ->
+            val internet = if (glas.isNetworkConnectionRequired) ", internet" else ""
+            GlasOpis(glas.name, "Glas ${i + 1} (${glas.locale.toLanguageTag()}$internet)")
+        }
+    }
+
+    /** Postavlja i pamti glas. Vraća false ako telefon taj glas ne prihvata. */
+    fun izaberiGlas(ime: String): Boolean {
+        val motor = tts ?: return false
+        if (!spreman) return false
+        val glas = nadjiGlas(motor, ime) ?: return false
+        val rezultat = try {
+            motor.setVoice(glas)
+        } catch (e: Exception) {
+            TextToSpeech.ERROR
+        }
+        if (rezultat != TextToSpeech.SUCCESS) return false
+        postavke.edit().putString(KLJUC_GLAS, ime).apply()
+        naOpis(glas.locale.toLanguageTag())
+        return true
+    }
+
+    /** Briše izabrani glas i vraća podrazumevani za srpski. */
+    fun vratiPodrazumevaniGlas() {
+        postavke.edit().remove(KLJUC_GLAS).apply()
+        val motor = tts ?: return
+        if (!spreman) return
+        naOpis(izaberiJezik(motor))
+    }
+
+    /** Postavlja i pamti brzinu govora (od 0.5 do 1.6). */
+    fun postaviBrzinu(vrednost: Float) {
+        val brzina = vrednost.coerceIn(0.5f, 1.6f)
+        postavke.edit().putFloat(KLJUC_BRZINA, brzina).apply()
+        tts?.setSpeechRate(brzina)
+    }
+
+    /** Izgovara kratku probu, preko iste putanje kao svaki drugi govor. */
+    fun probaj() {
+        reci("Ovo je proba glasa. Vožnja tri, cena petsto dinara.")
+    }
+
+    private fun nadjiGlas(motor: TextToSpeech, ime: String): Voice? {
+        return try {
+            motor.voices?.firstOrNull { it.name == ime }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun primeniSacuvanGlas(motor: TextToSpeech) {
+        motor.setSpeechRate(brzina())
+        val ime = izabranGlas() ?: return
+        val glas = nadjiGlas(motor, ime) ?: return
+        try {
+            motor.setVoice(glas)
+        } catch (e: Exception) {
+            // Ako telefon odbije sačuvani glas, ostaje podrazumevani.
+        }
     }
 
     private fun izaberiJezik(motor: TextToSpeech): String {
@@ -129,5 +227,10 @@ class AndroidGovor(
             glavna.removeCallbacks(cuvar)
             naKraj()
         }
+    }
+
+    private companion object {
+        const val KLJUC_GLAS = "glas_govora"
+        const val KLJUC_BRZINA = "brzina_govora"
     }
 }
