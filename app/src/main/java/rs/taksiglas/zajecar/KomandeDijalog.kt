@@ -1,6 +1,7 @@
 package rs.taksiglas.zajecar
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,6 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -58,7 +60,8 @@ fun KomandeDijalog(
                     onClick = naSlusaj,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(64.dp),
+                        .height(56.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (slusa) ZLATNA_KOM else Color(0xFF0D47A1),
                         contentColor = if (slusa) CRNA_KOM else ZLATNA_KOM
@@ -66,7 +69,11 @@ fun KomandeDijalog(
                 ) {
                     Text(
                         text = if (slusa) "SLUŠAM..." else "SLUŠAJ KOMANDU",
-                        fontSize = 20.sp
+                        fontSize = 16.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 if (poslednjeCuo.isNotEmpty()) {
