@@ -251,6 +251,7 @@ fun StatistikaEkran(
     }
 
     var izabranaAdresa by remember { mutableStateOf<StavkaAdrese?>(null) }
+    var greskaPdf by remember { mutableStateOf("") }
 
     val voznjeUPeriodu = remember(sve, period, sidro) {
         val granice = StatistikaAdresa.raspon(period, sidro)
@@ -409,6 +410,38 @@ fun StatistikaEkran(
                     modifier = Modifier.weight(1f),
                     naKlik = { poNovcu = true }
                 )
+            }
+
+            if (zbir.stavke.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        greskaPdf = ""
+                        try {
+                            StatistikaPdf.stampaj(
+                                context,
+                                "Statistika_adresa_" + sidro.toString(),
+                                StatistikaAdresa.naslov(period, sidro),
+                                poNovcu,
+                                zbir
+                            )
+                        } catch (e: Exception) {
+                            greskaPdf = "Ne mogu da otvorim štampu: ${e.message}"
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = STAT_ZLATNA,
+                        contentColor = STAT_CRNA
+                    )
+                ) {
+                    Text(text = "PDF / ŠTAMPA", fontSize = 16.sp)
+                }
+                if (greskaPdf.isNotEmpty()) {
+                    Text(text = greskaPdf, fontSize = 14.sp, color = Color(0xFFEF5350))
+                }
             }
 
             Spacer(modifier = Modifier.height(4.dp))
