@@ -87,10 +87,19 @@ object StatistikaAdresa {
         }
     }
 
-    fun izracunaj(voznje: List<Voznja>, poNovcu: Boolean): ZbirAdresa {
+    /** Ključ grupe: ista adresa, uzimajući u obzir adrese koje je vozač spojio. */
+    fun kljucGrupe(adresa: String, aliasi: Map<String, String>): String {
+        return AdreseAliasi.razresi(kljuc(adresa), aliasi)
+    }
+
+    fun izracunaj(
+        voznje: List<Voznja>,
+        poNovcu: Boolean,
+        aliasi: Map<String, String>
+    ): ZbirAdresa {
         val grupe = LinkedHashMap<String, MutableList<Voznja>>()
         for (v in voznje) {
-            val k = kljuc(v.adresa)
+            val k = kljucGrupe(v.adresa, aliasi)
             if (k.isEmpty()) continue
             grupe.getOrPut(k) { ArrayList() }.add(v)
         }
@@ -185,10 +194,14 @@ object StatistikaAdresa {
     }
 
     /** Sve vožnje sa jedne adrese, najnovije prvo. */
-    fun voznjeAdrese(lista: List<VoznjaSaDatumom>, adresa: String): List<VoznjaSaDatumom> {
-        val trazeni = kljuc(adresa)
+    fun voznjeAdrese(
+        lista: List<VoznjaSaDatumom>,
+        adresa: String,
+        aliasi: Map<String, String>
+    ): List<VoznjaSaDatumom> {
+        val trazeni = kljucGrupe(adresa, aliasi)
         return lista
-            .filter { kljuc(it.voznja.adresa) == trazeni }
+            .filter { kljucGrupe(it.voznja.adresa, aliasi) == trazeni }
             .sortedWith(
                 compareByDescending<VoznjaSaDatumom> { it.datum }
                     .thenByDescending { it.voznja.vremeUnosa }
@@ -250,8 +263,11 @@ fun StatistikaEkran(
         }
     }
 
+    var aliasi by remember { mutableStateOf(AdreseAliasi.ucitaj(context)) }
     var izabranaAdresa by remember { mutableStateOf<StavkaAdrese?>(null) }
-    var greskaPdf by remember { mutableStateOf("") }
+    var spajanjeIzvor by remember { mutableStateOf<StavkaAdrese?>(null) }
+    var potvrdaSpajanja by remember { mutableStateOf<StavkaAdrese?>(null) }
+    var poruka by remember { mutableStateOf("") }
 
     val voznjeUPeriodu = remember(sve, period, sidro) {
         val granice = StatistikaAdresa.raspon(period, sidro)
@@ -263,8 +279,8 @@ fun StatistikaEkran(
         rezultat
     }
 
-    val zbir = remember(voznjeUPeriodu, poNovcu) {
-        StatistikaAdresa.izracunaj(voznjeUPeriodu.map { it.voznja }, poNovcu)
+    val zbir = remember(voznjeUPeriodu, poNovcu, aliasi) {
+        StatistikaAdresa.izracunaj(voznjeUPeriodu.map { it.voznja }, poNovcu, aliasi)
     }
 
     Column(
@@ -416,7 +432,7 @@ fun StatistikaEkran(
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = {
-                        greskaPdf = ""
+                        poruka = ""
                         try {
                             StatistikaPdf.stampaj(
                                 context,
@@ -426,7 +442,7 @@ fun StatistikaEkran(
                                 zbir
                             )
                         } catch (e: Exception) {
-                            greskaPdf = "Ne mogu da otvorim štampu: ${e.message}"
+                            poruka = "Ne mogu da otvorim štampu: ${e.message}"
                         }
                     },
                     modifier = Modifier
@@ -439,8 +455,8 @@ fun StatistikaEkran(
                 ) {
                     Text(text = "PDF / ŠTAMPA", fontSize = 16.sp)
                 }
-                if (greskaPdf.isNotEmpty()) {
-                    Text(text = greskaPdf, fontSize = 14.sp, color = Color(0xFFEF5350))
+                if (poruka.isNotEmpty()) {
+                    Text(text = poruka, fontSize = 14.sp, color = Color(0xFFEF5350))
                 }
             }
 
@@ -492,7 +508,9 @@ fun StatistikaEkran(
     val odabrana = izabranaAdresa
     if (odabrana != null) {
         val zona = ZoneId.systemDefault()
-        val voznjeAdrese = StatistikaAdresa.voznjeAdrese(voznjeUPeriodu, odabrana.adresa)
+        val voznjeAdrese = StatistikaAdresa.voznjeAdrese(voznjeUPeriodu, odabrana.adresa, aliasi)
+        val nacini = voznjeAdrese.map { it.voznja.adresa.trim() }.distinct()
+        val kljucOdabrane = StatistikaAdresa.kljucGrupe(odabrana.adresa, aliasi)
         AlertDialog(
             onDismissRequest = { izabranaAdresa = null },
             containerColor = Color(0xFF1A1A1A),
@@ -502,7 +520,7 @@ fun StatistikaEkran(
             text = {
                 Column(
                     modifier = Modifier
-                        .heightIn(max = 360.dp)
+                        .heightIn(max = 400.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
@@ -510,7 +528,55 @@ fun StatistikaEkran(
                         fontSize = 18.sp,
                         color = STAT_ZLATNA
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    if (nacini.size > 1) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Upisano kao: " + nacini.joinToString("; "),
+                            fontSize = 14.sp,
+                            color = STAT_ZLATNA
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = {
+                            spajanjeIzvor = odabrana
+                            izabranaAdresa = null
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = STAT_TAMNA,
+                            contentColor = STAT_ZLATNA
+                        )
+                    ) {
+                        Text(text = "SPOJI SA DRUGOM ADRESOM", fontSize = 14.sp, maxLines = 1)
+                    }
+                    if (AdreseAliasi.imaSpojenih(aliasi, kljucOdabrane)) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Button(
+                            onClick = {
+                                val nova = AdreseAliasi.raspoji(aliasi, kljucOdabrane)
+                                if (AdreseAliasi.sacuvaj(context, nova)) {
+                                    aliasi = nova
+                                    poruka = ""
+                                } else {
+                                    poruka = "Ne mogu da sačuvam izmenu. Proverite telefon."
+                                }
+                                izabranaAdresa = null
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = STAT_TAMNA,
+                                contentColor = STAT_ZLATNA
+                            )
+                        ) {
+                            Text(text = "RASPOJI SPOJENE ADRESE", fontSize = 14.sp, maxLines = 1)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
                     for (x in voznjeAdrese) {
                         val vreme = IzmenaVoznje.formatVreme(x.voznja.vremeUnosa, zona)
                         val cena = x.voznja.cena?.let { IzvozPdf.iznos(it) } ?: "cena: čeka"
@@ -526,6 +592,99 @@ fun StatistikaEkran(
             confirmButton = {
                 TextButton(onClick = { izabranaAdresa = null }) {
                     Text(text = "ZATVORI", fontSize = 16.sp, color = STAT_ZLATNA)
+                }
+            }
+        )
+    }
+
+    val izvorSpajanja = spajanjeIzvor
+    if (izvorSpajanja != null) {
+        val kljucIzvora = StatistikaAdresa.kljucGrupe(izvorSpajanja.adresa, aliasi)
+        AlertDialog(
+            onDismissRequest = { spajanjeIzvor = null },
+            containerColor = Color(0xFF1A1A1A),
+            titleContentColor = STAT_ZLATNA,
+            textContentColor = STAT_ZLATNA,
+            title = { Text(text = "Koja adresa se spaja?") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 400.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = "Ostaje: ${izvorSpajanja.adresa}\nDodirni adresu koja treba da se spoji u nju.",
+                        fontSize = 14.sp,
+                        color = STAT_ZLATNA
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    for (s in zbir.stavke) {
+                        if (StatistikaAdresa.kljucGrupe(s.adresa, aliasi) == kljucIzvora) continue
+                        Text(
+                            text = "${s.adresa}  ·  ${s.broj}",
+                            fontSize = 18.sp,
+                            color = STAT_ZLATNA,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { potvrdaSpajanja = s }
+                                .padding(vertical = 10.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { spajanjeIzvor = null }) {
+                    Text(text = "OTKAŽI", fontSize = 16.sp, color = STAT_ZLATNA)
+                }
+            }
+        )
+    }
+
+    val sporedna = potvrdaSpajanja
+    if (izvorSpajanja != null && sporedna != null) {
+        AlertDialog(
+            onDismissRequest = { potvrdaSpajanja = null },
+            containerColor = Color(0xFF1A1A1A),
+            titleContentColor = STAT_ZLATNA,
+            textContentColor = STAT_ZLATNA,
+            title = { Text(text = "Spojiti adrese?") },
+            text = {
+                Text(
+                    text = "\"${sporedna.adresa}\" će se računati kao \"${izvorSpajanja.adresa}\". " +
+                        "Važi za sve periode. Možeš da raspojiš kasnije.",
+                    fontSize = 16.sp,
+                    color = STAT_ZLATNA
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val nova = AdreseAliasi.spoji(
+                            aliasi,
+                            StatistikaAdresa.kljuc(sporedna.adresa),
+                            StatistikaAdresa.kljuc(izvorSpajanja.adresa)
+                        )
+                        if (AdreseAliasi.sacuvaj(context, nova)) {
+                            aliasi = nova
+                            poruka = ""
+                        } else {
+                            poruka = "Ne mogu da sačuvam izmenu. Proverite telefon."
+                        }
+                        potvrdaSpajanja = null
+                        spajanjeIzvor = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = STAT_ZLATNA,
+                        contentColor = STAT_CRNA
+                    )
+                ) {
+                    Text(text = "DA, SPOJI", fontSize = 16.sp)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { potvrdaSpajanja = null }) {
+                    Text(text = "NE", fontSize = 16.sp, color = STAT_ZLATNA)
                 }
             }
         )
