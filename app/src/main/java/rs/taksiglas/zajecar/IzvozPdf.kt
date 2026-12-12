@@ -54,8 +54,9 @@ object IzvozPdf {
         return MESECI[d.monthValue - 1] + " " + d.year + "."
     }
 
-    /** Iznos sa tačkom za hiljade, npr. "1.200 RSD". */
+    /** Iznos sa tačkom za hiljade, npr. "1.200 RSD". Negativan iznos ima minus ispred. */
     fun iznos(n: Int): String {
+        if (n < 0) return "-" + iznos(-n)
         val grupe = n.toString().reversed().chunked(3).joinToString(".")
         return grupe.reversed() + " RSD"
     }
