@@ -144,6 +144,8 @@ class SpeechController(
             )
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "sr-RS")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "sr-RS")
+            // Koristi prepoznavanje na telefonu (bez interneta) kad je srpski paket preuzet.
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
