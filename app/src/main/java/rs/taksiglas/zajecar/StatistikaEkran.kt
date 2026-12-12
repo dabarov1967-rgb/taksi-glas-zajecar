@@ -46,6 +46,9 @@ enum class PeriodStatistike(val naziv: String) {
     GODINA("GODINA")
 }
 
+/** Šta se prikazuje: statistika po adresama ili obračun iz popisa. */
+private enum class RezimStatistike { ADRESE, OBRACUN }
+
 /** Vožnja i datum smene u kojoj je upisana. */
 data class VoznjaSaDatumom(val datum: LocalDate, val voznja: Voznja)
 
@@ -204,8 +207,8 @@ private fun ucitajSveVoznje(context: Context, dani: List<SmenaPregled>): List<Vo
 }
 
 /**
- * Statistika po adresama: koja se adresa najviše vozi, koliko je vožnji i koliko novca,
- * za dan, nedelju, mesec, tri meseca, šest meseci ili godinu.
+ * Statistika: po adresama (koja se adresa najviše vozi, koliko vožnji i novca) ili obračun
+ * iz popisa smena, za dan, nedelju, mesec, tri meseca, šest meseci ili godinu.
  */
 @Composable
 fun StatistikaEkran(
@@ -218,6 +221,16 @@ fun StatistikaEkran(
     var period by remember { mutableStateOf(PeriodStatistike.MESEC) }
     var sidro by remember(sve) { mutableStateOf(StatistikaAdresa.najnovijiDatum(sve)) }
     var poNovcu by remember { mutableStateOf(false) }
+    var rezim by remember { mutableStateOf(RezimStatistike.ADRESE) }
+
+    val obracun = remember(dani, period, sidro, rezim) {
+        if (rezim == RezimStatistike.OBRACUN) {
+            val granice = StatistikaAdresa.raspon(period, sidro)
+            ObracunPerioda.izracunaj(context, dani, granice.first, granice.second)
+        } else {
+            null
+        }
+    }
 
     val zbir = remember(sve, period, sidro, poNovcu) {
         val granice = StatistikaAdresa.raspon(period, sidro)
@@ -246,9 +259,32 @@ fun StatistikaEkran(
                 Text(text = "NAZAD", fontSize = 20.sp)
             }
             Spacer(modifier = Modifier.width(16.dp))
-            Text(text = "Statistika adresa", fontSize = 24.sp, color = STAT_ZLATNA)
+            Text(
+                text = if (rezim == RezimStatistike.ADRESE) "Statistika adresa" else "Obračun",
+                fontSize = 24.sp,
+                color = STAT_ZLATNA
+            )
         }
         Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            DugmeBiranja(
+                tekst = "ADRESE",
+                izabrano = rezim == RezimStatistike.ADRESE,
+                modifier = Modifier.weight(1f),
+                naKlik = { rezim = RezimStatistike.ADRESE }
+            )
+            DugmeBiranja(
+                tekst = "OBRAČUN",
+                izabrano = rezim == RezimStatistike.OBRACUN,
+                modifier = Modifier.weight(1f),
+                naKlik = { rezim = RezimStatistike.OBRACUN }
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
 
         val prvaTri = listOf(
             PeriodStatistike.DAN, PeriodStatistike.NEDELJA, PeriodStatistike.MESEC
@@ -318,64 +354,72 @@ fun StatistikaEkran(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = "Vožnji: ${zbir.brojVoznji}   Ukupno: ${IzvozPdf.iznos(zbir.ukupno)}",
-            fontSize = 18.sp,
-            color = STAT_ZLATNA
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            DugmeBiranja(
-                tekst = "PO BROJU",
-                izabrano = !poNovcu,
-                modifier = Modifier.weight(1f),
-                naKlik = { poNovcu = false }
+        if (rezim == RezimStatistike.OBRACUN && obracun != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            ObracunTelo(
+                zbir = obracun,
+                modifier = Modifier.fillMaxWidth().weight(1f)
             )
-            DugmeBiranja(
-                tekst = "PO NOVCU",
-                izabrano = poNovcu,
-                modifier = Modifier.weight(1f),
-                naKlik = { poNovcu = true }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-        if (zbir.stavke.isEmpty()) {
+        } else {
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "Nema vožnji u ovom periodu.",
+                text = "Vožnji: ${zbir.brojVoznji}   Ukupno: ${IzvozPdf.iznos(zbir.ukupno)}",
                 fontSize = 18.sp,
                 color = STAT_ZLATNA
             )
-        } else {
-            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                itemsIndexed(zbir.stavke) { indeks, stavka ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp)
-                    ) {
-                        Text(
-                            text = "${indeks + 1}. ${stavka.adresa}",
-                            fontSize = 22.sp,
-                            color = STAT_ZLATNA
-                        )
-                        Text(
-                            text = "Vožnji: ${stavka.broj}     ${IzvozPdf.iznos(stavka.ukupno)}",
-                            fontSize = 18.sp,
-                            color = STAT_ZLATNA
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                DugmeBiranja(
+                    tekst = "PO BROJU",
+                    izabrano = !poNovcu,
+                    modifier = Modifier.weight(1f),
+                    naKlik = { poNovcu = false }
+                )
+                DugmeBiranja(
+                    tekst = "PO NOVCU",
+                    izabrano = poNovcu,
+                    modifier = Modifier.weight(1f),
+                    naKlik = { poNovcu = true }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            if (zbir.stavke.isEmpty()) {
+                Text(
+                    text = "Nema vožnji u ovom periodu.",
+                    fontSize = 18.sp,
+                    color = STAT_ZLATNA
+                )
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    itemsIndexed(zbir.stavke) { indeks, stavka ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = "${indeks + 1}. ${stavka.adresa}",
+                                fontSize = 22.sp,
+                                color = STAT_ZLATNA
+                            )
+                            Text(
+                                text = "Vožnji: ${stavka.broj}     ${IzvozPdf.iznos(stavka.ukupno)}",
+                                fontSize = 18.sp,
+                                color = STAT_ZLATNA
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(STAT_TAMNA)
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(STAT_TAMNA)
-                    )
                 }
             }
         }
