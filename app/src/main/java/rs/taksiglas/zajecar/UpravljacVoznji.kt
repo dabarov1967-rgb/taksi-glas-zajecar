@@ -38,6 +38,7 @@ class UpravljacVoznji(
         data class PotvrdaCene(val cena: Cena) : Cekanje()
         data class PotvrdaBrisanja(val broj: Int) : Cekanje()
         data class NovaAdresaZaIspravku(val broj: Int) : Cekanje()
+        data class NovaCenaZaVoznju(val broj: Int) : Cekanje()
         data class PotvrdaIspravkeAdrese(val broj: Int, val adresa: String) : Cekanje()
         data class PotvrdaKraja(val broj: Int, val sat: Int, val minut: Int) : Cekanje()
         object PotvrdaZavrsetkaDana : Cekanje()
@@ -131,6 +132,8 @@ class UpravljacVoznji(
         val cek = cekanje
         if (cek is Cekanje.NovaAdresaZaIspravku) {
             obradiIspravkuAdrese(cek, p)
+        } else if (cek is Cekanje.NovaCenaZaVoznju) {
+            obradiNovuCenu(cek, p)
         } else if (cek != null) {
             when (odgovor(p.tekst)) {
                 Odgovor.DA -> {
@@ -300,6 +303,16 @@ class UpravljacVoznji(
                 }
                 obradiCenu(Cena(korekcija.iznos, broj), p)
             }
+            is Korekcija.TraziCenuZaVoznju -> {
+                val voznja = red.voznja(korekcija.brojVoznje)
+                if (voznja == null) {
+                    govor.reci("Ne postoji vožnja ${korekcija.brojVoznje}.")
+                    return
+                }
+                cekanje = Cekanje.NovaCenaZaVoznju(voznja.broj)
+                val trenutna = voznja.cena?.let { " Sada je $it dinara." } ?: ""
+                govor.reci("Vožnja ${voznja.broj}.$trenutna Reci novu cenu.")
+            }
             is Korekcija.PromeniKraj -> {
                 val broj = korekcija.brojVoznje ?: red.poslednjaSaCenom()?.broj
                 if (broj == null) {
@@ -418,6 +431,21 @@ class UpravljacVoznji(
         }
     }
 
+    private fun obradiNovuCenu(cek: Cekanje.NovaCenaZaVoznju, p: Prepoznato) {
+        if (odgovor(p.tekst) == Odgovor.NE) {
+            cekanje = null
+            govor.reci("U redu, odbačeno.")
+            return
+        }
+        val cena = CenaParser.razumi(p.tekst, true)
+        if (cena != null) {
+            cekanje = null
+            obradiCenu(Cena(cena.iznos, cena.brojVoznje ?: cek.broj), p)
+        } else {
+            govor.reci("Nije jasno. Ponovite cenu.")
+        }
+    }
+
     private fun primeniIspravkuAdrese(broj: Int, adresa: String) {
         val izmenjena = red.promeniAdresu(broj, adresa)
         if (izmenjena == null) {
@@ -509,6 +537,7 @@ class UpravljacVoznji(
             is Cekanje.PotvrdaKraja -> primeniKraj(cek.broj, cek.sat, cek.minut)
             is Cekanje.PotvrdaZavrsetkaDana -> zavrsiDan()
             is Cekanje.NovaAdresaZaIspravku -> {}
+            is Cekanje.NovaCenaZaVoznju -> {}
         }
     }
 
