@@ -9,6 +9,7 @@ object BrojeviRecima {
     private const val JEDINICE = 4
     private const val HILJADA = 5
     private const val NULA = 6
+    private const val STOTINA_REC = 7
 
     private val RAZMACI = Regex("\\s+")
 
@@ -62,6 +63,9 @@ object BrojeviRecima {
         dodaj(STOTINE, 900, "devetsto")
 
         dodaj(HILJADA, 1000, "hiljada", "hiljade", "hiljadu")
+
+        // "pet stotina", "dve stotine": množi prethodnu jedinicu sa 100.
+        dodaj(STOTINA_REC, 100, "stotina", "stotine")
     }
 
     private class Sastavljac {
@@ -70,6 +74,7 @@ object BrojeviRecima {
         var ukupno = 0
         var hiljadaVidjena = false
         var brojPrihvacenih = 0
+        var poslednjaJedinica = 0
 
         fun moze(rec: Rec): Boolean = when (rec.vrsta) {
             NULA -> zadnja == NIJEDNA
@@ -80,6 +85,7 @@ object BrojeviRecima {
                 zadnja == NIJEDNA || zadnja == STOTINE ||
                     zadnja == DESETICE || zadnja == HILJADA
             HILJADA -> !hiljadaVidjena && zadnja != NULA
+            STOTINA_REC -> zadnja == JEDINICE && poslednjaJedinica in 2..9 && grupa == poslednjaJedinica
             else -> false
         }
 
@@ -88,10 +94,14 @@ object BrojeviRecima {
                 ukupno += (if (grupa == 0) 1 else grupa) * 1000
                 grupa = 0
                 hiljadaVidjena = true
+            } else if (rec.vrsta == STOTINA_REC) {
+                // Jedinica koja je već u grupi postaje stotina: 5 -> 500.
+                grupa += poslednjaJedinica * 99
             } else {
                 grupa += rec.vrednost
+                if (rec.vrsta == JEDINICE) poslednjaJedinica = rec.vrednost
             }
-            zadnja = rec.vrsta
+            zadnja = if (rec.vrsta == STOTINA_REC) STOTINE else rec.vrsta
             brojPrihvacenih++
         }
 
@@ -102,7 +112,7 @@ object BrojeviRecima {
 
     /**
      * Brojeve napisane rečima pretvara u cifre, npr. "dvadeset četiri" postaje "24".
-     * Ostale reči ostaju iste. Ne obrađuje oblike poput "pet stotina".
+     * Ostale reči ostaju iste. "pet stotina" postaje 500.
      */
     fun zameniBrojeveRecima(tekst: String): String {
         val tokeni = tekst.trim().split(RAZMACI).filter { it.isNotEmpty() }
