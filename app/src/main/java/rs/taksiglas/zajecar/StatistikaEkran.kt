@@ -2,6 +2,7 @@ package rs.taksiglas.zajecar
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,13 +12,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import java.time.ZoneId
 
 private val STAT_ZLATNA = Color(0xFFFFC400)
 private val STAT_CRNA = Color(0xFF000000)
@@ -177,6 +184,17 @@ object StatistikaAdresa {
         }
     }
 
+    /** Sve vožnje sa jedne adrese, najnovije prvo. */
+    fun voznjeAdrese(lista: List<VoznjaSaDatumom>, adresa: String): List<VoznjaSaDatumom> {
+        val trazeni = kljuc(adresa)
+        return lista
+            .filter { kljuc(it.voznja.adresa) == trazeni }
+            .sortedWith(
+                compareByDescending<VoznjaSaDatumom> { it.datum }
+                    .thenByDescending { it.voznja.vremeUnosa }
+            )
+    }
+
     fun najnovijiDatum(lista: List<VoznjaSaDatumom>): LocalDate {
         var najnoviji: LocalDate? = null
         for (x in lista) {
@@ -232,14 +250,20 @@ fun StatistikaEkran(
         }
     }
 
-    val zbir = remember(sve, period, sidro, poNovcu) {
+    var izabranaAdresa by remember { mutableStateOf<StavkaAdrese?>(null) }
+
+    val voznjeUPeriodu = remember(sve, period, sidro) {
         val granice = StatistikaAdresa.raspon(period, sidro)
-        val uPeriodu = ArrayList<Voznja>()
+        val rezultat = ArrayList<VoznjaSaDatumom>()
         for (x in sve) {
             if (x.datum.isBefore(granice.first) || x.datum.isAfter(granice.second)) continue
-            uPeriodu.add(x.voznja)
+            rezultat.add(x)
         }
-        StatistikaAdresa.izracunaj(uPeriodu, poNovcu)
+        rezultat
+    }
+
+    val zbir = remember(voznjeUPeriodu, poNovcu) {
+        StatistikaAdresa.izracunaj(voznjeUPeriodu.map { it.voznja }, poNovcu)
     }
 
     Column(
@@ -387,7 +411,13 @@ fun StatistikaEkran(
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Dodirni adresu da vidiš sve njene vožnje.",
+                fontSize = 14.sp,
+                color = STAT_ZLATNA
+            )
+            Spacer(modifier = Modifier.height(4.dp))
             if (zbir.stavke.isEmpty()) {
                 Text(
                     text = "Nema vožnji u ovom periodu.",
@@ -400,6 +430,7 @@ fun StatistikaEkran(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clickable { izabranaAdresa = stavka }
                                 .padding(vertical = 10.dp)
                         ) {
                             Text(
@@ -423,6 +454,48 @@ fun StatistikaEkran(
                 }
             }
         }
+    }
+
+    val odabrana = izabranaAdresa
+    if (odabrana != null) {
+        val zona = ZoneId.systemDefault()
+        val voznjeAdrese = StatistikaAdresa.voznjeAdrese(voznjeUPeriodu, odabrana.adresa)
+        AlertDialog(
+            onDismissRequest = { izabranaAdresa = null },
+            containerColor = Color(0xFF1A1A1A),
+            titleContentColor = STAT_ZLATNA,
+            textContentColor = STAT_ZLATNA,
+            title = { Text(text = odabrana.adresa) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = "Vožnji: ${odabrana.broj}   Ukupno: ${IzvozPdf.iznos(odabrana.ukupno)}",
+                        fontSize = 18.sp,
+                        color = STAT_ZLATNA
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    for (x in voznjeAdrese) {
+                        val vreme = IzmenaVoznje.formatVreme(x.voznja.vremeUnosa, zona)
+                        val cena = x.voznja.cena?.let { IzvozPdf.iznos(it) } ?: "cena: čeka"
+                        Text(
+                            text = IzvozPdf.datumTekst(x.datum) + "  " + vreme + "  ·  " + cena,
+                            fontSize = 16.sp,
+                            color = STAT_ZLATNA,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { izabranaAdresa = null }) {
+                    Text(text = "ZATVORI", fontSize = 16.sp, color = STAT_ZLATNA)
+                }
+            }
+        )
     }
 }
 
