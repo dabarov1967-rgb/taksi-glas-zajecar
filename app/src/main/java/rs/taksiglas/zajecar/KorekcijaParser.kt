@@ -4,6 +4,9 @@ sealed class Korekcija {
     /** brojVoznje je prazan kad se menja cena poslednje vožnje kojoj je upisana cena. */
     data class PromeniCenu(val iznos: Int, val brojVoznje: Int?) : Korekcija()
 
+    /** Rečeno je "promeni cenu vožnja 3" bez iznosa: aplikacija traži novu cenu. */
+    data class TraziCenuZaVoznju(val brojVoznje: Int) : Korekcija()
+
     /** brojVoznje je prazan kad se briše poslednja vožnja. */
     data class ObrisiVoznju(val brojVoznje: Int?) : Korekcija()
 
@@ -24,7 +27,8 @@ object KorekcijaParser {
     private val GLAGOLI_BRISANJA = setOf("obrisi", "izbrisi")
     private val GLAGOLI_ZAVRSETKA = setOf("zavrsi", "zatvori")
     private val RECI_CENE = setOf("cenu", "cena")
-    private val RECI_VOZNJE = setOf("voznja", "voznje", "voznju")
+    private val RECI_VOZNJE = setOf("voznja", "voznje", "voznju", "voznji")
+    private val PREDLOZI_ISPRED_VOZNJE = setOf("za", "u", "kod")
     private val RECI_VALUTE = setOf("dinara", "dinar", "din", "rsd")
 
     /** Vraća ispravku ili null ako tekst nije jasna ispravka. */
@@ -56,15 +60,34 @@ object KorekcijaParser {
 
     private fun jeVoznja(rec: String?): Boolean = rec != null && rec in RECI_VOZNJE
 
+    /**
+     * Čita "vožnja 3", "vožnju broj 3" ili "za vožnju 3" od mesta i.
+     * Vraća broj vožnje i mesto posle nje, ili null ako tu nema vožnje sa brojem.
+     */
+    private fun citajVoznju(reci: List<String>, od: Int): Pair<Int, Int>? {
+        var i = od
+        if (reci.getOrNull(i) in PREDLOZI_ISPRED_VOZNJE) i++
+        if (i >= reci.size || reci[i] !in RECI_VOZNJE) return null
+        i++
+        if (reci.getOrNull(i) == "broj") i++
+        if (i >= reci.size || !SAMO_CIFRE.matches(reci[i])) return null
+        val broj = reci[i].toIntOrNull() ?: return null
+        return Pair(broj, i + 1)
+    }
+
     private fun promeniCenu(reci: List<String>): Korekcija? {
         var i = 0
         var broj: Int? = null
 
-        if (i + 1 < reci.size && reci[i] in RECI_VOZNJE && SAMO_CIFRE.matches(reci[i + 1])) {
-            broj = reci[i + 1].toIntOrNull() ?: return null
-            i += 2
+        val voznja = citajVoznju(reci, i)
+        if (voznja != null) {
+            broj = voznja.first
+            i = voznja.second
         }
         if (i < reci.size && reci[i] == "na") i++
+
+        // "promeni cenu vožnja 3" bez iznosa: aplikacija pita za novu cenu.
+        if (i >= reci.size && broj != null) return Korekcija.TraziCenuZaVoznju(broj)
 
         if (i >= reci.size || !SAMO_CIFRE.matches(reci[i])) return null
         val iznos = reci[i].toIntOrNull() ?: return null
@@ -83,9 +106,12 @@ object KorekcijaParser {
         if (reci.getOrNull(i) == "poslednje") {
             i++
             if (jeVoznja(reci.getOrNull(i))) i++
-        } else if (i + 1 < reci.size && reci[i] in RECI_VOZNJE && SAMO_CIFRE.matches(reci[i + 1])) {
-            broj = reci[i + 1].toIntOrNull() ?: return null
-            i += 2
+        } else {
+            val voznja = citajVoznju(reci, i)
+            if (voznja != null) {
+                broj = voznja.first
+                i = voznja.second
+            }
         }
         if (reci.getOrNull(i) == "na") i++
 
@@ -100,9 +126,10 @@ object KorekcijaParser {
         i++
 
         var broj: Int? = null
-        if (i + 1 < reci.size && reci[i] in RECI_VOZNJE && SAMO_CIFRE.matches(reci[i + 1])) {
-            broj = reci[i + 1].toIntOrNull() ?: return null
-            i += 2
+        val voznja = citajVoznju(reci, i)
+        if (voznja != null) {
+            broj = voznja.first
+            i = voznja.second
         }
         if (i != reci.size) return null
         return Korekcija.IspraviAdresu(broj)
@@ -120,6 +147,7 @@ object KorekcijaParser {
         if (rec == null || rec !in RECI_VOZNJE) return null
         i++
 
+        if (reci.getOrNull(i) == "broj") i++
         var broj: Int? = null
         if (i < reci.size && SAMO_CIFRE.matches(reci[i])) {
             broj = reci[i].toIntOrNull() ?: return null
