@@ -17,25 +17,38 @@ data class PopisPodaci(
 data class PopisObracun(
     val pazar: Int,
     val predjeno: Int?,
-    val procenat: Int,
+    val procenat: Int?,
     val dnevnica: Int,
     val ostalo: Int
-)
+) {
+    /** Šta se piše uz dnevnicu: procenat, ili "minimalna" kad je dnevnica fiksna. */
+    val oznaka: String
+        get() = if (procenat != null) "$procenat%" else "minimalna"
+}
 
 object PopisPravilo {
 
-    /** Pazar od ove vrednosti naviše daje veći procenat dnevnice. */
-    const val PRAG_PAZARA: Int = 8_000
-    const val PROCENAT_IZNAD: Int = 30
-    const val PROCENAT_ISPOD: Int = 25
+    const val PROCENAT_DNEVNICE: Int = 30
 
-    fun procenat(pazar: Int): Int {
-        return if (pazar >= PRAG_PAZARA) PROCENAT_IZNAD else PROCENAT_ISPOD
+    /** Dnevnica nikad ne može biti manja od ovoga, bez obzira na visinu pazara. */
+    const val MINIMALNA_DNEVNICA: Int = 2_500
+
+    /** 30% pazara zaokruženo na ceo dinar (od pola naviše). */
+    private fun procenatOdPazara(pazar: Int): Int {
+        return (pazar * PROCENAT_DNEVNICE + 50) / 100
     }
 
-    /** Dnevnica zaokružena na ceo dinar (od pola naviše). */
+    /**
+     * Dnevnica je 30% pazara, ali nikad manje od 2500. Pazar od oko 8334 naviše
+     * prelazi 2500 i tada dnevnica raste zajedno sa pazarom.
+     */
     fun dnevnica(pazar: Int): Int {
-        return (pazar * procenat(pazar) + 50) / 100
+        return maxOf(MINIMALNA_DNEVNICA, procenatOdPazara(pazar))
+    }
+
+    /** Procenat dnevnice, ili null dok važi minimalna dnevnica. */
+    fun procenat(pazar: Int): Int? {
+        return if (procenatOdPazara(pazar) > MINIMALNA_DNEVNICA) PROCENAT_DNEVNICE else null
     }
 
     fun izracunaj(pazar: Int, podaci: PopisPodaci): PopisObracun {
