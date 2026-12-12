@@ -320,8 +320,8 @@ fun StatistikaEkran(
 
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "Vožnji: ${zbir.brojVoznji}     Ukupno: ${IzvozPdf.iznos(zbir.ukupno)}",
-            fontSize = 20.sp,
+            text = "Vožnji: ${zbir.brojVoznji}   Ukupno: ${IzvozPdf.iznos(zbir.ukupno)}",
+            fontSize = 18.sp,
             color = STAT_ZLATNA
         )
 
@@ -331,7 +331,7 @@ fun StatistikaEkran(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             DugmeBiranja(
-                tekst = "PO BROJU VOŽNJI",
+                tekst = "PO BROJU",
                 izabrano = !poNovcu,
                 modifier = Modifier.weight(1f),
                 naKlik = { poNovcu = false }
@@ -398,6 +398,11 @@ private fun DugmeBiranja(
             contentColor = if (izabrano) STAT_CRNA else STAT_ZLATNA
         )
     ) {
-        Text(text = tekst, fontSize = 14.sp, maxLines = 1)
+        Text(
+            text = tekst,
+            fontSize = 14.sp,
+            maxLines = 1,
+            textAlign = TextAlign.Center
+        )
     }
 }
