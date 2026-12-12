@@ -95,6 +95,8 @@ class MainActivity : ComponentActivity() {
     private var rucniUnos by mutableStateOf(false)
     private var zavrsiDanProzor by mutableStateOf(false)
     private var popisProzor by mutableStateOf(false)
+    private var glasProzor by mutableStateOf(false)
+    private var glasLista by mutableStateOf<List<GlasOpis>>(emptyList())
     private var komandeProzor by mutableStateOf(false)
     private var komandaRezim = false
     private var popisPodaci by mutableStateOf(PopisPodaci())
@@ -118,7 +120,7 @@ class MainActivity : ComponentActivity() {
         imaDozvolu = odobreno
         if (odobreno) {
             trajnoOdbijeno = false
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !popisProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !popisProzor && !glasProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -205,6 +207,7 @@ class MainActivity : ComponentActivity() {
                             naCenu = { pritisnutoDugmeCena() },
                             naRucno = { otvoriRucniUnos() },
                             naKomande = { otvoriKomande() },
+                            naGlas = { otvoriGlas() },
                             naZavrsiDan = { otvoriZavrsiDan() },
                             naPopis = { otvoriPopis() },
                             naIstoriju = { otvoriIstoriju() },
@@ -234,6 +237,18 @@ class MainActivity : ComponentActivity() {
                                 naZatvori = { zatvoriKomande() }
                             )
                         }
+                        if (glasProzor) {
+                            GlasDijalog(
+                                glasovi = glasLista,
+                                izabran = govor.izabranGlas(),
+                                brzina = govor.brzina(),
+                                naIzaberi = { govor.izaberiGlas(it) },
+                                naBrzinu = { govor.postaviBrzinu(it) },
+                                naProbaj = { govor.probaj() },
+                                naPodrazumevano = { govor.vratiPodrazumevaniGlas() },
+                                naZatvori = { zatvoriGlas() }
+                            )
+                        }
                         if (popisProzor) {
                             PopisDijalog(
                                 podaci = popisPodaci,
@@ -256,7 +271,7 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (imaDozvolu) {
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !popisProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !popisProzor && !glasProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -363,6 +378,22 @@ class MainActivity : ComponentActivity() {
      * Dugme POPIS: otvara prozor popisa za trenutnu smenu. Ako smena ne postoji,
      * počinje nova, da se početna kilometraža može upisati pre prve vožnje.
      */
+    private fun otvoriGlas() {
+        cekaCenu = false
+        kontroler.zaustavi()
+        glasLista = govor.dostupniGlasovi()
+        glasProzor = true
+    }
+
+    private fun zatvoriGlas() {
+        glasProzor = false
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor &&
+            !popisProzor
+        ) {
+            kontroler.pocni()
+        }
+    }
+
     private fun otvoriPopis() {
         val u = upravljac
         val ps = popisSkladiste
@@ -407,7 +438,7 @@ class MainActivity : ComponentActivity() {
 
     private fun zatvoriPopis() {
         popisProzor = false
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor) {
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !glasProzor) {
             kontroler.pocni()
         }
     }
@@ -449,7 +480,7 @@ class MainActivity : ComponentActivity() {
 
     private fun zatvoriZavrsiDan() {
         zavrsiDanProzor = false
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor) {
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor) {
             kontroler.pocni()
         }
     }
@@ -465,7 +496,7 @@ class MainActivity : ComponentActivity() {
             }
             cekaCenu = u.cekaCenu
         }
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor) {
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor) {
             kontroler.pocni()
         }
     }
@@ -760,6 +791,7 @@ private fun Ekran(
     naCenu: () -> Unit,
     naRucno: () -> Unit,
     naKomande: () -> Unit,
+    naGlas: () -> Unit,
     naZavrsiDan: () -> Unit,
     naPopis: () -> Unit,
     naIstoriju: () -> Unit,
@@ -941,6 +973,20 @@ private fun Ekran(
             )
         ) {
             Text(text = "KOMANDE", fontSize = 19.sp)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = naGlas,
+            modifier = Modifier
+                .fillMaxWidth(SIRINA_DUGMADI)
+                .height(48.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF4E4000),
+                contentColor = ZLATNA
+            )
+        ) {
+            Text(text = "GLAS GOVORA", fontSize = 17.sp)
         }
 
         Spacer(modifier = Modifier.height(16.dp))
