@@ -9,7 +9,7 @@ object CenaParser {
     const val MAX_CENA = 20000
 
     private val SAMO_CIFRE = Regex("^\\d+$")
-    private val RECI_VOZNJE = setOf("voznja", "voznju")
+    private val RECI_VOZNJE = setOf("voznja", "voznju", "voznje", "voznji")
     private val RECI_CENE = setOf("cena", "cenu")
     private val RECI_VEZE = setOf("je", "na")
     private val RECI_VALUTE = setOf("dinara", "dinar", "din", "rsd")
@@ -36,6 +36,19 @@ object CenaParser {
         if (i < reci.size && reci[i] in RECI_CENE) {
             imaReciCena = true
             i++
+        }
+        // "cena vožnje 3 je 450" / "cena za vožnju 3 450": vožnja dolazi posle reči cena.
+        if (imaReciCena && broj == null) {
+            var j = i
+            if (j < reci.size && reci[j] == "za") j++
+            if (j + 1 < reci.size && reci[j] in RECI_VOZNJE) {
+                var k = j + 1
+                if (reci[k] == "broj") k++
+                if (k < reci.size && SAMO_CIFRE.matches(reci[k])) {
+                    broj = reci[k].toIntOrNull() ?: return null
+                    i = k + 1
+                }
+            }
         }
         while (i < reci.size && reci[i] in RECI_VEZE) i++
 
