@@ -95,6 +95,8 @@ class MainActivity : ComponentActivity() {
     private var rucniUnos by mutableStateOf(false)
     private var zavrsiDanProzor by mutableStateOf(false)
     private var popisProzor by mutableStateOf(false)
+    private var komandeProzor by mutableStateOf(false)
+    private var komandaRezim = false
     private var popisPodaci by mutableStateOf(PopisPodaci())
     private var popisOznaka: String? = null
     private var popisPazar by mutableStateOf(0)
@@ -196,9 +198,13 @@ class MainActivity : ComponentActivity() {
                             cekaCenu = cekaCenu,
                             stalnoSlusanje = stalnoSlusanje,
                             naDozvolu = { traziIliOtvoriPostavke() },
-                            naVoznju = { kontroler.slusajSada() },
+                            naVoznju = {
+                                komandaRezim = false
+                                kontroler.slusajSada()
+                            },
                             naCenu = { pritisnutoDugmeCena() },
                             naRucno = { otvoriRucniUnos() },
+                            naKomande = { otvoriKomande() },
                             naZavrsiDan = { otvoriZavrsiDan() },
                             naPopis = { otvoriPopis() },
                             naIstoriju = { otvoriIstoriju() },
@@ -218,6 +224,14 @@ class MainActivity : ComponentActivity() {
                                 bezCene = voznje.count { it.cena == null },
                                 naZavrsi = { potvrdiZavrsiDan() },
                                 naZatvori = { zatvoriZavrsiDan() }
+                            )
+                        }
+                        if (komandeProzor) {
+                            KomandeDijalog(
+                                slusa = stanje == Stanje.SLUSA,
+                                poslednjeCuo = poslednje?.tekst ?: "",
+                                naSlusaj = { slusajKomandu() },
+                                naZatvori = { zatvoriKomande() }
                             )
                         }
                         if (popisProzor) {
@@ -282,9 +296,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun obradi(rezultat: Prepoznato) {
-        poslednje = rezultat
+        // Posle dugmeta KOMANDE nepoznat tekst nije adresa, pa se ne tretira kao iz dugmeta VOŽNJA.
+        val konacan = if (komandaRezim) {
+            komandaRezim = false
+            rezultat.copy(izDugmeta = false)
+        } else {
+            rezultat
+        }
+        poslednje = konacan
         try {
-            upravljac?.naRezultat(rezultat)
+            upravljac?.naRezultat(konacan)
         } catch (e: Exception) {
             poslednjaGreska = "Greška u obradi: ${e.message}"
         }
@@ -293,6 +314,7 @@ class MainActivity : ComponentActivity() {
     /** Dugme CENA: sledeći izgovoreni iznos je cena najstarije vožnje bez cene. */
     private fun pritisnutoDugmeCena() {
         val u = upravljac ?: return
+        komandaRezim = false
         try {
             u.pocniCenu()
         } catch (e: Exception) {
@@ -311,6 +333,28 @@ class MainActivity : ComponentActivity() {
         stalnoSlusanje = vrednost
         postavke.edit().putBoolean(KLJUC_STALNO, vrednost).apply()
         kontroler.postaviStalno(vrednost)
+    }
+
+    // ---- glasovne komande ----
+
+    private fun otvoriKomande() {
+        cekaCenu = false
+        komandeProzor = true
+    }
+
+    private fun zatvoriKomande() {
+        komandeProzor = false
+        komandaRezim = false
+    }
+
+    /** Dugme SLUŠAJ KOMANDU: sluša jednu rečenicu kao komandu (ne kao adresu). */
+    private fun slusajKomandu() {
+        if (!imaDozvolu) {
+            traziIliOtvoriPostavke()
+            return
+        }
+        komandaRezim = true
+        kontroler.slusajSada()
     }
 
     // ---- popis smene ----
@@ -715,6 +759,7 @@ private fun Ekran(
     naVoznju: () -> Unit,
     naCenu: () -> Unit,
     naRucno: () -> Unit,
+    naKomande: () -> Unit,
     naZavrsiDan: () -> Unit,
     naPopis: () -> Unit,
     naIstoriju: () -> Unit,
@@ -839,6 +884,20 @@ private fun Ekran(
             )
         ) {
             Text(text = "UPIŠI RUČNO", fontSize = 19.sp)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = naKomande,
+            modifier = Modifier
+                .fillMaxWidth(SIRINA_DUGMADI)
+                .height(56.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF0D47A1),
+                contentColor = ZLATNA
+            )
+        ) {
+            Text(text = "KOMANDE", fontSize = 19.sp)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
