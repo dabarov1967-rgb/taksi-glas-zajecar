@@ -903,20 +903,6 @@ private fun Ekran(
 
         Spacer(modifier = Modifier.height(12.dp))
         Button(
-            onClick = naKomande,
-            modifier = Modifier
-                .fillMaxWidth(SIRINA_DUGMADI)
-                .height(56.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF0D47A1),
-                contentColor = ZLATNA
-            )
-        ) {
-            Text(text = "KOMANDE", fontSize = 19.sp)
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Button(
             onClick = naPopis,
             modifier = Modifier
                 .fillMaxWidth(SIRINA_DUGMADI)
@@ -941,6 +927,20 @@ private fun Ekran(
             )
         ) {
             Text(text = "ISTORIJA", fontSize = 17.sp)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = naKomande,
+            modifier = Modifier
+                .fillMaxWidth(SIRINA_DUGMADI)
+                .height(56.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF0D47A1),
+                contentColor = ZLATNA
+            )
+        ) {
+            Text(text = "KOMANDE", fontSize = 19.sp)
         }
 
         Spacer(modifier = Modifier.height(16.dp))
