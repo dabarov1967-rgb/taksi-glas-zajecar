@@ -25,7 +25,7 @@ data class PopisObracun(
 object PopisPravilo {
 
     /** Pazar od ove vrednosti naviše daje veći procenat dnevnice. */
-    const val PRAG_PAZARA: Int = 10_000
+    const val PRAG_PAZARA: Int = 8_000
     const val PROCENAT_IZNAD: Int = 30
     const val PROCENAT_ISPOD: Int = 25
 
