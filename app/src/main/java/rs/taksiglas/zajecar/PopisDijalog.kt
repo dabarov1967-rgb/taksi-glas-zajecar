@@ -220,7 +220,7 @@ fun PopisDijalog(
                     color = ZLATNA_POPIS
                 )
                 Text(
-                    text = "Dnevnica (${pregled.procenat}%): " + IzvozPdf.iznos(pregled.dnevnica),
+                    text = "Dnevnica (${pregled.oznaka}): " + IzvozPdf.iznos(pregled.dnevnica),
                     fontSize = 16.sp,
                     color = ZLATNA_POPIS
                 )
