@@ -239,7 +239,7 @@ private class PopisCrtez(
 
         red(
             platno, levo, desno, y, visinaReda,
-            "Dnevnica (${obracun.procenat}%)", IzvozPdf.iznos(obracun.dnevnica), false
+            "Dnevnica (${obracun.oznaka})", IzvozPdf.iznos(obracun.dnevnica), false
         )
         y += visinaReda
 
