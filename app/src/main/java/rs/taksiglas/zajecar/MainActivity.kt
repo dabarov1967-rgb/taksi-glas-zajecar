@@ -15,6 +15,24 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,6 +86,16 @@ private val TAMNA_SEMA = darkColorScheme(
     surface = CRNA,
     onSurface = ZLATNA
 )
+
+/** Boje novog izgleda početnog ekrana. */
+private val EK_POVRSINA = Color(0xFF151518)
+private val EK_OKVIR = Color(0xFF2B2B30)
+private val EK_TEKST = Color(0xFFF3EFE4)
+private val EK_BLEDO = Color(0xFFA19E94)
+private val EK_PLAVA = Color(0xFF5AA2FF)
+private val EK_PLAVA_POZ = Color(0xFF0E1B33)
+private val EK_CRVENA = Color(0xFFB71C1C)
+private val EK_ZLATNA_POZ = Color(0xFF1B1807)
 
 private enum class EkranTip { GLAVNI, ISTORIJA, CENE }
 
@@ -807,6 +835,274 @@ private fun vremeTekst(ms: Long): String {
     return Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(FORMAT_VREMENA)
 }
 
+/** Iznos sa tačkom za hiljade, na primer 1.350. */
+private fun iznosTekst(v: Int): String {
+    return v.toString().reversed().chunked(3).joinToString(".").reversed()
+}
+
+private enum class EkIkonaTip { MIK, NAV, CENA, OLOVKA, PIN, ISPIS, SAT, LISTA, ZVUK }
+
+/** Jednostavne linijske ikone, nacrtane bez dodatnih biblioteka. */
+@Composable
+private fun EkIkona(tip: EkIkonaTip, boja: Color, velicina: Dp = 22.dp) {
+    Canvas(modifier = Modifier.size(velicina)) {
+        val u = size.minDimension / 24f
+        val deb = 2f * u
+        val linija = Stroke(width = deb, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun t(x: Float, y: Float): Offset = Offset(x * u, y * u)
+        fun zatvorena(vararg tacke: Pair<Float, Float>): Path {
+            val putanja = Path()
+            tacke.forEachIndexed { i, tacka ->
+                if (i == 0) putanja.moveTo(tacka.first * u, tacka.second * u)
+                else putanja.lineTo(tacka.first * u, tacka.second * u)
+            }
+            putanja.close()
+            return putanja
+        }
+        when (tip) {
+            EkIkonaTip.MIK -> {
+                drawRoundRect(
+                    color = boja,
+                    topLeft = t(9f, 3f),
+                    size = Size(6f * u, 11f * u),
+                    cornerRadius = CornerRadius(3f * u, 3f * u),
+                    style = linija
+                )
+                drawArc(
+                    color = boja,
+                    startAngle = 0f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = t(5f, 7f),
+                    size = Size(14f * u, 12f * u),
+                    style = linija
+                )
+                drawLine(boja, t(12f, 19f), t(12f, 22f), strokeWidth = deb, cap = StrokeCap.Round)
+            }
+            EkIkonaTip.NAV -> {
+                drawPath(
+                    zatvorena(3f to 11f, 21f to 3f, 13f to 21f, 11f to 13f),
+                    color = boja,
+                    style = linija
+                )
+            }
+            EkIkonaTip.CENA -> {
+                drawPath(
+                    zatvorena(3f to 12f, 3f to 4f, 11f to 4f, 21f to 14f, 13f to 22f),
+                    color = boja,
+                    style = linija
+                )
+                drawCircle(boja, radius = 1.3f * u, center = t(7.5f, 8.5f), style = linija)
+            }
+            EkIkonaTip.OLOVKA -> {
+                drawPath(
+                    zatvorena(4f to 20f, 8f to 19f, 19f to 8f, 16f to 5f, 5f to 16f),
+                    color = boja,
+                    style = linija
+                )
+            }
+            EkIkonaTip.PIN -> {
+                drawCircle(boja, radius = 7f * u, center = t(12f, 10f), style = linija)
+                drawLine(boja, t(7.2f, 14.6f), t(12f, 21f), strokeWidth = deb, cap = StrokeCap.Round)
+                drawLine(boja, t(16.8f, 14.6f), t(12f, 21f), strokeWidth = deb, cap = StrokeCap.Round)
+                drawCircle(boja, radius = 2.2f * u, center = t(12f, 10f), style = linija)
+            }
+            EkIkonaTip.ISPIS -> {
+                drawRoundRect(
+                    color = boja,
+                    topLeft = t(6f, 4f),
+                    size = Size(12f * u, 17f * u),
+                    cornerRadius = CornerRadius(2f * u, 2f * u),
+                    style = linija
+                )
+                drawLine(boja, t(9f, 9f), t(15f, 9f), strokeWidth = deb, cap = StrokeCap.Round)
+                drawLine(boja, t(9f, 13f), t(15f, 13f), strokeWidth = deb, cap = StrokeCap.Round)
+                drawLine(boja, t(9f, 17f), t(13f, 17f), strokeWidth = deb, cap = StrokeCap.Round)
+            }
+            EkIkonaTip.SAT -> {
+                drawCircle(boja, radius = 9f * u, center = t(12f, 12f), style = linija)
+                drawLine(boja, t(12f, 7f), t(12f, 12f), strokeWidth = deb, cap = StrokeCap.Round)
+                drawLine(boja, t(12f, 12f), t(15f, 14f), strokeWidth = deb, cap = StrokeCap.Round)
+            }
+            EkIkonaTip.LISTA -> {
+                drawLine(boja, t(5f, 7f), t(19f, 7f), strokeWidth = deb, cap = StrokeCap.Round)
+                drawLine(boja, t(5f, 12f), t(19f, 12f), strokeWidth = deb, cap = StrokeCap.Round)
+                drawLine(boja, t(5f, 17f), t(14f, 17f), strokeWidth = deb, cap = StrokeCap.Round)
+            }
+            EkIkonaTip.ZVUK -> {
+                drawPath(
+                    zatvorena(4f to 10f, 8f to 10f, 13f to 6f, 13f to 18f, 8f to 14f, 4f to 14f),
+                    color = boja,
+                    style = linija
+                )
+                drawArc(
+                    color = boja,
+                    startAngle = -45f,
+                    sweepAngle = 90f,
+                    useCenter = false,
+                    topLeft = t(9f, 8f),
+                    size = Size(8f * u, 8f * u),
+                    style = linija
+                )
+            }
+        }
+    }
+}
+
+/** Naslov sa 3D efektom: slojevi tamnije zlatne boje ispod, svetla zlatna na vrhu, meka senka. */
+@Composable
+private fun EkNaslov3D(tekst: String) {
+    val stil = TextStyle(
+        fontSize = 40.sp,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = 2.sp,
+        textAlign = TextAlign.Center
+    )
+    val slojevi = listOf(
+        Color(0xFF5F4A00),
+        Color(0xFF795E00),
+        Color(0xFF937200),
+        Color(0xFFAD8600),
+        Color(0xFFC79A00),
+        Color(0xFFE0AE00)
+    )
+    Box(
+        modifier = Modifier.padding(bottom = 8.dp),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        slojevi.forEachIndexed { i, boja ->
+            val dubina = (slojevi.size - i).dp
+            val sloj = if (i == 0) {
+                stil.copy(
+                    color = boja,
+                    shadow = Shadow(
+                        color = Color(0xCC000000),
+                        offset = Offset(0f, 16f),
+                        blurRadius = 22f
+                    )
+                )
+            } else {
+                stil.copy(color = boja)
+            }
+            Text(text = tekst, style = sloj, modifier = Modifier.offset(y = dubina))
+        }
+        Text(text = tekst, style = stil.copy(color = Color(0xFFFFD633)))
+    }
+}
+
+/** Veliko dugme sa ikonom (VOŽNJA, CENA, NAVIGACIJA). */
+@Composable
+private fun EkVelikoDugme(
+    ikona: EkIkonaTip,
+    tekst: String,
+    pozadina: Color,
+    bojaTeksta: Color,
+    bojaIkone: Color,
+    bojaOkvira: Color,
+    visina: Dp,
+    slovo: TextUnit,
+    naKlik: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Button(
+        onClick = naKlik,
+        modifier = modifier.height(visina),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.5.dp, bojaOkvira),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = pozadina,
+            contentColor = bojaTeksta
+        ),
+        contentPadding = PaddingValues(horizontal = 6.dp)
+    ) {
+        EkIkona(ikona, bojaIkone, 24.dp)
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(text = tekst, fontSize = slovo, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+    }
+}
+
+/** Manja pločica sa ikonom (UPIŠI RUČNO, CENE SELA, POPIS, ISTORIJA, KOMANDE, GLAS GOVORA). */
+@Composable
+private fun EkPlocica(
+    ikona: EkIkonaTip,
+    tekst: String,
+    naKlik: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Button(
+        onClick = naKlik,
+        modifier = modifier.height(60.dp),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, EK_OKVIR),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = EK_POVRSINA,
+            contentColor = EK_TEKST
+        ),
+        contentPadding = PaddingValues(horizontal = 14.dp)
+    ) {
+        EkIkona(ikona, ZLATNA, 22.dp)
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(text = tekst, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** Kartica jedne vožnje. Poslednja vožnja ima zlatni rub: na nju ide dugme NAVIGACIJA. */
+@Composable
+private fun EkKarticaVoznje(v: Voznja, poslednja: Boolean) {
+    val pocetak = vremeTekst(v.vremeUnosa)
+    val kraj = v.vremeZavrsetka?.let { vremeTekst(it) } ?: "..."
+    val cena = v.cena?.let { "$it RSD" } ?: "cena: čeka"
+    val oblik = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(oblik)
+            .background(if (poslednja) EK_ZLATNA_POZ else EK_POVRSINA)
+            .border(if (poslednja) 1.5.dp else 1.dp, if (poslednja) ZLATNA else EK_OKVIR, oblik)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .border(1.5.dp, ZLATNA, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = v.broj.toString(),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = ZLATNA
+            )
+        }
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            if (poslednja) {
+                Text(
+                    text = "POSLEDNJA · ZA NAVIGACIJU",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ZLATNA
+                )
+            }
+            Text(
+                text = v.adresa,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = EK_TEKST
+            )
+            Text(text = "$pocetak – $kraj", fontSize = 13.sp, color = EK_BLEDO)
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = cena,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (v.cena != null) ZLATNA else EK_BLEDO
+        )
+    }
+}
+
 @Composable
 private fun Ekran(
     stanje: Stanje,
@@ -852,48 +1148,132 @@ private fun Ekran(
 
     val ukupno = voznje.sumOf { it.cena ?: 0 }
     val bezCene = voznje.count { it.cena == null }
+    val brojPoslednje = voznje.maxByOrNull { it.broj }?.broj
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(CRNA)
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 20.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.ekran_naslov),
-            fontSize = 22.sp,
-            color = ZLATNA,
-            textAlign = TextAlign.Center
-        )
+        EkNaslov3D(stringResource(R.string.ekran_naslov))
         Text(
             text = stringResource(R.string.ekran_podnaslov),
-            fontSize = 16.sp,
-            color = ZLATNA,
+            fontSize = 13.sp,
+            color = EK_BLEDO,
             textAlign = TextAlign.Center
         )
-
-        Spacer(modifier = Modifier.height(20.dp))
         Box(
             modifier = Modifier
-                .size(120.dp)
-                .clip(CircleShape)
-                .background(bojaIndikatora)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = tekstStanja,
-            fontSize = 24.sp,
-            color = ZLATNA,
-            textAlign = TextAlign.Center
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(ZLATNA)
         )
 
+        // Status: prsten u boji stanja sa mikrofonom.
+        Box(
+            modifier = Modifier.padding(top = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(140.dp)
+                    .clip(CircleShape)
+                    .background(bojaIndikatora.copy(alpha = 0.07f))
+            )
+            Box(
+                modifier = Modifier
+                    .size(122.dp)
+                    .clip(CircleShape)
+                    .background(bojaIndikatora.copy(alpha = 0.13f))
+            )
+            Box(
+                modifier = Modifier
+                    .size(104.dp)
+                    .clip(CircleShape)
+                    .background(CRNA)
+                    .border(3.dp, bojaIndikatora, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                EkIkona(EkIkonaTip.MIK, ZLATNA, 44.dp)
+            }
+        }
+        if (tekstStanja.isNotEmpty()) {
+            Text(
+                text = tekstStanja,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = EK_TEKST,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        // Pregled dana.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(EK_POVRSINA)
+                .border(1.dp, EK_OKVIR, RoundedCornerShape(20.dp))
+                .padding(horizontal = 8.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = voznje.size.toString(),
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = ZLATNA
+                )
+                Text(text = "Vožnji u smeni", fontSize = 13.sp, color = EK_BLEDO)
+            }
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(48.dp)
+                    .background(EK_OKVIR)
+            )
+            Column(
+                modifier = Modifier.weight(1.3f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = iznosTekst(ukupno),
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ZLATNA
+                    )
+                    Text(
+                        text = " RSD",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = EK_BLEDO,
+                        modifier = Modifier.padding(bottom = 7.dp)
+                    )
+                }
+                Text(
+                    text = if (bezCene > 0) "Ukupno · bez cene: $bezCene" else "Ukupno",
+                    fontSize = 13.sp,
+                    color = EK_BLEDO
+                )
+            }
+        }
+
+        // Glavne akcije.
         if (!imaDozvolu) {
-            Spacer(modifier = Modifier.height(16.dp))
             Button(
                 onClick = naDozvolu,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ZLATNA,
                     contentColor = CRNA
@@ -902,151 +1282,96 @@ private fun Ekran(
                 Text(text = stringResource(R.string.dugme_dozvola), fontSize = 20.sp)
             }
         } else if (!stalnoSlusanje) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Button(
-                onClick = naVoznju,
-                modifier = Modifier
-                    .fillMaxWidth(SIRINA_DUGMADI)
-                    .height(64.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF1B5E20),
-                    contentColor = ZLATNA
-                )
+            EkVelikoDugme(
+                ikona = EkIkonaTip.MIK,
+                tekst = stringResource(R.string.dugme_voznja),
+                pozadina = ZLATNA,
+                bojaTeksta = CRNA,
+                bojaIkone = CRNA,
+                bojaOkvira = ZLATNA,
+                visina = 68.dp,
+                slovo = 21.sp,
+                naKlik = naVoznju,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (imaDozvolu || voznje.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(text = stringResource(R.string.dugme_voznja), fontSize = 21.sp)
+                if (imaDozvolu) {
+                    EkVelikoDugme(
+                        ikona = EkIkonaTip.CENA,
+                        tekst = stringResource(
+                            if (cekaCenu) R.string.dugme_cena_ceka else R.string.dugme_cena
+                        ),
+                        pozadina = if (cekaCenu) ZLATNA else EK_PLAVA_POZ,
+                        bojaTeksta = if (cekaCenu) CRNA else EK_TEKST,
+                        bojaIkone = if (cekaCenu) CRNA else EK_PLAVA,
+                        bojaOkvira = if (cekaCenu) ZLATNA else EK_PLAVA,
+                        visina = 64.dp,
+                        slovo = 16.sp,
+                        naKlik = naCenu,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (voznje.isNotEmpty()) {
+                    EkVelikoDugme(
+                        ikona = EkIkonaTip.NAV,
+                        tekst = "NAVIGACIJA",
+                        pozadina = EK_PLAVA_POZ,
+                        bojaTeksta = EK_TEKST,
+                        bojaIkone = EK_PLAVA,
+                        bojaOkvira = EK_PLAVA,
+                        visina = 64.dp,
+                        slovo = 16.sp,
+                        naKlik = naNavigaciju,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-        Button(
-            onClick = naRucno,
-            modifier = Modifier
-                .fillMaxWidth(SIRINA_DUGMADI)
-                .height(56.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF1B5E20),
-                contentColor = ZLATNA
-            )
-        ) {
-            Text(text = "UPIŠI RUČNO", fontSize = 19.sp)
-        }
-
-        if (imaDozvolu) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Button(
-                onClick = naCenu,
-                modifier = Modifier
-                    .fillMaxWidth(SIRINA_DUGMADI)
-                    .height(64.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (cekaCenu) ZLATNA else Color(0xFF0D47A1),
-                    contentColor = if (cekaCenu) CRNA else ZLATNA
-                )
-            ) {
-                Text(
-                    text = stringResource(
-                        if (cekaCenu) R.string.dugme_cena_ceka else R.string.dugme_cena
-                    ),
-                    fontSize = 21.sp
-                )
-            }
-        }
-
-        if (voznje.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Button(
-                onClick = naNavigaciju,
-                modifier = Modifier
-                    .fillMaxWidth(SIRINA_DUGMADI)
-                    .height(64.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF0D47A1),
-                    contentColor = ZLATNA
-                )
-            ) {
-                Text(text = "NAVIGACIJA", fontSize = 21.sp)
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Button(
-            onClick = naCeneSela,
-            modifier = Modifier
-                .fillMaxWidth(SIRINA_DUGMADI)
-                .height(48.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF4E4000),
-                contentColor = ZLATNA
-            )
-        ) {
-            Text(text = "CENE SELA", fontSize = 17.sp)
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Button(
-            onClick = naPopis,
-            modifier = Modifier
-                .fillMaxWidth(SIRINA_DUGMADI)
-                .height(48.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF4E4000),
-                contentColor = ZLATNA
-            )
-        ) {
-            Text(text = "POPIS", fontSize = 17.sp)
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Button(
-            onClick = naIstoriju,
-            modifier = Modifier
-                .fillMaxWidth(SIRINA_DUGMADI)
-                .height(48.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF4E4000),
-                contentColor = ZLATNA
-            )
-        ) {
-            Text(text = "ISTORIJA", fontSize = 17.sp)
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Button(
-            onClick = naKomande,
-            modifier = Modifier
-                .fillMaxWidth(SIRINA_DUGMADI)
-                .height(56.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF0D47A1),
-                contentColor = ZLATNA
-            )
-        ) {
-            Text(text = "KOMANDE", fontSize = 19.sp)
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Button(
-            onClick = naGlas,
-            modifier = Modifier
-                .fillMaxWidth(SIRINA_DUGMADI)
-                .height(48.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF4E4000),
-                contentColor = ZLATNA
-            )
-        ) {
-            Text(text = "GLAS GOVORA", fontSize = 17.sp)
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
         Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            EkPlocica(EkIkonaTip.OLOVKA, "Upiši ručno", naRucno, Modifier.weight(1f))
+            EkPlocica(EkIkonaTip.PIN, "Cene sela", naCeneSela, Modifier.weight(1f))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            EkPlocica(EkIkonaTip.ISPIS, "Popis", naPopis, Modifier.weight(1f))
+            EkPlocica(EkIkonaTip.SAT, "Istorija", naIstoriju, Modifier.weight(1f))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            EkPlocica(EkIkonaTip.LISTA, "Komande", naKomande, Modifier.weight(1f))
+            EkPlocica(EkIkonaTip.ZVUK, "Glas govora", naGlas, Modifier.weight(1f))
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(EK_POVRSINA)
+                .border(1.dp, EK_OKVIR, RoundedCornerShape(16.dp))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = stringResource(R.string.label_stalno),
-                fontSize = 16.sp,
-                color = ZLATNA
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = EK_TEKST,
+                modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(12.dp))
             Switch(
@@ -1056,121 +1381,90 @@ private fun Ekran(
                     checkedThumbColor = CRNA,
                     checkedTrackColor = ZLATNA,
                     uncheckedThumbColor = ZLATNA,
-                    uncheckedTrackColor = Color(0xFF333333)
+                    uncheckedTrackColor = Color(0xFF333338)
                 )
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(
-            text = stringResource(R.string.label_voznje) + " " + voznje.size +
-                "     " + stringResource(R.string.label_ukupno) + " " + ukupno + " RSD",
-            fontSize = 20.sp,
-            color = ZLATNA,
-            textAlign = TextAlign.Center
-        )
-        if (bezCene > 0) {
-            Text(
-                text = "Bez cene: $bezCene",
-                fontSize = 16.sp,
-                color = ZLATNA,
-                textAlign = TextAlign.Center
-            )
-        }
-
-        if (voznje.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Button(
-                onClick = naZavrsiDan,
-                modifier = Modifier
-                    .fillMaxWidth(SIRINA_DUGMADI)
-                    .height(56.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFB71C1C),
-                    contentColor = ZLATNA
-                )
-            ) {
-                Text(text = "ZAVRŠI DAN", fontSize = 19.sp)
-            }
-        }
-
+        // Vožnje u smeni.
         if (voznje.isEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = stringResource(R.string.label_nema_voznji),
                 fontSize = 18.sp,
                 color = ZLATNA
             )
         } else {
-            for (v in voznje) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "${v.broj}. ${v.adresa}",
-                    fontSize = 26.sp,
-                    color = ZLATNA,
-                    textAlign = TextAlign.Center
+            Text(
+                text = "VOŽNJE U SMENI",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp,
+                color = EK_BLEDO,
+                modifier = Modifier.fillMaxWidth()
+            )
+            voznje.forEach { v ->
+                EkKarticaVoznje(v, v.broj == brojPoslednje)
+            }
+            Button(
+                onClick = naZavrsiDan,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(58.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = EK_CRVENA,
+                    contentColor = Color(0xFFFFF4D6)
                 )
-                val pocetak = vremeTekst(v.vremeUnosa)
-                val kraj = v.vremeZavrsetka?.let { vremeTekst(it) } ?: "..."
-                val cena = v.cena?.let { "$it RSD" } ?: "cena: čeka"
+            ) {
                 Text(
-                    text = "$pocetak – $kraj  ·  $cena",
+                    text = "ZAVRŠI DAN",
                     fontSize = 18.sp,
-                    color = ZLATNA,
-                    textAlign = TextAlign.Center
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(text = stringResource(R.string.label_poslednje), fontSize = 16.sp, color = ZLATNA)
+        // Tehnički podaci, sitno na dnu.
         Text(
-            text = poslednje?.tekst ?: stringResource(R.string.label_nista),
-            fontSize = 22.sp,
-            color = ZLATNA,
+            text = stringResource(R.string.label_poslednje) + " " +
+                (poslednje?.tekst ?: stringResource(R.string.label_nista)),
+            fontSize = 13.sp,
+            color = EK_BLEDO,
             textAlign = TextAlign.Center
         )
-
         val pouzdanost = poslednje?.pouzdanost
         if (pouzdanost != null) {
             Text(
                 text = "Pouzdanost: ${(pouzdanost * 100).toInt()}%",
-                fontSize = 16.sp,
-                color = ZLATNA
+                fontSize = 12.sp,
+                color = EK_BLEDO
             )
         }
-
         if (poslednjaGreska.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(text = stringResource(R.string.label_greska), fontSize = 14.sp, color = ZLATNA)
             Text(
-                text = poslednjaGreska,
-                fontSize = 16.sp,
+                text = stringResource(R.string.label_greska) + " " + poslednjaGreska,
+                fontSize = 13.sp,
                 color = ZLATNA,
                 textAlign = TextAlign.Center
             )
         }
-
-        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = stringResource(R.string.label_offline_servis) + " " +
                 stringResource(
                     if (offlineServis) R.string.offline_postoji else R.string.offline_ne_postoji
                 ),
-            fontSize = 14.sp,
-            color = ZLATNA,
+            fontSize = 12.sp,
+            color = EK_BLEDO,
             textAlign = TextAlign.Center
         )
         if (govorOpis.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.label_govor) + " " + govorOpis,
-                fontSize = 14.sp,
-                color = ZLATNA,
+                fontSize = 12.sp,
+                color = EK_BLEDO,
                 textAlign = TextAlign.Center
             )
         }
     }
 }
-
-/** Širina VOŽNJA, CENA i ISTORIJA dugmadi: 67% širine ekrana (33% manje nego ranije). */
-private const val SIRINA_DUGMADI = 0.67f
