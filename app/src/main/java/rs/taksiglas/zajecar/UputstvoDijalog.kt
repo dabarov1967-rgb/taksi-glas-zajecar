@@ -34,7 +34,21 @@ private val ODELJCI = listOf(
         "Pritisni CENA i reci iznos, na primer „petsto“. " +
             "Cena se upisuje najstarijoj vožnji koja je još nema. " +
             "Kad vožnji sa adresom „selo ...“ upišeš cenu, aplikacija je zapamti " +
-            "i sledeći put je upiše sama."
+            "i sledeći put je upiše sama. " +
+            "Kad prvi put upišeš cenu, aplikacija zapamti i gde si stao (završna adresa). " +
+            "Ispravka cene završnu adresu ne menja."
+    ),
+    OdeljakUputstva(
+        "Tri adrese (GPS)",
+        "Svaka vožnja ima tri adrese, a ti govoriš samo adresu preuzimanja i cenu. " +
+            "Kad kažeš adresu, telefon zapamti gde si bio (startna adresa). " +
+            "Kad kažeš cenu, zapamti gde si stao (završna adresa). " +
+            "Ništa novo ne moraš da govoriš i ne pritiskaš. " +
+            "Prvi put dozvoli lokaciju: Tačna lokacija, Dok koristim aplikaciju. " +
+            "Ako nema GPS-a ili interneta, vožnja se upiše kao i dosad, samo bez ove dve adrese, " +
+            "pa ih možeš dopisati u Istoriji. " +
+            "Telefon ponekad vrati samo ulicu bez broja, ili samo mesto bez adrese. " +
+            "Za sela sa zapamćenom cenom završna adresa se ne upisuje sama."
     ),
     OdeljakUputstva(
         "Navigacija",
@@ -44,7 +58,8 @@ private val ODELJCI = listOf(
     OdeljakUputstva(
         "Upiši ručno",
         "Kad ne želiš glasom: upiši adresu i cenu, pa pritisni UPIŠI. " +
-            "Cena nije obavezna, možeš je dodati kasnije."
+            "Cena nije obavezna, možeš je dodati kasnije. " +
+            "Ručni unos ne beleži startnu i završnu adresu, njih možeš dopisati u Istoriji."
     ),
     OdeljakUputstva(
         "Cene sela",
@@ -58,8 +73,11 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Istorija",
-        "Svi dani koje si završio. Dodirni dan, pa vožnju da je ispraviš ili obrišeš. " +
-            "PDF / ŠTAMPA pravi izveštaj za ovaj dan, celu nedelju ili ceo mesec. " +
+        "Svi dani koje si završio. Ispod adrese vožnje piše Start i Kraj. " +
+            "Dodirni dan, pa vožnju da ispraviš ili obrišeš: možeš da ispraviš sve tri adrese, " +
+            "a prazno polje startne ili završne adrese je briše (GPS tačka ostaje sačuvana). " +
+            "PDF / ŠTAMPA pravi izveštaj za ovaj dan, celu nedelju ili ceo mesec, " +
+            "sa Start i Kraj ispod adrese. " +
             "STATISTIKA ADRESA pokazuje koliko vožnji i koliko para je po adresi, " +
             "a možeš da spojiš adrese koje su isto mesto."
     ),
@@ -86,7 +104,7 @@ private val ODELJCI = listOf(
     OdeljakUputstva(
         "Rezervna kopija (važno)",
         "ISTORIJA → REZERVNA KOPIJA → SAČUVAJ I POŠALJI KOPIJU. " +
-            "Kopija sadrži sve vožnje, popise smena i cene sela. " +
+            "Kopija sadrži sve vožnje (sa sve tri adrese), popise smena i cene sela. " +
             "Pravi je redovno, a obavezno pre brisanja aplikacije. " +
             "VRATI IZ KOPIJE samo dodaje ono što fali, ništa ne briše i ne menja."
     ),
