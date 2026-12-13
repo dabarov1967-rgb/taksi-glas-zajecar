@@ -1232,7 +1232,7 @@ private fun Ekran(
             )
         }
 
-        // Pregled dana.
+        // Pregled dana: oba broja i oba opisa su u istoj horizontali (isti raspored, jedan red opisa).
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1246,43 +1246,57 @@ private fun Ekran(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Row(
+                    modifier = Modifier.height(42.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Text(
+                        text = voznje.size.toString(),
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ZLATNA
+                    )
+                }
                 Text(
-                    text = voznje.size.toString(),
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = ZLATNA
+                    text = "Vožnji u smeni",
+                    fontSize = 12.sp,
+                    color = EK_BLEDO,
+                    maxLines = 1
                 )
-                Text(text = "Vožnji u smeni", fontSize = 13.sp, color = EK_BLEDO)
             }
             Box(
                 modifier = Modifier
                     .width(1.dp)
-                    .height(48.dp)
+                    .height(52.dp)
                     .background(EK_OKVIR)
             )
             Column(
-                modifier = Modifier.weight(1.3f),
+                modifier = Modifier.weight(1.5f),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(verticalAlignment = Alignment.Bottom) {
+                Row(
+                    modifier = Modifier.height(42.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
                     Text(
                         text = iznosTekst(ukupno),
-                        fontSize = 34.sp,
+                        fontSize = 32.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = ZLATNA
                     )
                     Text(
                         text = " RSD",
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = EK_BLEDO,
-                        modifier = Modifier.padding(bottom = 7.dp)
+                        modifier = Modifier.padding(bottom = 6.dp)
                     )
                 }
                 Text(
                     text = if (bezCene > 0) "Ukupno · bez cene: $bezCene" else "Ukupno",
-                    fontSize = 13.sp,
-                    color = EK_BLEDO
+                    fontSize = 12.sp,
+                    color = EK_BLEDO,
+                    maxLines = 1
                 )
             }
         }
