@@ -122,6 +122,35 @@ class RedVoznji(pocetne: List<Voznja> = emptyList()) {
         return nova
     }
 
+    /**
+     * Upisuje startnu GPS lokaciju, ali samo ako je vožnja još nema.
+     * Vraća izmenjenu vožnju, ili null ako vožnja ne postoji ili već ima startnu lokaciju.
+     */
+    fun postaviStartGps(broj: Int, adresa: String?, lat: Double, lon: Double): Voznja? {
+        val indeks = lista.indexOfFirst { it.broj == broj }
+        if (indeks < 0) return null
+        val stara = lista[indeks]
+        if (stara.startnaAdresa != null || stara.startLat != null) return null
+        val nova = stara.copy(startnaAdresa = adresa, startLat = lat, startLon = lon)
+        lista[indeks] = nova
+        return nova
+    }
+
+    /**
+     * Upisuje završnu GPS lokaciju, ali samo ako vožnja ima cenu i još nema završnu lokaciju.
+     * Vraća izmenjenu vožnju, ili null ako vožnja ne postoji, nema cenu ili već ima završnu lokaciju.
+     */
+    fun postaviKrajGps(broj: Int, adresa: String?, lat: Double, lon: Double): Voznja? {
+        val indeks = lista.indexOfFirst { it.broj == broj }
+        if (indeks < 0) return null
+        val stara = lista[indeks]
+        if (stara.cena == null) return null
+        if (stara.zavrsnaAdresa != null || stara.krajLat != null) return null
+        val nova = stara.copy(zavrsnaAdresa = adresa, krajLat = lat, krajLon = lon)
+        lista[indeks] = nova
+        return nova
+    }
+
     /** Briše vožnju i vraća je, ili vraća null ako ne postoji. */
     fun obrisi(broj: Int): Voznja? {
         val indeks = lista.indexOfFirst { it.broj == broj }
