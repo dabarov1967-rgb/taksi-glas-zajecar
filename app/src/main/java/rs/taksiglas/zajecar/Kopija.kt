@@ -74,6 +74,12 @@ object KopijaPodataka {
                     o.put("vreme_unosa", v.vremeUnosa)
                     val kraj = v.vremeZavrsetka
                     if (kraj != null) o.put("vreme_zavrsetka", kraj)
+                    v.startnaAdresa?.let { o.put("start_adresa", it) }
+                    v.zavrsnaAdresa?.let { o.put("zavrsna_adresa", it) }
+                    v.startLat?.let { o.put("start_lat", it) }
+                    v.startLon?.let { o.put("start_lon", it) }
+                    v.krajLat?.let { o.put("kraj_lat", it) }
+                    v.krajLon?.let { o.put("kraj_lon", it) }
                     voznjeNiz.put(o)
                 }
             }
@@ -169,7 +175,14 @@ object KopijaPodataka {
                             cena = if (o.has("cena")) o.getInt("cena") else null,
                             vremeUnosa = o.getLong("vreme_unosa"),
                             vremeZavrsetka =
-                                if (o.has("vreme_zavrsetka")) o.getLong("vreme_zavrsetka") else null
+                                if (o.has("vreme_zavrsetka")) o.getLong("vreme_zavrsetka") else null,
+                            startnaAdresa = if (o.has("start_adresa")) o.getString("start_adresa") else null,
+                            zavrsnaAdresa =
+                                if (o.has("zavrsna_adresa")) o.getString("zavrsna_adresa") else null,
+                            startLat = if (o.has("start_lat")) o.getDouble("start_lat") else null,
+                            startLon = if (o.has("start_lon")) o.getDouble("start_lon") else null,
+                            krajLat = if (o.has("kraj_lat")) o.getDouble("kraj_lat") else null,
+                            krajLon = if (o.has("kraj_lon")) o.getDouble("kraj_lon") else null
                         )
                         if (baza.dodaj(o.getString("radni_dan"), voznja)) {
                             voznjiDodato++
