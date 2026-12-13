@@ -306,7 +306,8 @@ class MainActivity : ComponentActivity() {
                     voznje = it.voznje
                     cekaCenu = it.cekaCenu
                 }
-            }
+            },
+            otvoriNavigaciju = { adresa -> otvoriNavigaciju(adresa) }
         )
     }
 
@@ -378,6 +379,24 @@ class MainActivity : ComponentActivity() {
      * Dugme POPIS: otvara prozor popisa za trenutnu smenu. Ako smena ne postoji,
      * počinje nova, da se početna kilometraža može upisati pre prve vožnje.
      */
+    /** Otvara Google Maps sa navigacijom do adrese. Bez Mapsa otvara isti cilj u pregledaču. */
+    private fun otvoriNavigaciju(adresa: String) {
+        val bezSela = adresa.trim().replace(Regex("^selo\\s+", RegexOption.IGNORE_CASE), "")
+        val cilj = Uri.encode("$bezSela, Zaječar, Srbija")
+        try {
+            val navigacija = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$cilj&mode=d"))
+                .setPackage("com.google.android.apps.maps")
+            startActivity(navigacija)
+        } catch (e: Exception) {
+            try {
+                val link = "https://www.google.com/maps/dir/?api=1&destination=$cilj&travelmode=driving"
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+            } catch (e2: Exception) {
+                govor.reci("Mape nisu dostupne.")
+            }
+        }
+    }
+
     private fun otvoriGlas() {
         cekaCenu = false
         kontroler.zaustavi()
