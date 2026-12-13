@@ -205,6 +205,7 @@ class MainActivity : ComponentActivity() {
                                 kontroler.slusajSada()
                             },
                             naCenu = { pritisnutoDugmeCena() },
+                            naNavigaciju = { navigacijaDoPoslednje() },
                             naRucno = { otvoriRucniUnos() },
                             naKomande = { otvoriKomande() },
                             naGlas = { otvoriGlas() },
@@ -396,6 +397,17 @@ class MainActivity : ComponentActivity() {
                 govor.reci("Mape nisu dostupne.")
             }
         }
+    }
+
+    /** Dugme NAVIGACIJA: odmah otvara navigaciju do poslednje vožnje u nizu. */
+    private fun navigacijaDoPoslednje() {
+        val poslednja = voznje.maxByOrNull { it.broj }
+        if (poslednja == null) {
+            govor.reci("Nema vožnji.")
+            return
+        }
+        govor.reci("Navigacija do ${poslednja.adresa}")
+        otvoriNavigaciju(poslednja.adresa)
     }
 
     private fun otvoriGlas() {
@@ -809,6 +821,7 @@ private fun Ekran(
     naDozvolu: () -> Unit,
     naVoznju: () -> Unit,
     naCenu: () -> Unit,
+    naNavigaciju: () -> Unit,
     naRucno: () -> Unit,
     naKomande: () -> Unit,
     naGlas: () -> Unit,
@@ -936,6 +949,22 @@ private fun Ekran(
                     ),
                     fontSize = 21.sp
                 )
+            }
+        }
+
+        if (voznje.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = naNavigaciju,
+                modifier = Modifier
+                    .fillMaxWidth(SIRINA_DUGMADI)
+                    .height(64.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF0D47A1),
+                    contentColor = ZLATNA
+                )
+            ) {
+                Text(text = "NAVIGACIJA", fontSize = 21.sp)
             }
         }
 
