@@ -29,7 +29,8 @@ class UpravljacVoznji(
     private val skladiste: Skladiste,
     private val sat: () -> Long,
     private val zona: ZoneId = ZoneId.systemDefault(),
-    private val naPromena: () -> Unit = {}
+    private val naPromena: () -> Unit = {},
+    private val otvoriNavigaciju: (String) -> Unit = {}
 ) {
 
     private sealed class Cekanje {
@@ -354,6 +355,20 @@ class UpravljacVoznji(
                 }
                 cekanje = Cekanje.PotvrdaBrisanja(broj)
                 govor.reci("Da li da obrišem vožnju $broj, ${voznja.adresa}? Reci da ili ne.")
+            }
+            is Korekcija.Navigacija -> {
+                val broj = korekcija.brojVoznje ?: red.poslednja()?.broj
+                if (broj == null) {
+                    govor.reci("Nema vožnji.")
+                    return
+                }
+                val voznja = red.voznja(broj)
+                if (voznja == null) {
+                    govor.reci("Ne postoji vožnja $broj.")
+                    return
+                }
+                govor.reci("Navigacija do ${voznja.adresa}.")
+                otvoriNavigaciju(voznja.adresa)
             }
             is Korekcija.IspraviAdresu -> {
                 val broj = korekcija.brojVoznje ?: red.poslednja()?.broj
