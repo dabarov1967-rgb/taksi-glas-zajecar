@@ -33,7 +33,8 @@ class UpravljacVoznji(
     private val sat: () -> Long,
     private val zona: ZoneId = ZoneId.systemDefault(),
     private val naPromena: () -> Unit = {},
-    private val otvoriNavigaciju: (String) -> Unit = {}
+    private val otvoriNavigaciju: (String) -> Unit = {},
+    private val lokacija: LokacijaIzvor = LokacijaPodrska.izvor
 ) {
 
     private sealed class Cekanje {
@@ -63,7 +64,7 @@ class UpravljacVoznji(
      */
     private class Radnja(
         val smena: String,
-        val pre: List<Voznja>,
+        var pre: List<Voznja>,
         val opis: String,
         val kljucSela: String? = null,
         val staraCenaSela: Int? = null
@@ -302,7 +303,7 @@ class UpravljacVoznji(
         }
 
         cekanje = null
-        dodajAdresu(komanda.adresa, true)
+        dodajAdresu(komanda.adresa, true, false)
         val nova = red.poslednja()
         if (iznos != null && nova != null) {
             postaviCenu(Cena(iznos, nova.broj))
@@ -579,6 +580,9 @@ class UpravljacVoznji(
                         if (dodatak != null) kljucSela else null,
                         staraCenaSela
                     )
+                    if (rezultat.prethodnaCena == null && cena.brojVoznje == null && oznaka != null) {
+                        zatraziGps(oznaka, voznja.broj, false)
+                    }
                     if (dodatak != null) {
                         govor.reci(osnova.trimEnd('.') + ". " + dodatak)
                     } else {
@@ -613,7 +617,7 @@ class UpravljacVoznji(
         }
     }
 
-    private fun dodajAdresu(adresa: String, ipak: Boolean) {
+    private fun dodajAdresu(adresa: String, ipak: Boolean, gps: Boolean = true) {
         cekamCenu = false
         val sada = sat()
         val trenutna = smena
@@ -636,6 +640,7 @@ class UpravljacVoznji(
                     )
                 } else {
                     zapamtiRadnju(pre, "Vožnja ${voznja.broj}, ${voznja.adresa} je uklonjena.")
+                    if (gps) zatraziGps(potrebna.oznaka, voznja.broj, true)
                     val kljuc = StalneCene.kljuc(voznja.adresa)
                     val zapamcena =
                         if (kljuc != null) StalneCene.nadji(skladiste.stalneCene(), kljuc) else null
@@ -671,6 +676,68 @@ class UpravljacVoznji(
                 "Vožnja ${saCenom.broj}, ${saCenom.adresa}, cena $iznos dinara, " +
                     "ali nije sačuvana. Proverite telefon."
             )
+        }
+    }
+
+    // ---- GPS adrese ----
+
+    /**
+     * Traži trenutnu lokaciju za tačno jednu vožnju (smena + broj) i ne čeka je.
+     * Odgovor stiže kasnije na glavnoj niti i upisuje se samo u tu vožnju.
+     */
+    private fun zatraziGps(oznaka: String, broj: Int, start: Boolean) {
+        try {
+            lokacija.zatrazi { mesto -> primeniGps(oznaka, broj, start, mesto) }
+        } catch (e: Exception) {
+            // Greška sa lokacijom nikad ne sme da dira vožnju ni cenu.
+        }
+    }
+
+    private fun primeniGps(oznaka: String, broj: Int, start: Boolean, mesto: MestoVozaca?) {
+        if (mesto == null) return
+        try {
+            if (smena?.oznaka != oznaka) return
+            val nova = if (start) {
+                red.postaviStartGps(broj, mesto.adresa, mesto.lat, mesto.lon)
+            } else {
+                red.postaviKrajGps(broj, mesto.adresa, mesto.lat, mesto.lon)
+            }
+            val izmenjena = nova ?: return
+            skladiste.azuriraj(oznaka, izmenjena)
+            dopuniSnimke(oznaka, izmenjena, start)
+            naPromena()
+        } catch (e: Exception) {
+            // Kasni GPS odgovor ne sme da obori aplikaciju.
+        }
+    }
+
+    /**
+     * Kasni GPS odgovor upisuje se i u snimke za poništavanje, da poništavanje kasnije
+     * ne bi obrisalo adresu koja je stigla posle snimka. Završna adresa ide samo u snimke
+     * u kojima vožnja već ima cenu, da poništena cena ne ostane sa završnom adresom.
+     */
+    private fun dopuniSnimke(oznaka: String, izmenjena: Voznja, start: Boolean) {
+        for (radnja in radnje) {
+            if (radnja.smena != oznaka) continue
+            radnja.pre = radnja.pre.map { v ->
+                if (v.broj != izmenjena.broj) {
+                    v
+                } else if (start && v.startnaAdresa == null && v.startLat == null) {
+                    v.copy(
+                        startnaAdresa = izmenjena.startnaAdresa,
+                        startLat = izmenjena.startLat,
+                        startLon = izmenjena.startLon
+                    )
+                } else if (!start && v.cena != null && v.zavrsnaAdresa == null && v.krajLat == null) {
+                    v.copy(
+                        zavrsnaAdresa = izmenjena.zavrsnaAdresa,
+                        krajLat = izmenjena.krajLat,
+                        krajLon = izmenjena.krajLon
+                    )
+                } else {
+                    v
+                }
+            }
         }
     }
 
