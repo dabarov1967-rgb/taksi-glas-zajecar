@@ -124,6 +124,7 @@ class MainActivity : ComponentActivity() {
     private var zavrsiDanProzor by mutableStateOf(false)
     private var popisProzor by mutableStateOf(false)
     private var glasProzor by mutableStateOf(false)
+    private var uputstvoProzor by mutableStateOf(false)
     private var glasLista by mutableStateOf<List<GlasOpis>>(emptyList())
     private var komandeProzor by mutableStateOf(false)
     private var komandaRezim = false
@@ -148,7 +149,7 @@ class MainActivity : ComponentActivity() {
         imaDozvolu = odobreno
         if (odobreno) {
             trajnoOdbijeno = false
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !popisProzor && !glasProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -237,6 +238,7 @@ class MainActivity : ComponentActivity() {
                             naRucno = { otvoriRucniUnos() },
                             naKomande = { otvoriKomande() },
                             naGlas = { otvoriGlas() },
+                            naUputstvo = { otvoriUputstvo() },
                             naZavrsiDan = { otvoriZavrsiDan() },
                             naPopis = { otvoriPopis() },
                             naIstoriju = { otvoriIstoriju() },
@@ -265,6 +267,9 @@ class MainActivity : ComponentActivity() {
                                 naSlusaj = { slusajKomandu() },
                                 naZatvori = { zatvoriKomande() }
                             )
+                        }
+                        if (uputstvoProzor) {
+                            UputstvoDijalog(naZatvori = { zatvoriUputstvo() })
                         }
                         if (glasProzor) {
                             GlasDijalog(
@@ -300,7 +305,7 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (imaDozvolu) {
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !popisProzor && !glasProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -448,7 +453,22 @@ class MainActivity : ComponentActivity() {
     private fun zatvoriGlas() {
         glasProzor = false
         if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor &&
-            !popisProzor
+            !popisProzor && !uputstvoProzor
+        ) {
+            kontroler.pocni()
+        }
+    }
+
+    private fun otvoriUputstvo() {
+        cekaCenu = false
+        kontroler.zaustavi()
+        uputstvoProzor = true
+    }
+
+    private fun zatvoriUputstvo() {
+        uputstvoProzor = false
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor &&
+            !popisProzor && !glasProzor
         ) {
             kontroler.pocni()
         }
@@ -498,7 +518,7 @@ class MainActivity : ComponentActivity() {
 
     private fun zatvoriPopis() {
         popisProzor = false
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !glasProzor) {
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !glasProzor && !uputstvoProzor) {
             kontroler.pocni()
         }
     }
@@ -540,7 +560,7 @@ class MainActivity : ComponentActivity() {
 
     private fun zatvoriZavrsiDan() {
         zavrsiDanProzor = false
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor) {
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor && !uputstvoProzor) {
             kontroler.pocni()
         }
     }
@@ -556,7 +576,7 @@ class MainActivity : ComponentActivity() {
             }
             cekaCenu = u.cekaCenu
         }
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor) {
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor && !uputstvoProzor) {
             kontroler.pocni()
         }
     }
@@ -1121,6 +1141,7 @@ private fun Ekran(
     naRucno: () -> Unit,
     naKomande: () -> Unit,
     naGlas: () -> Unit,
+    naUputstvo: () -> Unit,
     naZavrsiDan: () -> Unit,
     naPopis: () -> Unit,
     naIstoriju: () -> Unit,
@@ -1448,6 +1469,19 @@ private fun Ekran(
                 color = ZLATNA,
                 textAlign = TextAlign.Center
             )
+        }
+        Button(
+            onClick = naUputstvo,
+            modifier = Modifier.height(34.dp),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, EK_OKVIR),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = EK_POVRSINA,
+                contentColor = ZLATNA
+            ),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+        ) {
+            Text(text = "UPUTSTVO", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         Text(
             text = stringResource(R.string.label_offline_servis) + " " +
