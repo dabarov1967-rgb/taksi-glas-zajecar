@@ -85,6 +85,12 @@ private val SPISAK_KOMANDI = listOf(
         listOf("obriši poslednju vožnju", "obriši vožnju 3")
     ),
     OpisKomande(
+        "Navigacija do adrese",
+        "Otvara Google Maps i pokreće vožnju do adrese vožnje. Bez broja vodi do poslednje " +
+            "vožnje. Bez interneta radi samo ako je u Google Maps preuzeta mapa Zaječara.",
+        listOf("navigacija vožnja 3", "navigacija", "navigacija do poslednje vožnje")
+    ),
+    OpisKomande(
         "Ukupno za dan",
         "Izgovara broj vožnji i ukupnu cenu dana. Ništa ne menja i ne zatvara dan.",
         listOf("napravi total")
