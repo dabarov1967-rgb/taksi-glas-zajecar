@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
     private var govorOpis by mutableStateOf("")
     private var cekaCenu by mutableStateOf(false)
     private var stalnoSlusanje by mutableStateOf(false)
+    private var moguPonistiti by mutableStateOf(false)
 
     private var ekran by mutableStateOf(EkranTip.GLAVNI)
     private var istorijaDani by mutableStateOf<List<SmenaPregled>>(emptyList())
@@ -228,6 +229,7 @@ class MainActivity : ComponentActivity() {
                             govorOpis = govorOpis,
                             cekaCenu = cekaCenu,
                             stalnoSlusanje = stalnoSlusanje,
+                            moguPonistiti = moguPonistiti,
                             naDozvolu = { traziIliOtvoriPostavke() },
                             naVoznju = {
                                 komandaRezim = false
@@ -235,6 +237,7 @@ class MainActivity : ComponentActivity() {
                             },
                             naCenu = { pritisnutoDugmeCena() },
                             naNavigaciju = { navigacijaDoPoslednje() },
+                            naPonisti = { ponistiPoslednje() },
                             naRucno = { otvoriRucniUnos() },
                             naKomande = { otvoriKomande() },
                             naGlas = { otvoriGlas() },
@@ -339,6 +342,7 @@ class MainActivity : ComponentActivity() {
                 upravljac?.let {
                     voznje = it.voznje
                     cekaCenu = it.cekaCenu
+                    moguPonistiti = it.mozePonistiti
                 }
             },
             otvoriNavigaciju = { adresa -> otvoriNavigaciju(adresa) }
@@ -441,6 +445,20 @@ class MainActivity : ComponentActivity() {
         }
         govor.reci("Navigacija do ${poslednja.adresa}")
         otvoriNavigaciju(poslednja.adresa)
+    }
+
+    /** Dugme PONIŠTI: vraća poslednju radnju, isto kao glasovna komanda "poništi". */
+    private fun ponistiPoslednje() {
+        val u = upravljac ?: return
+        komandaRezim = false
+        try {
+            u.ponisti()
+        } catch (e: Exception) {
+            poslednjaGreska = "Greška: ${e.message}"
+        }
+        voznje = u.voznje
+        cekaCenu = u.cekaCenu
+        moguPonistiti = u.mozePonistiti
     }
 
     private fun otvoriGlas() {
@@ -687,6 +705,7 @@ class MainActivity : ComponentActivity() {
         try {
             upravljac = napraviUpravljac()
             voznje = upravljac?.voznje ?: emptyList()
+            moguPonistiti = upravljac?.mozePonistiti ?: false
         } catch (e: Exception) {
             poslednjaGreska = "Ne mogu da obnovim vožnje: ${e.message}"
         }
@@ -860,7 +879,7 @@ private fun iznosTekst(v: Int): String {
     return v.toString().reversed().chunked(3).joinToString(".").reversed()
 }
 
-private enum class EkIkonaTip { MIK, NAV, CENA, OLOVKA, PIN, ISPIS, SAT, LISTA, ZVUK }
+private enum class EkIkonaTip { MIK, NAV, CENA, OLOVKA, PIN, ISPIS, SAT, LISTA, ZVUK, PONISTI }
 
 /** Jednostavne linijske ikone, nacrtane bez dodatnih biblioteka. */
 @Composable
@@ -948,6 +967,21 @@ private fun EkIkona(tip: EkIkonaTip, boja: Color, velicina: Dp = 22.dp) {
                 drawLine(boja, t(5f, 7f), t(19f, 7f), strokeWidth = deb, cap = StrokeCap.Round)
                 drawLine(boja, t(5f, 12f), t(19f, 12f), strokeWidth = deb, cap = StrokeCap.Round)
                 drawLine(boja, t(5f, 17f), t(14f, 17f), strokeWidth = deb, cap = StrokeCap.Round)
+            }
+            EkIkonaTip.PONISTI -> {
+                drawLine(boja, t(14f, 10f), t(5f, 10f), strokeWidth = deb, cap = StrokeCap.Round)
+                drawLine(boja, t(5f, 10f), t(9f, 6f), strokeWidth = deb, cap = StrokeCap.Round)
+                drawLine(boja, t(5f, 10f), t(9f, 14f), strokeWidth = deb, cap = StrokeCap.Round)
+                drawArc(
+                    color = boja,
+                    startAngle = -90f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = t(10f, 10f),
+                    size = Size(8f * u, 8f * u),
+                    style = linija
+                )
+                drawLine(boja, t(14f, 18f), t(8f, 18f), strokeWidth = deb, cap = StrokeCap.Round)
             }
             EkIkonaTip.ZVUK -> {
                 drawPath(
@@ -1134,10 +1168,12 @@ private fun Ekran(
     govorOpis: String,
     cekaCenu: Boolean,
     stalnoSlusanje: Boolean,
+    moguPonistiti: Boolean,
     naDozvolu: () -> Unit,
     naVoznju: () -> Unit,
     naCenu: () -> Unit,
     naNavigaciju: () -> Unit,
+    naPonisti: () -> Unit,
     naRucno: () -> Unit,
     naKomande: () -> Unit,
     naGlas: () -> Unit,
@@ -1361,6 +1397,21 @@ private fun Ekran(
                     )
                 }
             }
+        }
+
+        if (moguPonistiti) {
+            EkVelikoDugme(
+                ikona = EkIkonaTip.PONISTI,
+                tekst = "PONIŠTI",
+                pozadina = EK_ZLATNA_POZ,
+                bojaTeksta = EK_TEKST,
+                bojaIkone = ZLATNA,
+                bojaOkvira = ZLATNA,
+                visina = 52.dp,
+                slovo = 17.sp,
+                naKlik = naPonisti,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         Row(
