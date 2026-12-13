@@ -85,6 +85,16 @@ private val SPISAK_KOMANDI = listOf(
         listOf("obriši poslednju vožnju", "obriši vožnju 3")
     ),
     OpisKomande(
+        "Poništavanje",
+        "Vraća poslednju radnju i odmah izgovori šta je vratila, bez pitanja. Pamti se " +
+            "poslednjih 5 radnji (upis vožnje, cena, kraj, ispravka adrese i brisanje vožnje), " +
+            "pa svako novo „poništi“ vraća još jednu unazad. Završetak dana se ne poništava. " +
+            "Posle zatvaranja aplikacije ili završetka dana spisak radnji je prazan. Ako " +
+            "aplikacija čeka odgovor „da“ ili „ne“, „poništi“ samo odbacuje to pitanje. " +
+            "Isto radi i dugme PONIŠTI na glavnom ekranu.",
+        listOf("poništi")
+    ),
+    OpisKomande(
         "Navigacija do adrese",
         "Otvara Google Maps i pokreće vožnju do adrese vožnje. Bez broja vodi do poslednje " +
             "vožnje. Bez interneta radi samo ako je u Google Maps preuzeta mapa Zaječara.",
