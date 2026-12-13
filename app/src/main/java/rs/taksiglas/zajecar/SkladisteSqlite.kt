@@ -53,6 +53,11 @@ class SkladisteSqlite(context: Context) : Skladiste {
         postavke.edit().putInt(PREFIKS_CENE + kljuc, cena).commit()
     }
 
+    /** Briše zapamćenu cenu sela pri poništavanju radnje koja ju je tek napravila. */
+    override fun zaboraviCenu(kljuc: String) {
+        obrisiCenu(kljuc)
+    }
+
     /** Briše zapamćenu cenu sela. Vraća tačno ako je brisanje sačuvano. */
     fun obrisiCenu(kljuc: String): Boolean {
         return postavke.edit().remove(PREFIKS_CENE + kljuc).commit()
