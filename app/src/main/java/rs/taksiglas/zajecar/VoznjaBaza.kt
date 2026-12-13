@@ -22,6 +22,12 @@ class VoznjaBaza(context: Context) :
                 cena INTEGER,
                 vreme_unosa INTEGER NOT NULL,
                 vreme_zavrsetka INTEGER,
+                start_adresa TEXT,
+                zavrsna_adresa TEXT,
+                start_lat REAL,
+                start_lon REAL,
+                kraj_lat REAL,
+                kraj_lon REAL,
                 UNIQUE (radni_dan, broj)
             )
             """.trimIndent()
@@ -31,6 +37,14 @@ class VoznjaBaza(context: Context) :
     override fun onUpgrade(db: SQLiteDatabase, staraVerzija: Int, novaVerzija: Int) {
         if (staraVerzija < 2) {
             db.execSQL("ALTER TABLE $TABELA ADD COLUMN vreme_zavrsetka INTEGER")
+        }
+        if (staraVerzija < 3) {
+            db.execSQL("ALTER TABLE $TABELA ADD COLUMN start_adresa TEXT")
+            db.execSQL("ALTER TABLE $TABELA ADD COLUMN zavrsna_adresa TEXT")
+            db.execSQL("ALTER TABLE $TABELA ADD COLUMN start_lat REAL")
+            db.execSQL("ALTER TABLE $TABELA ADD COLUMN start_lon REAL")
+            db.execSQL("ALTER TABLE $TABELA ADD COLUMN kraj_lat REAL")
+            db.execSQL("ALTER TABLE $TABELA ADD COLUMN kraj_lon REAL")
         }
     }
 
@@ -45,6 +59,7 @@ class VoznjaBaza(context: Context) :
             if (cena == null) putNull("cena") else put("cena", cena)
             put("vreme_unosa", voznja.vremeUnosa)
             if (kraj == null) putNull("vreme_zavrsetka") else put("vreme_zavrsetka", kraj)
+            staviGps(voznja)
         }
         return writableDatabase.insert(TABELA, null, vrednosti) != -1L
     }
@@ -61,6 +76,7 @@ class VoznjaBaza(context: Context) :
             if (cena == null) putNull("cena") else put("cena", cena)
             put("vreme_unosa", voznja.vremeUnosa)
             if (kraj == null) putNull("vreme_zavrsetka") else put("vreme_zavrsetka", kraj)
+            staviGps(voznja)
         }
         val promenjeno = writableDatabase.update(
             TABELA,
@@ -69,6 +85,24 @@ class VoznjaBaza(context: Context) :
             arrayOf(radniDan, voznja.broj.toString())
         )
         return promenjeno == 1
+    }
+
+    /** Upisuje tri adrese i koordinate; prazna vrednost se čuva kao NULL. */
+    private fun ContentValues.staviGps(voznja: Voznja) {
+        staviTekst("start_adresa", voznja.startnaAdresa)
+        staviTekst("zavrsna_adresa", voznja.zavrsnaAdresa)
+        staviBroj("start_lat", voznja.startLat)
+        staviBroj("start_lon", voznja.startLon)
+        staviBroj("kraj_lat", voznja.krajLat)
+        staviBroj("kraj_lon", voznja.krajLon)
+    }
+
+    private fun ContentValues.staviTekst(kolona: String, vrednost: String?) {
+        if (vrednost == null) putNull(kolona) else put(kolona, vrednost)
+    }
+
+    private fun ContentValues.staviBroj(kolona: String, vrednost: Double?) {
+        if (vrednost == null) putNull(kolona) else put(kolona, vrednost)
     }
 
     /** Briše vožnju. Vraća false ako vožnja ne postoji. */
@@ -86,7 +120,10 @@ class VoznjaBaza(context: Context) :
         val rezultat = ArrayList<Voznja>()
         readableDatabase.query(
             TABELA,
-            arrayOf("broj", "adresa", "cena", "vreme_unosa", "vreme_zavrsetka"),
+            arrayOf(
+                "broj", "adresa", "cena", "vreme_unosa", "vreme_zavrsetka",
+                "start_adresa", "zavrsna_adresa", "start_lat", "start_lon", "kraj_lat", "kraj_lon"
+            ),
             "radni_dan = ?",
             arrayOf(radniDan),
             null,
@@ -102,7 +139,13 @@ class VoznjaBaza(context: Context) :
                         adresa = kursor.getString(1),
                         cena = cena,
                         vremeUnosa = kursor.getLong(3),
-                        vremeZavrsetka = kraj
+                        vremeZavrsetka = kraj,
+                        startnaAdresa = if (kursor.isNull(5)) null else kursor.getString(5),
+                        zavrsnaAdresa = if (kursor.isNull(6)) null else kursor.getString(6),
+                        startLat = if (kursor.isNull(7)) null else kursor.getDouble(7),
+                        startLon = if (kursor.isNull(8)) null else kursor.getDouble(8),
+                        krajLat = if (kursor.isNull(9)) null else kursor.getDouble(9),
+                        krajLon = if (kursor.isNull(10)) null else kursor.getDouble(10)
                     )
                 )
             }
@@ -133,7 +176,7 @@ class VoznjaBaza(context: Context) :
 
     companion object {
         private const val IME_BAZE = "taksi_glas.db"
-        private const val VERZIJA = 2
+        private const val VERZIJA = 3
         private const val TABELA = "voznje"
     }
 }
