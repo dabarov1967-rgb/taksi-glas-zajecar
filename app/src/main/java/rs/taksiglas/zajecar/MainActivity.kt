@@ -973,7 +973,7 @@ private fun EkIkona(tip: EkIkonaTip, boja: Color, velicina: Dp = 22.dp) {
 @Composable
 private fun EkNaslov3D(tekst: String) {
     val stil = TextStyle(
-        fontSize = 40.sp,
+        fontSize = 44.sp,
         fontWeight = FontWeight.ExtraBold,
         letterSpacing = 2.sp,
         textAlign = TextAlign.Center
@@ -1181,12 +1181,6 @@ private fun Ekran(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         EkNaslov3D(stringResource(R.string.ekran_naslov))
-        Text(
-            text = stringResource(R.string.ekran_podnaslov),
-            fontSize = 13.sp,
-            color = EK_BLEDO,
-            textAlign = TextAlign.Center
-        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1514,5 +1508,12 @@ private fun Ekran(
                 textAlign = TextAlign.Center
             )
         }
+        Text(
+            text = "Aplikaciju napravio Zoran Marić & AI",
+            fontSize = 13.sp,
+            color = EK_BLEDO,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 10.dp, bottom = 8.dp)
+        )
     }
 }
