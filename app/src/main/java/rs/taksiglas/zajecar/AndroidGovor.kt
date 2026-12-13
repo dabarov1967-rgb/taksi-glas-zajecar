@@ -206,7 +206,10 @@ class AndroidGovor(
 
     private fun izgovori(tekst: String) {
         brojac++
-        val rezultat = tts?.speak(tekst, TextToSpeech.QUEUE_ADD, null, "g$brojac")
+        // Tačka odmah posle broja ("Evropska 2.") glas čita kao redni broj ("drugi").
+        // Zato se tačka posle cifre menja zarezom, pa glas kaže običan broj ("dva").
+        val zaGovor = TACKA_POSLE_BROJA.replace(tekst, "\$1,")
+        val rezultat = tts?.speak(zaGovor, TextToSpeech.QUEUE_ADD, null, "g$brojac")
             ?: TextToSpeech.ERROR
         if (rezultat == TextToSpeech.ERROR) zavrsena()
     }
@@ -232,5 +235,6 @@ class AndroidGovor(
     private companion object {
         const val KLJUC_GLAS = "glas_govora"
         const val KLJUC_BRZINA = "brzina_govora"
+        val TACKA_POSLE_BROJA = Regex("(\\d)\\.(?=\\s|\$)")
     }
 }
