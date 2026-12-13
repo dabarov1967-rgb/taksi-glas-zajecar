@@ -11,7 +11,11 @@ data class UnosIzmene(
     val adresa: String,
     val pocetak: String,
     val kraj: String,
-    val cena: String
+    val cena: String,
+    /** Startna (GPS) adresa. null = ne dirati; prazan tekst = obrisati adresu. */
+    val startna: String? = null,
+    /** Završna (GPS) adresa. null = ne dirati; prazan tekst = obrisati adresu. */
+    val zavrsna: String? = null
 )
 
 sealed class IzmenaRezultat {
@@ -145,13 +149,23 @@ object IzmenaVoznje {
             cena = iznos
         }
 
+        // Startna i završna adresa: koordinate se uvek zadržavaju radi kasnije provere.
         return IzmenaRezultat.Uspesno(
             stara.copy(
                 adresa = adresa,
                 cena = cena,
                 vremeUnosa = pocetak,
-                vremeZavrsetka = kraj
+                vremeZavrsetka = kraj,
+                startnaAdresa = ispravkaAdrese(unos.startna, stara.startnaAdresa),
+                zavrsnaAdresa = ispravkaAdrese(unos.zavrsna, stara.zavrsnaAdresa)
             )
         )
+    }
+
+    /** null = ostaje staro; prazan tekst briše adresu; inače nova adresa bez viška razmaka. */
+    private fun ispravkaAdrese(uneto: String?, staro: String?): String? {
+        if (uneto == null) return staro
+        val cisto = uneto.trim().replace(VISE_RAZMAKA, " ")
+        return cisto.ifEmpty { null }
     }
 }
