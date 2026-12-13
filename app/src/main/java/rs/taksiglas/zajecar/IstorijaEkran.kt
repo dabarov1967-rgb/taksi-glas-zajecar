@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -233,6 +235,10 @@ private fun IstorijaSadrzaj(
                             .padding(vertical = 12.dp)
                     ) {
                         Text(text = "${v.broj}. ${v.adresa}", fontSize = 24.sp, color = ZLATNA_BOJA)
+                        val gpsRed = PrikazAdresa.red(v)
+                        if (gpsRed != null) {
+                            Text(text = gpsRed, fontSize = 15.sp, color = ZLATNA_BOJA)
+                        }
                         Text(
                             text = "$pocetak – $kraj  ·  $cena",
                             fontSize = 18.sp,
@@ -357,6 +363,8 @@ private fun IzmenaDijalog(
     naZatvori: () -> Unit
 ) {
     var adresa by remember(voznja) { mutableStateOf(voznja.adresa) }
+    var startna by remember(voznja) { mutableStateOf(voznja.startnaAdresa ?: "") }
+    var zavrsna by remember(voznja) { mutableStateOf(voznja.zavrsnaAdresa ?: "") }
     var pocetak by remember(voznja) {
         mutableStateOf(IzmenaVoznje.formatVreme(voznja.vremeUnosa, zona))
     }
@@ -374,15 +382,41 @@ private fun IzmenaDijalog(
         textContentColor = ZLATNA_BOJA,
         title = { Text(text = "Vožnja ${voznja.broj}") },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = adresa,
                     onValueChange = { adresa = it },
-                    label = { Text("Adresa") },
+                    label = { Text("Adresa preuzimanja") },
                     singleLine = true,
                     colors = poljeBoje(),
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = startna,
+                    onValueChange = { startna = it },
+                    label = { Text("Startna adresa") },
+                    placeholder = { Text(PrikazAdresa.zaPolje(voznja.startLat)) },
+                    singleLine = true,
+                    colors = poljeBoje(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                PrikazAdresa.koordinate(voznja.startLat, voznja.startLon)?.let { koordinate ->
+                    Text(text = koordinate, fontSize = 12.sp, color = ZLATNA_BOJA)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = zavrsna,
+                    onValueChange = { zavrsna = it },
+                    label = { Text("Završna adresa") },
+                    placeholder = { Text(PrikazAdresa.zaPolje(voznja.krajLat)) },
+                    singleLine = true,
+                    colors = poljeBoje(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                PrikazAdresa.koordinate(voznja.krajLat, voznja.krajLon)?.let { koordinate ->
+                    Text(text = koordinate, fontSize = 12.sp, color = ZLATNA_BOJA)
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -416,7 +450,7 @@ private fun IzmenaDijalog(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Vreme npr. 22:15 ili 2215. Prazno polje Kraj ili Cena ih briše.",
+                    text = "Vreme npr. 22:15 ili 2215. Prazno polje Kraj, Cena ili adresa ih briše.",
                     fontSize = 12.sp,
                     color = ZLATNA_BOJA
                 )
@@ -429,7 +463,10 @@ private fun IzmenaDijalog(
         confirmButton = {
             Button(
                 onClick = {
-                    val poruka = naSacuvaj(voznja, UnosIzmene(adresa, pocetak, kraj, cena))
+                    val poruka = naSacuvaj(
+                        voznja,
+                        UnosIzmene(adresa, pocetak, kraj, cena, startna, zavrsna)
+                    )
                     if (poruka == null) naZatvori() else greska = poruka
                 },
                 colors = ButtonDefaults.buttonColors(
