@@ -1,162 +1,167 @@
 package rs.taksiglas.zajecar
 
-sealed class Korekcija {
-    /** brojVoznje je prazan kad se menja cena poslednje vožnje kojoj je upisana cena. */
-    data class PromeniCenu(val iznos: Int, val brojVoznje: Int?) : Korekcija()
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
 
-    /** Rečeno je "promeni cenu vožnja 3" bez iznosa: aplikacija traži novu cenu. */
-    data class TraziCenuZaVoznju(val brojVoznje: Int) : Korekcija()
+class KorekcijaParserTest {
 
-    /** brojVoznje je prazan kad se briše poslednja vožnja. */
-    data class ObrisiVoznju(val brojVoznje: Int?) : Korekcija()
+    private fun k(tekst: String): Korekcija? = KorekcijaParser.razumi(tekst)
 
-    /** brojVoznje je prazan kad se ispravlja adresa poslednje vožnje. */
-    data class IspraviAdresu(val brojVoznje: Int?) : Korekcija()
+    // ---- promena cene ----
 
-    /** brojVoznje je prazan kad se menja kraj vožnje kojoj je cena poslednja upisana. */
-    data class PromeniKraj(val brojVoznje: Int?, val sat: Int, val minut: Int) : Korekcija()
-
-    /** Zatvara trenutni dan i počinje novi. */
-    object ZavrsiDan : Korekcija()
-}
-
-object KorekcijaParser {
-
-    private val SAMO_CIFRE = Regex("^\\d+$")
-    private val GLAGOLI_IZMENE = setOf("promeni", "ispravi", "izmeni")
-    private val GLAGOLI_BRISANJA = setOf("obrisi", "izbrisi")
-    private val GLAGOLI_ZAVRSETKA = setOf("zavrsi", "zatvori")
-    private val RECI_CENE = setOf("cenu", "cena")
-    private val RECI_VOZNJE = setOf("voznja", "voznje", "voznju", "voznji")
-    private val PREDLOZI_ISPRED_VOZNJE = setOf("za", "u", "kod")
-    private val RECI_VALUTE = setOf("dinara", "dinar", "din", "rsd")
-
-    /** Vraća ispravku ili null ako tekst nije jasna ispravka. */
-    fun razumi(tekst: String): Korekcija? {
-        val reci = KomandaParser.pripremi(tekst)
-            .split(" ")
-            .filter { it.isNotEmpty() }
-            .map { TekstLatinica.bezDijakritika(it) }
-        if (reci.size < 2) return null
-
-        val glagol = reci[0]
-        val druga = reci[1]
-        return when {
-            glagol in GLAGOLI_IZMENE && druga in RECI_CENE -> promeniCenu(reci.drop(2))
-            glagol in GLAGOLI_IZMENE &&
-                (druga == "adresu" || (druga == "poslednju" && reci.getOrNull(2) == "adresu")) ->
-                ispraviAdresu(reci.drop(1))
-            glagol in GLAGOLI_IZMENE && (druga == "kraj" || druga == "zavrsetak") ->
-                promeniKraj(reci.drop(2))
-            glagol in GLAGOLI_IZMENE && druga == "vreme" && reci.getOrNull(2) == "zavrsetka" ->
-                promeniKraj(reci.drop(3))
-            glagol in GLAGOLI_ZAVRSETKA && (druga == "dan" || druga == "smenu") && reci.size == 2 ->
-                Korekcija.ZavrsiDan
-            glagol == "kraj" && druga == "dana" && reci.size == 2 -> Korekcija.ZavrsiDan
-            glagol in GLAGOLI_BRISANJA -> obrisiVoznju(reci.drop(1))
-            else -> null
-        }
+    @Test
+    fun promeniCenu_cifrom() {
+        assertEquals(Korekcija.PromeniCenu(500, null), k("promeni cenu na 500"))
     }
 
-    private fun jeVoznja(rec: String?): Boolean = rec != null && rec in RECI_VOZNJE
-
-    /**
-     * Čita "vožnja 3", "vožnju broj 3" ili "za vožnju 3" od mesta i.
-     * Vraća broj vožnje i mesto posle nje, ili null ako tu nema vožnje sa brojem.
-     */
-    private fun citajVoznju(reci: List<String>, od: Int): Pair<Int, Int>? {
-        var i = od
-        if (reci.getOrNull(i) in PREDLOZI_ISPRED_VOZNJE) i++
-        if (i >= reci.size || reci[i] !in RECI_VOZNJE) return null
-        i++
-        if (reci.getOrNull(i) == "broj") i++
-        if (i >= reci.size || !SAMO_CIFRE.matches(reci[i])) return null
-        val broj = reci[i].toIntOrNull() ?: return null
-        return Pair(broj, i + 1)
+    @Test
+    fun promeniCenu_recimaSaDinarima() {
+        assertEquals(Korekcija.PromeniCenu(500, null), k("promeni cenu na petsto dinara"))
     }
 
-    private fun promeniCenu(reci: List<String>): Korekcija? {
-        var i = 0
-        var broj: Int? = null
-
-        val voznja = citajVoznju(reci, i)
-        if (voznja != null) {
-            broj = voznja.first
-            i = voznja.second
-        }
-        if (i < reci.size && reci[i] == "na") i++
-
-        // "promeni cenu vožnja 3" bez iznosa: aplikacija pita za novu cenu.
-        if (i >= reci.size && broj != null) return Korekcija.TraziCenuZaVoznju(broj)
-
-        if (i >= reci.size || !SAMO_CIFRE.matches(reci[i])) return null
-        val iznos = reci[i].toIntOrNull() ?: return null
-        i++
-        if (i < reci.size && reci[i] in RECI_VALUTE) i++
-        if (i != reci.size) return null
-
-        if (iznos < CenaParser.MIN_CENA || iznos > CenaParser.MAX_CENA) return null
-        return Korekcija.PromeniCenu(iznos, broj)
+    @Test
+    fun promeniCenu_zaIzabranuVoznju() {
+        assertEquals(
+            Korekcija.PromeniCenu(450, 3),
+            k("Promeni cenu vožnje tri na četiristo pedeset")
+        )
     }
 
-    private fun promeniKraj(reci: List<String>): Korekcija? {
-        var i = 0
-        var broj: Int? = null
-
-        if (reci.getOrNull(i) == "poslednje") {
-            i++
-            if (jeVoznja(reci.getOrNull(i))) i++
-        } else {
-            val voznja = citajVoznju(reci, i)
-            if (voznja != null) {
-                broj = voznja.first
-                i = voznja.second
-            }
-        }
-        if (reci.getOrNull(i) == "na") i++
-
-        val vreme = VremeZavrsetka.izReci(reci.drop(i)) ?: return null
-        return Korekcija.PromeniKraj(broj, vreme.sat, vreme.minut)
+    @Test
+    fun promeniCenu_zaIzabranuVoznju_bezNa() {
+        assertEquals(Korekcija.PromeniCenu(500, 2), k("promeni cenu vožnje 2 petsto"))
     }
 
-    private fun ispraviAdresu(reci: List<String>): Korekcija? {
-        var i = 0
-        if (reci.getOrNull(i) == "poslednju") i++
-        if (reci.getOrNull(i) != "adresu") return null
-        i++
-
-        var broj: Int? = null
-        val voznja = citajVoznju(reci, i)
-        if (voznja != null) {
-            broj = voznja.first
-            i = voznja.second
-        }
-        if (i != reci.size) return null
-        return Korekcija.IspraviAdresu(broj)
+    @Test
+    fun ispraviCenu() {
+        assertEquals(Korekcija.PromeniCenu(300, null), k("ispravi cenu na 300"))
     }
 
-    private fun obrisiVoznju(reci: List<String>): Korekcija? {
-        var i = 0
-        var poslednju = false
-        if (reci.getOrNull(i) == "poslednju") {
-            poslednju = true
-            i++
-        }
+    @Test
+    fun promeniCenu_izvanOpsega_nijeJasno() {
+        assertNull(k("promeni cenu na 5"))
+        assertNull(k("promeni cenu na 30000"))
+    }
 
-        val rec = reci.getOrNull(i)
-        if (rec == null || rec !in RECI_VOZNJE) return null
-        i++
+    @Test
+    fun promeniCenu_bezIznosa_nijeJasno() {
+        assertNull(k("promeni cenu"))
+        assertNull(k("promeni cenu na"))
+    }
 
-        if (reci.getOrNull(i) == "broj") i++
-        var broj: Int? = null
-        if (i < reci.size && SAMO_CIFRE.matches(reci[i])) {
-            broj = reci[i].toIntOrNull() ?: return null
-            i++
-        }
-        if (i != reci.size) return null
+    // ---- brisanje ----
 
-        if (!poslednju && broj == null) return null
-        if (poslednju && broj != null) return null
-        return Korekcija.ObrisiVoznju(broj)
+    @Test
+    fun obrisiPoslednjuVoznju() {
+        assertEquals(Korekcija.ObrisiVoznju(null), k("obriši poslednju vožnju"))
+    }
+
+    @Test
+    fun obrisiPoslednjuVoznju_cirilica() {
+        assertEquals(Korekcija.ObrisiVoznju(null), k("обриши последњу вожњу"))
+    }
+
+    @Test
+    fun obrisiVoznjuSaBrojem() {
+        assertEquals(Korekcija.ObrisiVoznju(3), k("obriši vožnju tri"))
+        assertEquals(Korekcija.ObrisiVoznju(2), k("izbriši vožnju 2"))
+    }
+
+    @Test
+    fun obrisi_nepotpuno_nijeJasno() {
+        assertNull(k("obriši"))
+        assertNull(k("obriši vožnju"))
+        assertNull(k("obriši poslednju"))
+        assertNull(k("obriši poslednju vožnju tri"))
+    }
+
+    // ---- ispravka adrese ----
+
+    @Test
+    fun ispraviPoslednjuAdresu() {
+        assertEquals(Korekcija.IspraviAdresu(null), k("ispravi poslednju adresu"))
+    }
+
+    @Test
+    fun ispraviAdresu_bezReciPoslednju() {
+        assertEquals(Korekcija.IspraviAdresu(null), k("ispravi adresu"))
+    }
+
+    @Test
+    fun ispraviAdresuIzabraneVoznje() {
+        assertEquals(Korekcija.IspraviAdresu(2), k("promeni adresu vožnje dva"))
+    }
+
+    @Test
+    fun ispraviAdresu_saVisakomReci_nijeJasno() {
+        assertNull(k("ispravi poslednju adresu kralja petra 15"))
+    }
+
+    // ---- ovo nije ispravka ----
+
+    @Test
+    fun adresa_nijeIspravka() {
+        assertNull(k("nova adresa kralja petra 15"))
+        assertNull(k("kralja petra petnaest"))
+    }
+
+    @Test
+    fun cena_nijeIspravka() {
+        assertNull(k("cena 450"))
+        assertNull(k("petsto dinara"))
+    }
+
+    @Test
+    fun obicanGovor_nijeIspravka() {
+        assertNull(k("dobar dan"))
+        assertNull(k(""))
+    }
+
+    @Test
+    fun promeniCenu_samoBrojVoznje_traziNovuCenu() {
+        assertEquals(Korekcija.TraziCenuZaVoznju(3), k("promeni cenu vožnja tri"))
+        assertEquals(Korekcija.TraziCenuZaVoznju(3), k("promeni cenu vožnje 3"))
+    }
+
+    @Test
+    fun promeniCenu_saReciZa_brojIUVoznji() {
+        assertEquals(Korekcija.PromeniCenu(450, 3), k("promeni cenu za vožnju 3 na 450"))
+        assertEquals(Korekcija.PromeniCenu(450, 3), k("promeni cenu vožnje broj 3 na 450"))
+        assertEquals(Korekcija.PromeniCenu(450, 3), k("promeni cenu u vožnji 3 na 450"))
+        assertEquals(Korekcija.PromeniCenu(500, 3), k("promeni cenu vožnja tri na pet stotina"))
+    }
+
+    @Test
+    fun promeniKraj_sipaZaIBroj() {
+        assertEquals(Korekcija.PromeniKraj(3, 14, 30), k("promeni kraj za vožnju 3 na 14 30"))
+        assertEquals(Korekcija.PromeniKraj(3, 14, 30), k("promeni kraj vožnje broj 3 na 14 30"))
+    }
+
+    @Test
+    fun brisanje_saReciBroj() {
+        assertEquals(Korekcija.ObrisiVoznju(3), k("obriši vožnju broj 3"))
+    }
+
+    @Test
+    fun navigacija_saBrojemVoznje() {
+        assertEquals(Korekcija.Navigacija(3), k("navigacija vožnja tri"))
+        assertEquals(Korekcija.Navigacija(3), k("navigacija vožnja 3"))
+        assertEquals(Korekcija.Navigacija(3), k("navigacija za vožnju 3"))
+        assertEquals(Korekcija.Navigacija(3), k("navigacija do vožnje broj 3"))
+        assertEquals(Korekcija.Navigacija(2), k("navigiraj vožnja dva"))
+    }
+
+    @Test
+    fun navigacija_bezBroja_jePoslednja() {
+        assertEquals(Korekcija.Navigacija(null), k("navigacija"))
+        assertEquals(Korekcija.Navigacija(null), k("navigacija poslednja vožnja"))
+        assertEquals(Korekcija.Navigacija(null), k("navigacija do poslednje vožnje"))
+    }
+
+    @Test
+    fun navigacija_nejasno_null() {
+        assertNull(k("navigacija vožnja"))
+        assertNull(k("navigacija durmitorska 62"))
     }
 }
