@@ -1,181 +1,192 @@
 package rs.taksiglas.zajecar
 
-sealed class Komanda {
-    data class NovaAdresa(val adresa: String) : Komanda()
-    object NapraviTotal : Komanda()
-    object KolikoVoznji : Komanda()
-    object Gotovo : Komanda()
-    data class Nepoznata(val razlog: String) : Komanda()
+sealed class Korekcija {
+    /** brojVoznje je prazan kad se menja cena poslednje vožnje kojoj je upisana cena. */
+    data class PromeniCenu(val iznos: Int, val brojVoznje: Int?) : Korekcija()
+
+    /** Rečeno je "promeni cenu vožnja 3" bez iznosa: aplikacija traži novu cenu. */
+    data class TraziCenuZaVoznju(val brojVoznje: Int) : Korekcija()
+
+    /** Otvara navigaciju do adrese vožnje. brojVoznje je prazan za poslednju vožnju. */
+    data class Navigacija(val brojVoznje: Int?) : Korekcija()
+
+    /** brojVoznje je prazan kad se briše poslednja vožnja. */
+    data class ObrisiVoznju(val brojVoznje: Int?) : Korekcija()
+
+    /** brojVoznje je prazan kad se ispravlja adresa poslednje vožnje. */
+    data class IspraviAdresu(val brojVoznje: Int?) : Korekcija()
+
+    /** brojVoznje je prazan kad se menja kraj vožnje kojoj je cena poslednja upisana. */
+    data class PromeniKraj(val brojVoznje: Int?, val sat: Int, val minut: Int) : Korekcija()
+
+    /** Zatvara trenutni dan i počinje novi. */
+    object ZavrsiDan : Korekcija()
 }
 
-object KomandaParser {
+object KorekcijaParser {
 
     private val SAMO_CIFRE = Regex("^\\d+$")
-    private val CIFRE_I_SLOVO = Regex("^\\d+[a-z]$")
-    private val SLOVO_I_CIFRE = Regex("^[a-z]-?\\d+$")
-    private val JEDNO_SLOVO = Regex("^[a-z]$")
+    private val GLAGOLI_IZMENE = setOf("promeni", "ispravi", "izmeni")
+    private val GLAGOLI_BRISANJA = setOf("obrisi", "izbrisi")
+    private val GLAGOLI_ZAVRSETKA = setOf("zavrsi", "zatvori")
+    private val RECI_CENE = setOf("cenu", "cena")
+    private val RECI_VOZNJE = setOf("voznja", "voznje", "voznju", "voznji")
+    private val PREDLOZI_ISPRED_VOZNJE = setOf("za", "u", "kod")
+    private val GLAGOLI_NAVIGACIJE = setOf("navigacija", "navigaciju", "navigiraj")
+    private val RECI_POSLEDNJA = setOf("poslednju", "poslednja", "poslednje", "zadnju", "zadnja", "zadnje")
+    private val RECI_VALUTE = setOf("dinara", "dinar", "din", "rsd")
 
-    /** Prva reč komande za novu vožnju: "nova adresa ..." ili "nova vožnja ...". */
-    private val PRVE_RECI_NOVE_VOZNJE = setOf("nova", "novu")
-    private val DRUGE_RECI_NOVE_VOZNJE = setOf("adresa", "adresu", "voznja", "voznju")
-
-    /** Reči za upit "koliko imam vožnji" (u svim oblicima). */
-    private val RECI_O_VOZNJAMA = setOf("voznja", "voznje", "voznju", "voznji")
-
-    /** Reči koje se ne mogu naći u običnoj adresi (cena i druge komande). */
-    private val RECI_KOMANDI = setOf(
-        "cena", "cenu", "cene", "dinara", "dinar", "din", "rsd",
-        "voznja", "voznju", "voznje", "obrisi", "ispravi", "promeni",
-        "napravi", "total", "ponovi", "zavrsi", "koliko", "prikazi", "izvestaj"
-    )
-
-    /** Ćirilica u latinicu, čišćenje teksta i brojevi rečima u cifre. */
-    fun pripremi(tekst: String): String {
-        val latinica = TekstLatinica.izCirilice(tekst)
-        val ociscen = TekstLatinica.ocisti(latinica)
-        return BrojeviRecima.zameniBrojeveRecima(ociscen)
-    }
-
-    fun razumi(tekst: String): Komanda {
-        val reci = pripremi(tekst)
+    /** Vraća ispravku ili null ako tekst nije jasna ispravka. */
+    fun razumi(tekst: String): Korekcija? {
+        val reci = KomandaParser.pripremi(tekst)
             .split(" ")
-            .filter { rec -> rec.any { c -> c.isLetterOrDigit() } }
+            .filter { it.isNotEmpty() }
+            .map { TekstLatinica.bezDijakritika(it) }
+        if (reci.isNotEmpty() && reci[0] in GLAGOLI_NAVIGACIJE) return navigacija(reci.drop(1))
+        if (reci.size < 2) return null
 
-        if (reci.size == 1 && TekstLatinica.bezDijakritika(reci[0]).lowercase() == "gotovo") {
-            return Komanda.Gotovo
+        val glagol = reci[0]
+        val druga = reci[1]
+        return when {
+            glagol in GLAGOLI_IZMENE && druga in RECI_CENE -> promeniCenu(reci.drop(2))
+            glagol in GLAGOLI_IZMENE &&
+                (druga == "adresu" || (druga == "poslednju" && reci.getOrNull(2) == "adresu")) ->
+                ispraviAdresu(reci.drop(1))
+            glagol in GLAGOLI_IZMENE && (druga == "kraj" || druga == "zavrsetak") ->
+                promeniKraj(reci.drop(2))
+            glagol in GLAGOLI_IZMENE && druga == "vreme" && reci.getOrNull(2) == "zavrsetka" ->
+                promeniKraj(reci.drop(3))
+            glagol in GLAGOLI_ZAVRSETKA && (druga == "dan" || druga == "smenu") && reci.size == 2 ->
+                Korekcija.ZavrsiDan
+            glagol == "kraj" && druga == "dana" && reci.size == 2 -> Korekcija.ZavrsiDan
+            glagol in GLAGOLI_BRISANJA -> obrisiVoznju(reci.drop(1))
+            else -> null
         }
-
-        if (reci.size < 2) return Komanda.Nepoznata("prekratko")
-
-        val prva = TekstLatinica.bezDijakritika(reci[0])
-        val druga = TekstLatinica.bezDijakritika(reci[1])
-
-        if (prva in PRVE_RECI_NOVE_VOZNJE && druga in DRUGE_RECI_NOVE_VOZNJE) {
-            return napraviNovuAdresu(reci.drop(2))
-        }
-        if (prva == "napravi" && druga == "total" && reci.size == 2) {
-            return Komanda.NapraviTotal
-        }
-        if (prva == "koliko" && reci.size <= 4 &&
-            reci.drop(1).any { TekstLatinica.bezDijakritika(it) in RECI_O_VOZNJAMA }
-        ) {
-            return Komanda.KolikoVoznji
-        }
-        if (liciNaSamuAdresu(reci)) {
-            return napraviNovuAdresu(reci)
-        }
-        return Komanda.Nepoznata("komanda nije prepoznata")
     }
+
+    /** "navigacija", "navigacija vožnja 3", "navigacija do poslednje vožnje". */
+    private fun navigacija(reci: List<String>): Korekcija? {
+        var i = 0
+        if (reci.getOrNull(i) == "do") i++
+        if (i >= reci.size) return Korekcija.Navigacija(null)
+
+        if (reci[i] in RECI_POSLEDNJA) {
+            i++
+            if (i < reci.size && reci[i] in RECI_VOZNJE) i++
+            return if (i == reci.size) Korekcija.Navigacija(null) else null
+        }
+
+        val voznja = citajVoznju(reci, i)
+        if (voznja != null) {
+            return if (voznja.second == reci.size) Korekcija.Navigacija(voznja.first) else null
+        }
+
+        if (i + 1 == reci.size && SAMO_CIFRE.matches(reci[i])) {
+            val broj = reci[i].toIntOrNull() ?: return null
+            return Korekcija.Navigacija(broj)
+        }
+        return null
+    }
+
+    private fun jeVoznja(rec: String?): Boolean = rec != null && rec in RECI_VOZNJE
 
     /**
-     * Tekst posle pritiska na dugme VOŽNJA: sve što nije komanda ili cena smatra se adresom,
-     * i kad nema kućnog broja (npr. samo "Avnoj").
+     * Čita "vožnja 3", "vožnju broj 3" ili "za vožnju 3" od mesta i.
+     * Vraća broj vožnje i mesto posle nje, ili null ako tu nema vožnje sa brojem.
      */
-    fun kaoAdresu(tekst: String): Komanda {
-        val reci = pripremi(tekst)
-            .split(" ")
-            .filter { rec -> rec.any { c -> c.isLetterOrDigit() } }
-
-        if (reci.isEmpty() || reci.size > 6) return Komanda.Nepoznata("neodgovarajuca duzina")
-
-        val mala = reci.map { TekstLatinica.bezDijakritika(it) }
-        if (mala.any { it in RECI_KOMANDI }) return Komanda.Nepoznata("komanda")
-        if (mala[0] in PRVE_RECI_NOVE_VOZNJE) return Komanda.Nepoznata("nepotpuna komanda")
-
-        val imaNaziv = reci.any { rec ->
-            rec.length >= 3 && rec.all { c -> c.isLetter() || c == '-' }
-        }
-        if (!imaNaziv) return Komanda.Nepoznata("adresa nema naziv ulice")
-
-        return napraviNovuAdresu(reci)
+    private fun citajVoznju(reci: List<String>, od: Int): Pair<Int, Int>? {
+        var i = od
+        if (reci.getOrNull(i) in PREDLOZI_ISPRED_VOZNJE) i++
+        if (i >= reci.size || reci[i] !in RECI_VOZNJE) return null
+        i++
+        if (reci.getOrNull(i) == "broj") i++
+        if (i >= reci.size || !SAMO_CIFRE.matches(reci[i])) return null
+        val broj = reci[i].toIntOrNull() ?: return null
+        return Pair(broj, i + 1)
     }
 
-    /** Sama adresa bez reči "nova adresa": mora da se završava kućnim brojem. */
-    private fun liciNaSamuAdresu(reci: List<String>): Boolean {
-        if (reci.size > 8) return false
-        val mala = reci.map { it.lowercase() }
-        if (mala.any { TekstLatinica.bezDijakritika(it) in RECI_KOMANDI }) return false
-
-        val poslednja = mala.last()
-        val prethodna = mala[mala.size - 2]
-        val krajJeKucniBroj =
-            SAMO_CIFRE.matches(poslednja) ||
-                CIFRE_I_SLOVO.matches(poslednja) ||
-                SLOVO_I_CIFRE.matches(poslednja) ||
-                poslednja == "bb" ||
-                (SAMO_CIFRE.matches(prethodna) && JEDNO_SLOVO.matches(poslednja)) ||
-                (JEDNO_SLOVO.matches(prethodna) && SAMO_CIFRE.matches(poslednja))
-        if (!krajJeKucniBroj) return false
-
-        return mala.any { rec ->
-            rec.length >= 2 &&
-                rec != "bb" &&
-                rec.any { c -> c.isLetter() } &&
-                !CIFRE_I_SLOVO.matches(rec) &&
-                !SLOVO_I_CIFRE.matches(rec)
-        }
-    }
-
-    private fun napraviNovuAdresu(reci: List<String>): Komanda {
-        // Reč "ulica" na početku se izbacuje.
-        val prvaBezDijakritika = reci.firstOrNull()?.let { TekstLatinica.bezDijakritika(it) }
-        val bezUlice =
-            if (prvaBezDijakritika == "ulica" || prvaBezDijakritika == "ul") reci.drop(1) else reci
-
-        // Reč "broj" ispred kućnog broja se izbacuje.
-        val bezBroj = bezUlice.filterIndexed { i, rec ->
-            val jeBroj = TekstLatinica.bezDijakritika(rec) == "broj"
-            val slediCifra = i + 1 < bezUlice.size && SAMO_CIFRE.matches(bezUlice[i + 1])
-            !(jeBroj && slediCifra)
-        }
-
-        val imaNaziv = bezBroj.any { rec -> rec.length >= 2 && rec.any { c -> c.isLetter() } }
-        if (!imaNaziv) return Komanda.Nepoznata("adresa nema naziv ulice")
-
-        val izlaz = ArrayList<String>()
+    private fun promeniCenu(reci: List<String>): Korekcija? {
         var i = 0
-        while (i < bezBroj.size) {
-            val rec = bezBroj[i]
-            val mala = rec.lowercase()
-            val poslednja = i == bezBroj.size - 1
-            val slovoPosleBroja = SAMO_CIFRE.matches(rec) &&
-                i + 2 == bezBroj.size &&
-                JEDNO_SLOVO.matches(bezBroj[i + 1].lowercase())
-            val slovoPreBroja = JEDNO_SLOVO.matches(mala) &&
-                i + 2 == bezBroj.size &&
-                SAMO_CIFRE.matches(bezBroj[i + 1])
+        var broj: Int? = null
 
-            when {
-                slovoPosleBroja -> {
-                    izlaz.add(rec + bezBroj[i + 1].uppercase())
-                    i += 2
-                }
-                slovoPreBroja -> {
-                    izlaz.add(mala.uppercase() + bezBroj[i + 1])
-                    i += 2
-                }
-                CIFRE_I_SLOVO.matches(mala) -> {
-                    izlaz.add(mala.dropLast(1) + mala.last().uppercaseChar())
-                    i++
-                }
-                SLOVO_I_CIFRE.matches(mala) -> {
-                    izlaz.add(mala.replace("-", "").uppercase())
-                    i++
-                }
-                mala == "bb" && poslednja -> {
-                    izlaz.add("BB")
-                    i++
-                }
-                SAMO_CIFRE.matches(rec) -> {
-                    izlaz.add(rec)
-                    i++
-                }
-                else -> {
-                    izlaz.add(mala.replaceFirstChar { c -> c.uppercaseChar() })
-                    i++
-                }
+        val voznja = citajVoznju(reci, i)
+        if (voznja != null) {
+            broj = voznja.first
+            i = voznja.second
+        }
+        if (i < reci.size && reci[i] == "na") i++
+
+        // "promeni cenu vožnja 3" bez iznosa: aplikacija pita za novu cenu.
+        if (i >= reci.size && broj != null) return Korekcija.TraziCenuZaVoznju(broj)
+
+        if (i >= reci.size || !SAMO_CIFRE.matches(reci[i])) return null
+        val iznos = reci[i].toIntOrNull() ?: return null
+        i++
+        if (i < reci.size && reci[i] in RECI_VALUTE) i++
+        if (i != reci.size) return null
+
+        if (iznos < CenaParser.MIN_CENA || iznos > CenaParser.MAX_CENA) return null
+        return Korekcija.PromeniCenu(iznos, broj)
+    }
+
+    private fun promeniKraj(reci: List<String>): Korekcija? {
+        var i = 0
+        var broj: Int? = null
+
+        if (reci.getOrNull(i) == "poslednje") {
+            i++
+            if (jeVoznja(reci.getOrNull(i))) i++
+        } else {
+            val voznja = citajVoznju(reci, i)
+            if (voznja != null) {
+                broj = voznja.first
+                i = voznja.second
             }
         }
-        return Komanda.NovaAdresa(izlaz.joinToString(" "))
+        if (reci.getOrNull(i) == "na") i++
+
+        val vreme = VremeZavrsetka.izReci(reci.drop(i)) ?: return null
+        return Korekcija.PromeniKraj(broj, vreme.sat, vreme.minut)
+    }
+
+    private fun ispraviAdresu(reci: List<String>): Korekcija? {
+        var i = 0
+        if (reci.getOrNull(i) == "poslednju") i++
+        if (reci.getOrNull(i) != "adresu") return null
+        i++
+
+        var broj: Int? = null
+        val voznja = citajVoznju(reci, i)
+        if (voznja != null) {
+            broj = voznja.first
+            i = voznja.second
+        }
+        if (i != reci.size) return null
+        return Korekcija.IspraviAdresu(broj)
+    }
+
+    private fun obrisiVoznju(reci: List<String>): Korekcija? {
+        var i = 0
+        var poslednju = false
+        if (reci.getOrNull(i) == "poslednju") {
+            poslednju = true
+            i++
+        }
+
+        val rec = reci.getOrNull(i)
+        if (rec == null || rec !in RECI_VOZNJE) return null
+        i++
+
+        if (reci.getOrNull(i) == "broj") i++
+        var broj: Int? = null
+        if (i < reci.size && SAMO_CIFRE.matches(reci[i])) {
+            broj = reci[i].toIntOrNull() ?: return null
+            i++
+        }
+        if (i != reci.size) return null
+
+        if (!poslednju && broj == null) return null
+        if (poslednju && broj != null) return null
+        return Korekcija.ObrisiVoznju(broj)
     }
 }
