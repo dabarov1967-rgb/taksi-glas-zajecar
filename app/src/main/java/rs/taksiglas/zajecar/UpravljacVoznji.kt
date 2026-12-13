@@ -22,6 +22,9 @@ interface Skladiste {
 
     /** Pamti cenu za selo. Podrazumevano ne radi ništa. */
     fun zapamtiCenu(kljuc: String, cena: Int) {}
+
+    /** Briše zapamćenu cenu sela (koristi se pri poništavanju). Podrazumevano ne radi ništa. */
+    fun zaboraviCenu(kljuc: String) {}
 }
 
 class UpravljacVoznji(
@@ -54,8 +57,25 @@ class UpravljacVoznji(
     private var cekamCenu = false
     private var cenaTrazenaU = 0L
 
+    /**
+     * Jedna radnja koja se može poništiti: stanje vožnji pre nje, rečenica koju aplikacija
+     * izgovara posle poništavanja i (kad je radnja zapamtila cenu sela) stara cena sela.
+     */
+    private class Radnja(
+        val smena: String,
+        val pre: List<Voznja>,
+        val opis: String,
+        val kljucSela: String? = null,
+        val staraCenaSela: Int? = null
+    )
+
+    private val radnje = ArrayList<Radnja>()
+
     val voznje: List<Voznja> get() = red.sve()
     val oznakaSmene: String? get() = smena?.oznaka
+
+    /** Tačno kad postoji bar jedna radnja koja se može poništiti. */
+    val mozePonistiti: Boolean get() = radnje.isNotEmpty()
 
     /** Tačno kad aplikacija čeka tvoj odgovor (da/ne ili nova adresa). */
     val cekaPotvrdu: Boolean get() = cekanje != null
@@ -122,6 +142,7 @@ class UpravljacVoznji(
         if (trenutna == null || potrebna.oznaka != trenutna.oznaka) {
             smena = potrebna
             red = RedVoznji()
+            radnje.clear()
             skladiste.sacuvajSmenu(potrebna)
             naPromena()
         }
@@ -130,6 +151,10 @@ class UpravljacVoznji(
 
     /** Poziva se kad prepoznavač govora vrati rezultat. */
     fun naRezultat(p: Prepoznato) {
+        if (jePonisti(p.tekst)) {
+            ponisti()
+            return
+        }
         val cek = cekanje
         if (cek is Cekanje.NovaAdresaZaIspravku) {
             obradiIspravkuAdrese(cek, p)
@@ -239,6 +264,7 @@ class UpravljacVoznji(
             return
         }
         val sada = sat()
+        val pre = red.sve()
         val izmenjena = red.postaviKraj(voznja.broj, sada)
         if (izmenjena == null) {
             govor.reci("Ne postoji vožnja ${voznja.broj}.")
@@ -247,6 +273,7 @@ class UpravljacVoznji(
         val oznaka = smena?.oznaka
         val sacuvano = oznaka != null && skladiste.azuriraj(oznaka, izmenjena)
         if (sacuvano) {
+            zapamtiRadnju(pre, "Vožnja ${izmenjena.broj}, kraj je uklonjen.")
             val vreme = Instant.ofEpochMilli(sada).atZone(zona)
             govor.reci(
                 "Vožnja ${izmenjena.broj}, kraj u ${oblikVremena(vreme.hour, vreme.minute)}."
@@ -393,6 +420,7 @@ class UpravljacVoznji(
         skladiste.sacuvajSmenu(null)
         smena = null
         red = RedVoznji()
+        radnje.clear()
         cekamCenu = false
         govor.reci("Dan je završen. Vožnji ${sve.size}, ukupno $ukupno dinara.")
     }
@@ -408,6 +436,8 @@ class UpravljacVoznji(
             govor.reci(NEMOGUCE_VREME)
             return
         }
+        val pre = red.sve()
+        val staroKraj = voznja.vremeZavrsetka
         val izmenjena = red.postaviKraj(broj, kraj)
         if (izmenjena == null) {
             govor.reci("Ne postoji vožnja $broj.")
@@ -416,6 +446,13 @@ class UpravljacVoznji(
         val oznaka = smena?.oznaka
         val sacuvano = oznaka != null && skladiste.azuriraj(oznaka, izmenjena)
         if (sacuvano) {
+            val opis = if (staroKraj == null) {
+                "Vožnja $broj, kraj je uklonjen."
+            } else {
+                val staro = Instant.ofEpochMilli(staroKraj).atZone(zona)
+                "Vožnja $broj, kraj je vraćen na ${oblikVremena(staro.hour, staro.minute)}."
+            }
+            zapamtiRadnju(pre, opis)
             govor.reci("Vožnja $broj, kraj u ${oblikVremena(sat, minut)}.")
         } else {
             govor.reci("Kraj vožnje $broj je promenjen, ali nije sačuvan. Proverite telefon.")
@@ -462,6 +499,8 @@ class UpravljacVoznji(
     }
 
     private fun primeniIspravkuAdrese(broj: Int, adresa: String) {
+        val pre = red.sve()
+        val staraAdresa = red.voznja(broj)?.adresa ?: ""
         val izmenjena = red.promeniAdresu(broj, adresa)
         if (izmenjena == null) {
             govor.reci("Ne postoji vožnja $broj.")
@@ -470,6 +509,7 @@ class UpravljacVoznji(
         val oznaka = smena?.oznaka
         val sacuvano = oznaka != null && skladiste.azuriraj(oznaka, izmenjena)
         if (sacuvano) {
+            zapamtiRadnju(pre, "Vožnja $broj, adresa je vraćena na $staraAdresa.")
             govor.reci("Vožnja $broj, nova adresa ${izmenjena.adresa}")
         } else {
             govor.reci("Adresa vožnje $broj je promenjena, ali nije sačuvana. Proverite telefon.")
@@ -488,7 +528,9 @@ class UpravljacVoznji(
             govor.reci("Vožnja $broj nije obrisana. Proverite telefon.")
             return
         }
+        val pre = red.sve()
         red.obrisi(broj)
+        zapamtiRadnju(pre, "Vožnja $broj, ${voznja.adresa} je vraćena.")
         govor.reci("Vožnja $broj, ${voznja.adresa} je obrisana.")
     }
 
@@ -505,6 +547,7 @@ class UpravljacVoznji(
 
     private fun postaviCenu(cena: Cena) {
         cekamCenu = false
+        val pre = red.sve()
         when (val rezultat = red.postaviCenu(cena.iznos, cena.brojVoznje, sat())) {
             is CenaRezultat.Postavljena -> {
                 val voznja = rezultat.voznja
@@ -521,7 +564,21 @@ class UpravljacVoznji(
                         "Vožnja ${voznja.broj}, cena promenjena sa ${rezultat.prethodnaCena} " +
                             "na ${cena.iznos} dinara."
                     }
+                    val kljucSela = StalneCene.kljuc(voznja.adresa)
+                    val staraCenaSela =
+                        if (kljucSela != null) skladiste.stalneCene()[kljucSela] else null
                     val dodatak = zapamtiAkoSelo(voznja.adresa, cena.iznos)
+                    val opis = if (rezultat.prethodnaCena == null) {
+                        "Vožnja ${voznja.broj}, cena ${cena.iznos} je uklonjena."
+                    } else {
+                        "Vožnja ${voznja.broj}, cena je vraćena na ${rezultat.prethodnaCena}."
+                    }
+                    zapamtiRadnju(
+                        pre,
+                        opis,
+                        if (dodatak != null) kljucSela else null,
+                        staraCenaSela
+                    )
                     if (dodatak != null) {
                         govor.reci(osnova.trimEnd('.') + ". " + dodatak)
                     } else {
@@ -564,9 +621,11 @@ class UpravljacVoznji(
         if (trenutna == null || potrebna.oznaka != trenutna.oznaka) {
             smena = potrebna
             red = RedVoznji()
+            radnje.clear()
             skladiste.sacuvajSmenu(potrebna)
         }
 
+        val pre = red.sve()
         when (val rezultat = red.dodaj(adresa, sada, ipak)) {
             is DodavanjeRezultat.Dodata -> {
                 val voznja = rezultat.voznja
@@ -576,6 +635,7 @@ class UpravljacVoznji(
                         "Vožnja ${voznja.broj} je upisana, ali nije sačuvana. Proverite telefon."
                     )
                 } else {
+                    zapamtiRadnju(pre, "Vožnja ${voznja.broj}, ${voznja.adresa} je uklonjena.")
                     val kljuc = StalneCene.kljuc(voznja.adresa)
                     val zapamcena =
                         if (kljuc != null) StalneCene.nadji(skladiste.stalneCene(), kljuc) else null
@@ -612,6 +672,85 @@ class UpravljacVoznji(
                     "ali nije sačuvana. Proverite telefon."
             )
         }
+    }
+
+    // ---- poništavanje ----
+
+    /** Pamti stanje pre radnje. Čuva se poslednjih MAX_RADNJI radnji. */
+    private fun zapamtiRadnju(
+        pre: List<Voznja>,
+        opis: String,
+        kljucSela: String? = null,
+        staraCenaSela: Int? = null
+    ) {
+        val oznaka = smena?.oznaka ?: return
+        radnje.add(Radnja(oznaka, pre, opis, kljucSela, staraCenaSela))
+        while (radnje.size > MAX_RADNJI) radnje.removeAt(0)
+    }
+
+    /** Tačno za komandu poništi (jedna reč, eventualno uz još jednu). */
+    private fun jePonisti(tekst: String): Boolean {
+        val reci = KomandaParser.pripremi(tekst)
+            .split(" ")
+            .map { TekstLatinica.bezDijakritika(it).lowercase() }
+            .filter { it.isNotEmpty() }
+        return reci.isNotEmpty() && reci.size <= 2 && reci[0] == "ponisti"
+    }
+
+    /**
+     * Poništava poslednju radnju (glasom ili dugmetom). Bez pitanja, samo izgovori šta je vratila.
+     * Ako aplikacija upravo čeka odgovor (da/ne, nova adresa ili cena), poništava se samo to
+     * pitanje, a radnje se ne diraju.
+     */
+    fun ponisti() {
+        cekamCenu = false
+        if (cekanje != null) {
+            cekanje = null
+            govor.reci("U redu, odbačeno.")
+            naPromena()
+            return
+        }
+        val radnja = radnje.lastOrNull()
+        if (radnja == null || radnja.smena != smena?.oznaka) {
+            radnje.clear()
+            govor.reci("Nema šta da se poništi.")
+            naPromena()
+            return
+        }
+        val trenutno = red.sve()
+        if (!uskladiBazu(radnja.smena, trenutno, radnja.pre)) {
+            govor.reci("Poništavanje nije uspelo. Proverite telefon.")
+            naPromena()
+            return
+        }
+        radnje.removeAt(radnje.size - 1)
+        red = RedVoznji(radnja.pre)
+        val kljuc = radnja.kljucSela
+        if (kljuc != null) {
+            val stara = radnja.staraCenaSela
+            if (stara != null) skladiste.zapamtiCenu(kljuc, stara) else skladiste.zaboraviCenu(kljuc)
+        }
+        govor.reci("Poništeno. " + radnja.opis)
+        naPromena()
+    }
+
+    /** Dovodi bazu u stanje `cilj`: briše vožnje koje su viška, dodaje one koje fale i ispravlja izmenjene. */
+    private fun uskladiBazu(oznaka: String, trenutno: List<Voznja>, cilj: List<Voznja>): Boolean {
+        var uspeh = true
+        for (v in trenutno) {
+            if (cilj.none { it.broj == v.broj }) {
+                if (!skladiste.obrisi(oznaka, v.broj)) uspeh = false
+            }
+        }
+        for (c in cilj) {
+            val sada = trenutno.firstOrNull { it.broj == c.broj }
+            if (sada == null) {
+                if (!skladiste.dodaj(oznaka, c)) uspeh = false
+            } else if (sada != c) {
+                if (!skladiste.azuriraj(oznaka, c)) uspeh = false
+            }
+        }
+        return uspeh
     }
 
     private fun nepouzdano(p: Prepoznato): Boolean {
@@ -653,6 +792,7 @@ class UpravljacVoznji(
         const val PRAG_POUZDANOSTI: Float = 0.75f
         const val TRAJANJE_CENE_MS: Long = 30_000L
         const val ZAOKRUZENO_NA: Int = 10
+        const val MAX_RADNJI: Int = 5
         private const val NEMOGUCE_VREME =
             "Vreme nije moguće. Vožnja ne može trajati duže od dvanaest sati."
         private val DA_ODGOVORI = setOf("da", "tacno", "u redu", "ok", "okej", "upisi", "dodaj")
