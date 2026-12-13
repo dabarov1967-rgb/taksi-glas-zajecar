@@ -344,7 +344,7 @@ private class Crtac(
 
         var i = 0
         for (v in voznje) {
-            if (y + visinaReda > donjaGranica) {
+            if (y + visinaRedaZa(v) > donjaGranica) {
                 novaStrana()
                 crtajZaglavljeDana(dan.datum, voznje.size, true)
             }
@@ -378,10 +378,16 @@ private class Crtac(
         y += visinaZaglavljaTabele
     }
 
+    /** Vožnja sa startnom ili završnom GPS adresom ima još jedan, sitan red ispod adrese. */
+    private fun visinaRedaZa(v: Voznja): Float {
+        return if (PrikazAdresa.red(v) != null) visinaReda + 11f else visinaReda
+    }
+
     private fun crtajRed(v: Voznja, zebra: Boolean) {
         val desno = margina + sirinaSadrzaja
-        if (zebra) platno.drawRect(margina, y, desno, y + visinaReda, bojaSiva)
-        platno.drawRect(margina, y + visinaReda - 0.5f, desno, y + visinaReda, bojaLinija)
+        val visinaRed = visinaRedaZa(v)
+        if (zebra) platno.drawRect(margina, y, desno, y + visinaRed, bojaSiva)
+        platno.drawRect(margina, y + visinaRed - 0.5f, desno, y + visinaRed, bojaLinija)
 
         val baza = y + 14f
         platno.drawText(v.broj.toString() + ".", margina + kolBr, baza, obican)
@@ -390,6 +396,10 @@ private class Crtac(
         platno.drawText(if (kraj != null) vreme(kraj) else "—", margina + kolKraj, baza, obican)
         val najvise = sirinaSadrzaja - kolAdresa - sirinaCene
         platno.drawText(skrati(v.adresa, obican, najvise), margina + kolAdresa, baza, obican)
+        val gpsRed = PrikazAdresa.red(v)
+        if (gpsRed != null) {
+            platno.drawText(skrati(gpsRed, sitan, najvise), margina + kolAdresa, baza + 11f, sitan)
+        }
         val cena = v.cena
         platno.drawText(
             if (cena != null) IzvozPdf.iznos(cena) else "—",
@@ -397,7 +407,7 @@ private class Crtac(
             baza,
             obicanDesno
         )
-        y += visinaReda
+        y += visinaRed
     }
 
     private fun crtajZbirDana(voznje: List<Voznja>) {
