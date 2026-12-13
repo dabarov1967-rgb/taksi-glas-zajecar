@@ -1,0 +1,136 @@
+package rs.taksiglas.zajecar
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val UP_ZLATNA = Color(0xFFFFC400)
+private val UP_TEKST = Color(0xFFF3EFE4)
+private val UP_POZADINA = Color(0xFF1A1A1A)
+
+/** Jedan odeljak uputstva: naslov i kratko objašnjenje. */
+private class OdeljakUputstva(val naslov: String, val tekst: String)
+
+private val ODELJCI = listOf(
+    OdeljakUputstva(
+        "Nova vožnja",
+        "Pritisni VOŽNJA i reci adresu, na primer „Durmitorska 62“. " +
+            "Ako aplikacija nije sigurna da je dobro čula, pita „Da li je tačno?“. " +
+            "Odgovori „da“ ili „ne“. Za selo reci „selo Vrbica 12“."
+    ),
+    OdeljakUputstva(
+        "Cena",
+        "Pritisni CENA i reci iznos, na primer „petsto“. " +
+            "Cena se upisuje najstarijoj vožnji koja je još nema. " +
+            "Kad vožnji sa adresom „selo ...“ upišeš cenu, aplikacija je zapamti " +
+            "i sledeći put je upiše sama."
+    ),
+    OdeljakUputstva(
+        "Navigacija",
+        "NAVIGACIJA otvara Google Maps do poslednje vožnje. " +
+            "Bez interneta radi samo ako je u Google Maps preuzeta mapa Zaječara."
+    ),
+    OdeljakUputstva(
+        "Upiši ručno",
+        "Kad ne želiš glasom: upiši adresu i cenu, pa pritisni UPIŠI. " +
+            "Cena nije obavezna, možeš je dodati kasnije."
+    ),
+    OdeljakUputstva(
+        "Cene sela",
+        "Spisak zapamćenih cena sela. Dodirni selo da promeniš cenu ili ga obrišeš."
+    ),
+    OdeljakUputstva(
+        "Popis",
+        "Obrazac smene: pređeno, plin i benzin, pazar, dnevnica i ostalo. " +
+            "Plin i benzin mogu kao zbir, na primer 2650+1000. " +
+            "SAČUVAJ čuva popis, ŠTAMPAJ otvara štampu."
+    ),
+    OdeljakUputstva(
+        "Istorija",
+        "Svi dani koje si završio. Dodirni dan, pa vožnju da je ispraviš ili obrišeš. " +
+            "PDF / ŠTAMPA pravi izveštaj za ovaj dan, celu nedelju ili ceo mesec. " +
+            "STATISTIKA ADRESA pokazuje koliko vožnji i koliko para je po adresi, " +
+            "a možeš da spojiš adrese koje su isto mesto."
+    ),
+    OdeljakUputstva(
+        "Komande",
+        "Pritisni KOMANDE, pa SLUŠAJ KOMANDU i reci komandu: ukupno za dan, broj vožnji, " +
+            "ispravke, brisanje, navigaciju. Ispod dugmeta je spisak svih komandi " +
+            "sa objašnjenjem."
+    ),
+    OdeljakUputstva(
+        "Glas govora",
+        "Biraš glas i brzinu kojim aplikacija govori. PROBAJ GLAS odmah pušta probu."
+    ),
+    OdeljakUputstva(
+        "Stalno slušanje",
+        "Kad uključiš prekidač, aplikacija sluša stalno, pa ne moraš da pritiskaš VOŽNJA. " +
+            "Zato češće pišti. Dugme VOŽNJA se tada ne prikazuje."
+    ),
+    OdeljakUputstva(
+        "Završi dan",
+        "ZAVRŠI DAN pokazuje broj vožnji i ukupno. Vožnje bez cene nisu u zbiru. " +
+            "Dan se zatvara tek kad pritisneš DA, ZAVRŠI."
+    ),
+    OdeljakUputstva(
+        "Rezervna kopija (važno)",
+        "ISTORIJA → REZERVNA KOPIJA → SAČUVAJ I POŠALJI KOPIJU. " +
+            "Kopija sadrži sve vožnje, popise smena i cene sela. " +
+            "Pravi je redovno, a obavezno pre brisanja aplikacije. " +
+            "VRATI IZ KOPIJE samo dodaje ono što fali, ništa ne briše i ne menja."
+    ),
+    OdeljakUputstva(
+        "Ako piše greška",
+        "„Greška 7: govor nije prepoznat“ znači da aplikacija nije razumela. " +
+            "Reci ponovo, malo bliže telefonu. " +
+            "„Greška 12: jezik nije podržan“: u podešavanjima telefona proveri " +
+            "da je za prepoznavanje govora dostupan srpski jezik."
+    )
+)
+
+/** Prozor sa uputstvom za rad sa aplikacijom. */
+@Composable
+fun UputstvoDijalog(naZatvori: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = naZatvori,
+        containerColor = UP_POZADINA,
+        titleContentColor = UP_ZLATNA,
+        textContentColor = UP_TEKST,
+        title = { Text(text = "Uputstvo") },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                for ((i, odeljak) in ODELJCI.withIndex()) {
+                    if (i > 0) Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = odeljak.naslov,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = UP_ZLATNA
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = odeljak.tekst,
+                        fontSize = 15.sp,
+                        color = UP_TEKST
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = naZatvori) {
+                Text(text = "ZATVORI", fontSize = 18.sp, color = UP_ZLATNA)
+            }
+        }
+    )
+}
