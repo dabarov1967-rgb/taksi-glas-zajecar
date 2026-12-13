@@ -5,7 +5,15 @@ data class Voznja(
     val adresa: String,
     val cena: Int?,
     val vremeUnosa: Long,
-    val vremeZavrsetka: Long? = null
+    val vremeZavrsetka: Long? = null,
+    /** GPS adresa mesta gde je vozač bio kad je primio adresu preuzimanja. Prazno za stare vožnje. */
+    val startnaAdresa: String? = null,
+    /** GPS adresa mesta gde je vozač bio kad je izgovorio cenu. Prazno za stare vožnje. */
+    val zavrsnaAdresa: String? = null,
+    val startLat: Double? = null,
+    val startLon: Double? = null,
+    val krajLat: Double? = null,
+    val krajLon: Double? = null
 )
 
 sealed class DodavanjeRezultat {
