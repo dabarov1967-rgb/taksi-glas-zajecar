@@ -56,6 +56,17 @@ private val ODELJCI = listOf(
             "Bez interneta radi samo ako je u Google Maps preuzeta mapa Zaječara."
     ),
     OdeljakUputstva(
+        "Poništavanje",
+        "Pogrešio si? Reci „poništi“ ili pritisni dugme PONIŠTI. Aplikacija vraća poslednju " +
+            "radnju (upis vožnje, cenu, kraj, ispravku adrese ili brisanje vožnje) i odmah " +
+            "izgovori šta je vratila, na primer „Poništeno. Vožnja 4, cena 500 je uklonjena.“ " +
+            "Svako novo „poništi“ vraća još jednu radnju unazad, do 5 radnji. " +
+            "Ne pita „da li si siguran“. Završetak dana se ne poništava. " +
+            "Posle zatvaranja aplikacije ili završetka dana spisak radnji je prazan. " +
+            "Ako aplikacija baš čeka tvoj odgovor „da“ ili „ne“, „poništi“ samo odbacuje to pitanje. " +
+            "Dugme PONIŠTI se pojavljuje samo kad ima šta da se poništi."
+    ),
+    OdeljakUputstva(
         "Upiši ručno",
         "Kad ne želiš glasom: upiši adresu i cenu, pa pritisni UPIŠI. " +
             "Cena nije obavezna, možeš je dodati kasnije. " +
@@ -92,7 +103,7 @@ private val ODELJCI = listOf(
     OdeljakUputstva(
         "Komande",
         "Pritisni KOMANDE, pa SLUŠAJ KOMANDU i reci komandu: ukupno za dan, broj vožnji, " +
-            "ispravke, brisanje, navigaciju. Ispod dugmeta je spisak svih komandi " +
+            "ispravke, brisanje, poništavanje, navigaciju. Ispod dugmeta je spisak svih komandi " +
             "sa objašnjenjem."
     ),
     OdeljakUputstva(
@@ -101,10 +112,14 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Stalno slušanje",
-        "Kad uključiš prekidač, aplikacija sluša stalno, ali reaguje samo kad komandu počneš " +
-            "rečju „Piši“, na primer „Piši, nova adresa Durmitorska tri“ ili „Piši, cena šeststo“. " +
-            "Sve što se priča bez te reči aplikacija ignoriše. " +
-            "Poništi, gotovo i ostale komande takođe počinju sa „Piši“. " +
+        "Kad uključiš prekidač, aplikacija sluša stalno, ali reaguje samo posle reči „Piši“. " +
+            "Možeš na dva načina. Prvi: reci samo „Piši“. Čuješ kratak signal, pa u narednih " +
+            "10 sekundi reci adresu, na primer „Durmitorska 62“, ili komandu. Reč „Piši“ se ne " +
+            "upisuje, a adresa može i bez kućnog broja, kao posle dugmeta VOŽNJA. " +
+            "Drugi: sve u jednoj rečenici, na primer „Piši, nova adresa Durmitorska tri“ " +
+            "ili „Piši, cena šeststo“. " +
+            "Sve što se priča bez reči „Piši“ aplikacija ignoriše. " +
+            "Poništi, gotovo i ostale komande takođe idu posle „Piši“. " +
             "Reč „Piši“ ne treba kad odgovaraš sa „da“ ili „ne“ na pitanje aplikacije " +
             "i kad kažeš cenu posle dugmeta CENA. " +
             "Dugme VOŽNJA se tada ne prikazuje, a telefon češće pišti."
