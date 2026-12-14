@@ -82,6 +82,14 @@ private val ODELJCI = listOf(
             "a možeš da spojiš adrese koje su isto mesto."
     ),
     OdeljakUputstva(
+        "Zaključani dani (PIN)",
+        "Kad završiš dan, u ISTORIJI se na kraju reda pojavi katanac i dan je zaključan, " +
+            "da ga slučajno ne obrišeš ili ne promeniš. Dodirni dan ili katanac, upiši PIN " +
+            "od 4 cifre i dan se otvara. Svaki dan se otključava posebno. Kad izađeš iz " +
+            "istorije, svi dani se ponovo zaključavaju. Zeleni otvoreni katanac dodirom " +
+            "zaključa dan odmah. Dan koji još traje nema katanac, zaključava se tek kad ga završiš."
+    ),
+    OdeljakUputstva(
         "Komande",
         "Pritisni KOMANDE, pa SLUŠAJ KOMANDU i reci komandu: ukupno za dan, broj vožnji, " +
             "ispravke, brisanje, navigaciju. Ispod dugmeta je spisak svih komandi " +
