@@ -60,6 +60,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1639,14 +1640,29 @@ private fun Ekran(
                 textAlign = TextAlign.Center
             )
         }
-        Text(
-            text = "Aplikaciju napravili Zoran Marić & Claude",
-            fontSize = 14.sp,
-            color = Color(0xFFF3EFE4),
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
+        PotpisJedanRed(
+            tekst = "Aplikaciju napravili Zoran Marić & Claude",
             modifier = Modifier.padding(top = 10.dp, bottom = 8.dp)
         )
     }
+}
+
+/** Potpis zlatnim običnim slovima u jednom redu. Slova se smanje taman toliko da red stane na ekran. */
+@Composable
+private fun PotpisJedanRed(tekst: String, modifier: Modifier = Modifier) {
+    var velicina by remember { mutableStateOf(14f) }
+    Text(
+        text = tekst,
+        fontSize = velicina.sp,
+        color = ZLATNA,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        softWrap = false,
+        onTextLayout = { rezultat ->
+            if (rezultat.didOverflowWidth && velicina > 8f) {
+                velicina -= 0.5f
+            }
+        },
+        modifier = modifier
+    )
 }
