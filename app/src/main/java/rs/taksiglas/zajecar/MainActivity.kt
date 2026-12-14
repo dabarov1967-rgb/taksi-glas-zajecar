@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -130,6 +132,10 @@ class MainActivity : ComponentActivity() {
     private var glasLista by mutableStateOf<List<GlasOpis>>(emptyList())
     private var komandeProzor by mutableStateOf(false)
     private var komandaRezim = false
+
+    /** Posle same reči „Piši“ (u stalnom slušanju) sledeća rečenica je komanda ili adresa. */
+    private var cekaKomanduPosleBudjenja = false
+    private var budjenjeIstice = 0L
     private var popisPodaci by mutableStateOf(PopisPodaci())
     private var popisOznaka: String? = null
     private var popisPazar by mutableStateOf(0)
@@ -355,17 +361,73 @@ class MainActivity : ComponentActivity() {
 
     private fun obradi(rezultat: Prepoznato) {
         // Posle dugmeta KOMANDE nepoznat tekst nije adresa, pa se ne tretira kao iz dugmeta VOŽNJA.
-        val konacan = if (komandaRezim) {
+        val izKomandnogDugmeta = komandaRezim
+        var konacan = if (komandaRezim) {
             komandaRezim = false
             rezultat.copy(izDugmeta = false)
         } else {
             rezultat
         }
         poslednje = konacan
+
+        // Stalno slušanje: aplikacija reaguje samo posle reči „Piši“.
+        if (stalnoSlusanje && !izKomandnogDugmeta) {
+            val u = upravljac
+            val cekaOdgovor = u != null && (u.cekaPotvrdu || u.cekaCenu)
+            if (cekaOdgovor) {
+                // Odgovor na pitanje (da/ne, nova adresa) ili cena posle dugmeta CENA: bez reči „Piši“.
+                cekaKomanduPosleBudjenja = false
+            } else {
+                val sada = System.currentTimeMillis()
+                val ostatak = ReciBudjenja.skini(konacan.tekst)
+                if (ostatak != null) {
+                    // „Piši, nova adresa ...“: komanda u istoj rečenici, reč „Piši“ se ne upisuje.
+                    cekaKomanduPosleBudjenja = false
+                    konacan = konacan.copy(
+                        tekst = ostatak,
+                        alternative = konacan.alternative.mapNotNull { ReciBudjenja.skini(it) }
+                    )
+                } else if (jeSamoBudjenje(konacan.tekst)) {
+                    // Samo „Piši“: otvara slušanje, a sledeća rečenica je komanda ili adresa.
+                    cekaKomanduPosleBudjenja = true
+                    budjenjeIstice = sada + TRAJANJE_BUDJENJA_MS
+                    kratakZvuk()
+                    return
+                } else if (cekaKomanduPosleBudjenja && sada <= budjenjeIstice) {
+                    // Rečenica posle „Piši“: tretira se kao da je pritisnuto dugme VOŽNJA.
+                    cekaKomanduPosleBudjenja = false
+                    konacan = konacan.copy(izDugmeta = true)
+                } else {
+                    // Razgovor bez reči „Piši“ se ignoriše.
+                    cekaKomanduPosleBudjenja = false
+                    return
+                }
+            }
+        }
+
         try {
             upravljac?.naRezultat(konacan)
         } catch (e: Exception) {
             poslednjaGreska = "Greška u obradi: ${e.message}"
+        }
+    }
+
+    /** Tačno kad je izgovorena samo reč „Piši“ (ili „Piše“), bez ičega posle nje. */
+    private fun jeSamoBudjenje(tekst: String): Boolean {
+        val ciste = TekstLatinica.bezDijakritika(TekstLatinica.izCirilice(tekst))
+            .lowercase()
+            .trim { it == ' ' || it == ',' || it == '.' || it == ':' || it == ';' || it == '-' || it == '!' || it == '?' }
+        return ciste == "pisi" || ciste == "pise"
+    }
+
+    /** Kratak zvučni signal: „Piši“ je čuto, sada govori adresu ili komandu. */
+    private fun kratakZvuk() {
+        try {
+            val ton = ToneGenerator(AudioManager.STREAM_MUSIC, 70)
+            ton.startTone(ToneGenerator.TONE_PROP_ACK, 150)
+            glavna.postDelayed({ ton.release() }, 500L)
+        } catch (e: Exception) {
+            // Bez zvuka se sve ostalo normalno nastavlja.
         }
     }
 
@@ -877,6 +939,9 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val KLJUC_STALNO = "stalno_slusanje"
+
+        /** Posle same reči „Piši“ ima ovoliko vremena da se izgovori adresa ili komanda. */
+        private const val TRAJANJE_BUDJENJA_MS = 10_000L
 
         /** Posle završenog dana, popis ide u poslednju smenu ako je njena poslednja vožnja mlađa od 24 sata. */
         private const val SKORASNJA_SMENA_MS = 24L * 60L * 60L * 1000L
