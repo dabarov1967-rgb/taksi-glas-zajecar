@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
     private var ekran by mutableStateOf(EkranTip.GLAVNI)
     private var istorijaDani by mutableStateOf<List<SmenaPregled>>(emptyList())
     private var istorijaDan by mutableStateOf<String?>(null)
+    private var otkljucaniDani by mutableStateOf<Set<String>>(emptySet())
     private var istorijaVoznje by mutableStateOf<List<Voznja>>(emptyList())
     private var ceneSela by mutableStateOf<Map<String, Int>>(emptyMap())
     private var rucniUnos by mutableStateOf(false)
@@ -209,7 +210,10 @@ class MainActivity : ComponentActivity() {
                             naDan = { otvoriDan(it) },
                             naSacuvaj = { stara, unos -> sacuvajIzmenu(stara, unos) },
                             naObrisi = { obrisiIzIstorije(it) },
-                            naIzvoz = { izvezi(it) }
+                            naIzvoz = { izvezi(it) },
+                            stanjeDana = { stanjeKatanca(it) },
+                            naOtkljucaj = { otkljucaniDani = otkljucaniDani + it },
+                            naZakljucaj = { otkljucaniDani = otkljucaniDani - it }
                         )
                     } else if (ekran == EkranTip.CENE) {
                         CeneEkran(
@@ -672,10 +676,20 @@ class MainActivity : ComponentActivity() {
 
     // ---- istorija ----
 
+    /**
+     * Dan koji traje nema katanac. Završen dan je zaključan dok se ne upiše PIN,
+     * a otključani dani se ponovo zaključaju čim se izađe iz istorije.
+     */
+    private fun stanjeKatanca(oznaka: String): StanjeKatanca {
+        if (oznaka == upravljac?.oznakaSmene) return StanjeKatanca.U_TOKU
+        return if (oznaka in otkljucaniDani) StanjeKatanca.OTKLJUCAN else StanjeKatanca.ZAKLJUCAN
+    }
+
     private fun otvoriIstoriju() {
         kontroler.zaustavi()
         cekaCenu = false
         istorijaDan = null
+        otkljucaniDani = emptySet()
         ucitajDane()
         ekran = EkranTip.ISTORIJA
     }
@@ -702,6 +716,7 @@ class MainActivity : ComponentActivity() {
     private fun zatvoriIstoriju() {
         ekran = EkranTip.GLAVNI
         istorijaDan = null
+        otkljucaniDani = emptySet()
         try {
             upravljac = napraviUpravljac()
             voznje = upravljac?.voznje ?: emptyList()
