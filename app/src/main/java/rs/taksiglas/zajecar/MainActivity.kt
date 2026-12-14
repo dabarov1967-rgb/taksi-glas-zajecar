@@ -4,8 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -121,7 +119,6 @@ class MainActivity : ComponentActivity() {
     private var ekran by mutableStateOf(EkranTip.GLAVNI)
     private var istorijaDani by mutableStateOf<List<SmenaPregled>>(emptyList())
     private var istorijaDan by mutableStateOf<String?>(null)
-    private var otkljucaniDani by mutableStateOf<Set<String>>(emptySet())
     private var istorijaVoznje by mutableStateOf<List<Voznja>>(emptyList())
     private var ceneSela by mutableStateOf<Map<String, Int>>(emptyMap())
     private var rucniUnos by mutableStateOf(false)
@@ -132,10 +129,6 @@ class MainActivity : ComponentActivity() {
     private var glasLista by mutableStateOf<List<GlasOpis>>(emptyList())
     private var komandeProzor by mutableStateOf(false)
     private var komandaRezim = false
-
-    /** Posle same reči „Piši“ (u stalnom slušanju) sledeća rečenica je komanda ili adresa. */
-    private var cekaKomanduPosleBudjenja = false
-    private var budjenjeIstice = 0L
     private var popisPodaci by mutableStateOf(PopisPodaci())
     private var popisOznaka: String? = null
     private var popisPazar by mutableStateOf(0)
@@ -216,10 +209,7 @@ class MainActivity : ComponentActivity() {
                             naDan = { otvoriDan(it) },
                             naSacuvaj = { stara, unos -> sacuvajIzmenu(stara, unos) },
                             naObrisi = { obrisiIzIstorije(it) },
-                            naIzvoz = { izvezi(it) },
-                            stanjeDana = { stanjeKatanca(it) },
-                            naOtkljucaj = { otkljucaniDani = otkljucaniDani + it },
-                            naZakljucaj = { otkljucaniDani = otkljucaniDani - it }
+                            naIzvoz = { izvezi(it) }
                         )
                     } else if (ekran == EkranTip.CENE) {
                         CeneEkran(
@@ -361,73 +351,17 @@ class MainActivity : ComponentActivity() {
 
     private fun obradi(rezultat: Prepoznato) {
         // Posle dugmeta KOMANDE nepoznat tekst nije adresa, pa se ne tretira kao iz dugmeta VOŽNJA.
-        val izKomandnogDugmeta = komandaRezim
-        var konacan = if (komandaRezim) {
+        val konacan = if (komandaRezim) {
             komandaRezim = false
             rezultat.copy(izDugmeta = false)
         } else {
             rezultat
         }
         poslednje = konacan
-
-        // Stalno slušanje: aplikacija reaguje samo posle reči „Piši“.
-        if (stalnoSlusanje && !izKomandnogDugmeta) {
-            val u = upravljac
-            val cekaOdgovor = u != null && (u.cekaPotvrdu || u.cekaCenu)
-            if (cekaOdgovor) {
-                // Odgovor na pitanje (da/ne, nova adresa) ili cena posle dugmeta CENA: bez reči „Piši“.
-                cekaKomanduPosleBudjenja = false
-            } else {
-                val sada = System.currentTimeMillis()
-                val ostatak = ReciBudjenja.skini(konacan.tekst)
-                if (ostatak != null) {
-                    // „Piši, nova adresa ...“: komanda u istoj rečenici, reč „Piši“ se ne upisuje.
-                    cekaKomanduPosleBudjenja = false
-                    konacan = konacan.copy(
-                        tekst = ostatak,
-                        alternative = konacan.alternative.mapNotNull { ReciBudjenja.skini(it) }
-                    )
-                } else if (jeSamoBudjenje(konacan.tekst)) {
-                    // Samo „Piši“: otvara slušanje, a sledeća rečenica je komanda ili adresa.
-                    cekaKomanduPosleBudjenja = true
-                    budjenjeIstice = sada + TRAJANJE_BUDJENJA_MS
-                    kratakZvuk()
-                    return
-                } else if (cekaKomanduPosleBudjenja && sada <= budjenjeIstice) {
-                    // Rečenica posle „Piši“: tretira se kao da je pritisnuto dugme VOŽNJA.
-                    cekaKomanduPosleBudjenja = false
-                    konacan = konacan.copy(izDugmeta = true)
-                } else {
-                    // Razgovor bez reči „Piši“ se ignoriše.
-                    cekaKomanduPosleBudjenja = false
-                    return
-                }
-            }
-        }
-
         try {
             upravljac?.naRezultat(konacan)
         } catch (e: Exception) {
             poslednjaGreska = "Greška u obradi: ${e.message}"
-        }
-    }
-
-    /** Tačno kad je izgovorena samo reč „Piši“ (ili „Piše“), bez ičega posle nje. */
-    private fun jeSamoBudjenje(tekst: String): Boolean {
-        val ciste = TekstLatinica.bezDijakritika(TekstLatinica.izCirilice(tekst))
-            .lowercase()
-            .trim { it == ' ' || it == ',' || it == '.' || it == ':' || it == ';' || it == '-' || it == '!' || it == '?' }
-        return ciste == "pisi" || ciste == "pise"
-    }
-
-    /** Kratak zvučni signal: „Piši“ je čuto, sada govori adresu ili komandu. */
-    private fun kratakZvuk() {
-        try {
-            val ton = ToneGenerator(AudioManager.STREAM_MUSIC, 70)
-            ton.startTone(ToneGenerator.TONE_PROP_ACK, 150)
-            glavna.postDelayed({ ton.release() }, 500L)
-        } catch (e: Exception) {
-            // Bez zvuka se sve ostalo normalno nastavlja.
         }
     }
 
@@ -738,20 +672,10 @@ class MainActivity : ComponentActivity() {
 
     // ---- istorija ----
 
-    /**
-     * Dan koji traje nema katanac. Završen dan je zaključan dok se ne upiše PIN,
-     * a otključani dani se ponovo zaključaju čim se izađe iz istorije.
-     */
-    private fun stanjeKatanca(oznaka: String): StanjeKatanca {
-        if (oznaka == upravljac?.oznakaSmene) return StanjeKatanca.U_TOKU
-        return if (oznaka in otkljucaniDani) StanjeKatanca.OTKLJUCAN else StanjeKatanca.ZAKLJUCAN
-    }
-
     private fun otvoriIstoriju() {
         kontroler.zaustavi()
         cekaCenu = false
         istorijaDan = null
-        otkljucaniDani = emptySet()
         ucitajDane()
         ekran = EkranTip.ISTORIJA
     }
@@ -778,7 +702,6 @@ class MainActivity : ComponentActivity() {
     private fun zatvoriIstoriju() {
         ekran = EkranTip.GLAVNI
         istorijaDan = null
-        otkljucaniDani = emptySet()
         try {
             upravljac = napraviUpravljac()
             voznje = upravljac?.voznje ?: emptyList()
@@ -939,9 +862,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val KLJUC_STALNO = "stalno_slusanje"
-
-        /** Posle same reči „Piši“ ima ovoliko vremena da se izgovori adresa ili komanda. */
-        private const val TRAJANJE_BUDJENJA_MS = 10_000L
 
         /** Posle završenog dana, popis ide u poslednju smenu ako je njena poslednja vožnja mlađa od 24 sata. */
         private const val SKORASNJA_SMENA_MS = 24L * 60L * 60L * 1000L
@@ -1639,12 +1559,42 @@ private fun Ekran(
                 textAlign = TextAlign.Center
             )
         }
-        Text(
-            text = "Aplikaciju napravio Zoran Marić & AI",
-            fontSize = 13.sp,
-            color = EK_BLEDO,
-            textAlign = TextAlign.Center,
+        ZlatniPotpis(
+            tekst = "Aplikaciju napravio Zoran Marić & Claude",
             modifier = Modifier.padding(top = 10.dp, bottom = 8.dp)
+        )
+    }
+}
+
+/** Potpis zlatnim 3D slovima: tamni slojevi daju dubinu, svetli sloj ivicu, zlatni sloj lice slova. */
+@Composable
+private fun ZlatniPotpis(tekst: String, modifier: Modifier = Modifier) {
+    val zlatna = Color(0xFFFFC400)
+    val svetla = Color(0xFFFFE9A0)
+    val tamna = Color(0xFF8A6A00)
+    val najtamnija = Color(0xFF3D2E00)
+    Box(modifier = modifier) {
+        for (i in 4 downTo 1) {
+            Text(
+                text = tekst,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (i >= 3) najtamnija else tamna,
+                modifier = Modifier.offset(x = (i * 0.6f).dp, y = (i * 0.6f).dp)
+            )
+        }
+        Text(
+            text = tekst,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = svetla,
+            modifier = Modifier.offset(x = (-0.6f).dp, y = (-0.6f).dp)
+        )
+        Text(
+            text = tekst,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = zlatna
         )
     }
 }
