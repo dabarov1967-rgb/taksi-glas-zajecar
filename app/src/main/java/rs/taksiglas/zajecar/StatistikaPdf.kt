@@ -283,7 +283,7 @@ private class StatistikaCrtez(
         val punaSirina = sirina.toFloat()
         platno.drawRect(0f, 0f, punaSirina, visinaTrake, bojaZlatna)
         platno.drawRect(0f, visinaTrake, punaSirina, visinaTrake + 4f, bojaTamna)
-        platno.drawText("TAKSI SWIT", margina, 48f, naslovVeliki)
+        platno.drawText("TAKSI SWEET", margina, 48f, naslovVeliki)
         platno.drawText("Statistika adresa", margina, 72f, podnaslov)
         platno.drawText(
             skrati(period, periodDesno, sirinaSadrzaja * 0.6f),
@@ -309,7 +309,7 @@ private class StatistikaCrtez(
 
     private fun crtajMaloZaglavlje() {
         platno.drawRect(0f, 0f, sirina.toFloat(), 30f, bojaZlatna)
-        platno.drawText("TAKSI SWIT  ·  Statistika adresa", margina, 20f, maliNaslov)
+        platno.drawText("TAKSI SWEET  ·  Statistika adresa", margina, 20f, maliNaslov)
         platno.drawText(
             skrati(period, maliPeriodDesno, sirinaSadrzaja * 0.5f),
             sirina - margina,
