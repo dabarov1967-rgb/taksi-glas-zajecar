@@ -93,8 +93,13 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Stalno slušanje",
-        "Kad uključiš prekidač, aplikacija sluša stalno, pa ne moraš da pritiskaš VOŽNJA. " +
-            "Zato češće pišti. Dugme VOŽNJA se tada ne prikazuje."
+        "Kad uključiš prekidač, aplikacija sluša stalno, ali reaguje samo kad komandu počneš " +
+            "rečju „Piši“, na primer „Piši, nova adresa Durmitorska tri“ ili „Piši, cena šeststo“. " +
+            "Sve što se priča bez te reči aplikacija ignoriše. " +
+            "Poništi, gotovo i ostale komande takođe počinju sa „Piši“. " +
+            "Reč „Piši“ ne treba kad odgovaraš sa „da“ ili „ne“ na pitanje aplikacije " +
+            "i kad kažeš cenu posle dugmeta CENA. " +
+            "Dugme VOŽNJA se tada ne prikazuje, a telefon češće pišti."
     ),
     OdeljakUputstva(
         "Završi dan",
