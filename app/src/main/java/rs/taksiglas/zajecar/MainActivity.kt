@@ -1639,42 +1639,14 @@ private fun Ekran(
                 textAlign = TextAlign.Center
             )
         }
-        ZlatniPotpis(
-            tekst = "Aplikaciju napravio Zoran Marić & Claude",
+        Text(
+            text = "Aplikaciju napravili Zoran Marić & Claude",
+            fontSize = 14.sp,
+            color = Color(0xFFF3EFE4),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(top = 10.dp, bottom = 8.dp)
-        )
-    }
-}
-
-/** Potpis zlatnim 3D slovima: tamni slojevi daju dubinu, svetli sloj ivicu, zlatni sloj lice slova. */
-@Composable
-private fun ZlatniPotpis(tekst: String, modifier: Modifier = Modifier) {
-    val zlatna = Color(0xFFFFC400)
-    val svetla = Color(0xFFFFE9A0)
-    val tamna = Color(0xFF8A6A00)
-    val najtamnija = Color(0xFF3D2E00)
-    Box(modifier = modifier) {
-        for (i in 4 downTo 1) {
-            Text(
-                text = tekst,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = if (i >= 3) najtamnija else tamna,
-                modifier = Modifier.offset(x = (i * 0.6f).dp, y = (i * 0.6f).dp)
-            )
-        }
-        Text(
-            text = tekst,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = svetla,
-            modifier = Modifier.offset(x = (-0.6f).dp, y = (-0.6f).dp)
-        )
-        Text(
-            text = tekst,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = zlatna
         )
     }
 }
