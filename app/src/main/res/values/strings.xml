@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Taksi Swit</string>
-    <string name="ekran_naslov">TAKSI SWIT</string>
+    <string name="app_name">Taksi Sweet</string>
+    <string name="ekran_naslov">TAKSI SWEET</string>
     <string name="ekran_podnaslov">Vožnje i cene (faza 5)</string>
 
     <string name="status_slusam">Slušam…</string>
