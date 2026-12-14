@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,7 +65,10 @@ fun IstorijaEkran(
     naDan: (String) -> Unit,
     naSacuvaj: (Voznja, UnosIzmene) -> String?,
     naObrisi: (Voznja) -> Unit,
-    naIzvoz: (PeriodIzvoza) -> Unit
+    naIzvoz: (PeriodIzvoza) -> Unit,
+    stanjeDana: (String) -> StanjeKatanca,
+    naOtkljucaj: (String) -> Unit,
+    naZakljucaj: (String) -> Unit
 ) {
     var podEkran by remember { mutableStateOf(PodEkran.NISTA) }
 
@@ -87,6 +91,9 @@ fun IstorijaEkran(
             naSacuvaj = naSacuvaj,
             naObrisi = naObrisi,
             naIzvoz = naIzvoz,
+            stanjeDana = stanjeDana,
+            naOtkljucaj = naOtkljucaj,
+            naZakljucaj = naZakljucaj,
             naStatistiku = { podEkran = PodEkran.STATISTIKA },
             naKopiju = { podEkran = PodEkran.KOPIJA }
         )
@@ -103,12 +110,21 @@ private fun IstorijaSadrzaj(
     naSacuvaj: (Voznja, UnosIzmene) -> String?,
     naObrisi: (Voznja) -> Unit,
     naIzvoz: (PeriodIzvoza) -> Unit,
+    stanjeDana: (String) -> StanjeKatanca,
+    naOtkljucaj: (String) -> Unit,
+    naZakljucaj: (String) -> Unit,
     naStatistiku: () -> Unit,
     naKopiju: () -> Unit
 ) {
     val zona = ZoneId.systemDefault()
     var izabrana by remember { mutableStateOf<Voznja?>(null) }
     var izvozProzor by remember { mutableStateOf(false) }
+    var pinZaDan by remember { mutableStateOf<String?>(null) }
+
+    // Zaključan dan se otvara tek posle PIN-a, a ostali odmah.
+    val klikDana: (String) -> Unit = { oznaka ->
+        if (stanjeDana(oznaka) == StanjeKatanca.ZAKLJUCAN) pinZaDan = oznaka else naDan(oznaka)
+    }
 
     Column(
         modifier = Modifier
@@ -169,22 +185,49 @@ private fun IstorijaSadrzaj(
             } else {
                 LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     items(dani) { dan ->
-                        Column(
+                        val stanje = stanjeDana(dan.oznaka)
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { naDan(dan.oznaka) }
-                                .padding(vertical = 14.dp)
+                                .clickable { klikDana(dan.oznaka) }
+                                .padding(vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = IzmenaVoznje.lepaOznaka(dan.oznaka),
-                                fontSize = 24.sp,
-                                color = ZLATNA_BOJA
-                            )
-                            Text(
-                                text = "Vožnji: ${dan.brojVoznji}     Ukupno: ${dan.ukupno} RSD",
-                                fontSize = 18.sp,
-                                color = ZLATNA_BOJA
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = IzmenaVoznje.lepaOznaka(dan.oznaka),
+                                    fontSize = 24.sp,
+                                    color = ZLATNA_BOJA
+                                )
+                                Text(
+                                    text = "Vožnji: ${dan.brojVoznji}     Ukupno: ${dan.ukupno} RSD",
+                                    fontSize = 18.sp,
+                                    color = ZLATNA_BOJA
+                                )
+                            }
+                            // Katanac na kraju reda: zaključan dan se otključava PIN-om,
+                            // otključan dan se zaključava dodirom, dan u toku nema zaključavanje.
+                            Box(
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clickable {
+                                        when (stanje) {
+                                            StanjeKatanca.ZAKLJUCAN -> pinZaDan = dan.oznaka
+                                            StanjeKatanca.OTKLJUCAN -> naZakljucaj(dan.oznaka)
+                                            StanjeKatanca.U_TOKU -> {}
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Katanac(
+                                    zakljucan = stanje == StanjeKatanca.ZAKLJUCAN,
+                                    boja = when (stanje) {
+                                        StanjeKatanca.ZAKLJUCAN -> ZLATNA_BOJA
+                                        StanjeKatanca.OTKLJUCAN -> Color(0xFF43A047)
+                                        StanjeKatanca.U_TOKU -> Color(0xFF7A6200)
+                                    }
+                                )
+                            }
                         }
                         Box(
                             modifier = Modifier
@@ -254,6 +297,19 @@ private fun IstorijaSadrzaj(
                 }
             }
         }
+    }
+
+    val pinDan = pinZaDan
+    if (pinDan != null) {
+        PinDijalog(
+            nazivDana = IzmenaVoznje.lepaOznaka(pinDan),
+            naPotvrdi = {
+                pinZaDan = null
+                naOtkljucaj(pinDan)
+                naDan(pinDan)
+            },
+            naZatvori = { pinZaDan = null }
+        )
     }
 
     val trenutna = izabrana
