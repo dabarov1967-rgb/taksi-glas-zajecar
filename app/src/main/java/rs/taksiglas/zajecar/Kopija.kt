@@ -54,6 +54,9 @@ object KopijaPodataka {
     private const val OZNAKA_APLIKACIJE = "taksi-swit"
     private const val VERZIJA = 1
 
+    /** Podfolder u Preuzimanjima u koji idu sve kopije. */
+    const val FOLDER = "Kopije"
+
     fun napraviJson(context: Context): String {
         val koren = JSONObject()
         koren.put("aplikacija", OZNAKA_APLIKACIJE)
@@ -107,12 +110,12 @@ object KopijaPodataka {
         return koren.toString(1)
     }
 
-    /** Upisuje fajl u Preuzimanja i vraća njegov Uri, ili null ako upis nije uspeo. */
+    /** Upisuje fajl u Preuzimanja/Kopije i vraća njegov Uri, ili null ako upis nije uspeo. */
     fun sacuvajUPreuzimanja(context: Context, tekst: String, ime: String): Uri? {
         val vrednosti = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, ime)
             put(MediaStore.Downloads.MIME_TYPE, "application/json")
-            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER)
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
         val resolver = context.contentResolver
@@ -274,8 +277,17 @@ fun KopijaEkran(naNazad: () -> Unit) {
 
         Text(
             text = "Kopija sadrži sve vožnje, popise smena i cene sela. " +
-                "Čuva se u fajlu u Preuzimanjima, a odmah može da se pošalje na mail, Drive ili Viber.",
+                "Čuva se u fajlu u Preuzimanjima, u folderu Kopije, a odmah može da se pošalje na mail, Drive ili Viber.",
             fontSize = 16.sp,
+            color = KOP_ZLATNA
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Posle svake promene vožnji aplikacija sama pravi kopiju u Preuzimanjima, u folderu Kopije, " +
+                "u dva fajla koja se smenjuju: TaksiSwit_auto_kopija_1.json i " +
+                "TaksiSwit_auto_kopija_2.json. Vraćaju se dugmetom VRATI IZ KOPIJE.\n" +
+                AutoKopija.opisStanja(context),
+            fontSize = 14.sp,
             color = KOP_ZLATNA
         )
         Spacer(modifier = Modifier.height(16.dp))
@@ -292,7 +304,7 @@ fun KopijaEkran(naNazad: () -> Unit) {
                         "Ne mogu da sačuvam fajl."
                     } else {
                         KopijaPodataka.posalji(context, uri, ime)
-                        "Sačuvano u Preuzimanja:\n$ime"
+                        "Sačuvano u Preuzimanja/Kopije:\n$ime"
                     }
                 } catch (e: Exception) {
                     "Greška: ${e.message}"
