@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,15 +50,20 @@ private fun lepoIme(kljuc: String): String {
 /**
  * Zapamćene cene sela: spisak, izmena cene i brisanje.
  * naSacuvaj vraća poruku o grešci ili null ako je izmena uspela.
+ * naDodaj ubacuje selo kao novu vožnju današnjeg dana (sledeći broj, sa zapamćenom cenom).
+ * Vraća par: tačno ako je vožnja upisana i poruka za prikaz.
+ * Dugme DODAJ stoji uz svako selo iz spiska, pa ga dobija i svako novo selo.
  */
 @Composable
 fun CeneEkran(
     cene: Map<String, Int>,
     naNazad: () -> Unit,
     naSacuvaj: (String, Int) -> String?,
-    naObrisi: (String) -> Unit
+    naObrisi: (String) -> Unit,
+    naDodaj: (String) -> Pair<Boolean, String>
 ) {
     var izabrano by remember { mutableStateOf<String?>(null) }
+    var poruka by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     val spisak = cene.toList().sortedBy { it.first }
 
     Column(
@@ -91,10 +97,20 @@ fun CeneEkran(
         } else {
             Text(text = "Sela: ${spisak.size}", fontSize = 20.sp, color = ZLATNA_CENE)
             Text(
-                text = "Dodirni selo da promeniš cenu ili ga obrišeš.",
+                text = "Dodirni selo da promeniš cenu ili ga obrišeš. " +
+                    "DODAJ ubacuje selo u današnje vožnje.",
                 fontSize = 14.sp,
                 color = ZLATNA_CENE
             )
+            val prikaz = poruka
+            if (prikaz != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = prikaz.second,
+                    fontSize = 18.sp,
+                    color = if (prikaz.first) ZLATNA_CENE else CRVENA_CENE
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 items(spisak) { stavka ->
@@ -107,15 +123,26 @@ fun CeneEkran(
                     ) {
                         Text(
                             text = lepoIme(stavka.first),
-                            fontSize = 24.sp,
+                            fontSize = 22.sp,
                             color = ZLATNA_CENE,
                             modifier = Modifier.weight(1f)
                         )
                         Text(
                             text = "${stavka.second} RSD",
-                            fontSize = 22.sp,
+                            fontSize = 20.sp,
                             color = ZLATNA_CENE
                         )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Button(
+                            onClick = { poruka = naDodaj(lepoIme(stavka.first)) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ZLATNA_CENE,
+                                contentColor = CRNA_CENE
+                            )
+                        ) {
+                            Text(text = "DODAJ", fontSize = 16.sp)
+                        }
                     }
                     Box(
                         modifier = Modifier
