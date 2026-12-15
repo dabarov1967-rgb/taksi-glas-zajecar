@@ -509,8 +509,14 @@ class MainActivity : ComponentActivity() {
     /** Otvara Google Maps sa navigacijom do adrese. Bez Mapsa otvara isti cilj u pregledaču. */
     private fun otvoriNavigaciju(adresa: String) {
         val bezSela = adresa.trim().replace(Regex("^selo\\s+", RegexOption.IGNORE_CASE), "")
-        // Bez grada u upitu: Maps traži adresu najbliže mestu gde se telefon trenutno nalazi.
-        val cilj = Uri.encode(bezSela)
+        // Uvek dodajemo grad, da Maps ne traži istu ulicu u Nišu ili drugom gradu.
+        // Ako je "Zaječar" već u adresi, ne dodaje se dvaput.
+        val upit = if (UliceZajecar.normalizuj(bezSela).contains("zajecar")) {
+            bezSela
+        } else {
+            "$bezSela, Zaječar, Srbija"
+        }
+        val cilj = Uri.encode(upit)
         try {
             val navigacija = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$cilj&mode=d"))
                 .setPackage("com.google.android.apps.maps")
