@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -35,6 +36,8 @@ class SpeechController(
     private var aktivan = false
     private var pauzirano = false
     private var stalno = false
+    private var pojacan = false
+    private var zvuk: PojacanZvuk? = null
     private var brojGresaka = 0
     private var izDugmetaSledeca = false
     private var sesijaIzDugmeta = false
@@ -67,9 +70,21 @@ class SpeechController(
         aktivan = false
         izDugmetaSledeca = false
         handler.removeCallbacksAndMessages(null)
+        zaustaviZvuk()
         recognizer?.destroy()
         recognizer = null
         naStanje(Stanje.MIRUJE)
+    }
+
+    /** Pojačan mikrofon (uključeno) ili običan mikrofon telefona (isključeno). */
+    fun postaviPojacanje(vrednost: Boolean) {
+        pojacan = vrednost
+        if (!vrednost) zaustaviZvuk()
+    }
+
+    private fun zaustaviZvuk() {
+        zvuk?.zaustavi()
+        zvuk = null
     }
 
     /** Stalno slušanje (uključeno) ili slušanje samo posle pritiska na dugme (isključeno). */
@@ -80,6 +95,7 @@ class SpeechController(
             if (!pauzirano) zakazi(300L)
         } else {
             handler.removeCallbacksAndMessages(null)
+            zaustaviZvuk()
             try {
                 recognizer?.cancel()
             } catch (e: Exception) {
@@ -92,6 +108,7 @@ class SpeechController(
     /** Pritisak na dugme: sluša jednu rečenicu (kad nije uključeno stalno slušanje). */
     fun slusajSada() {
         if (!aktivan || pauzirano || stalno) return
+        zaustaviZvuk()
         try {
             recognizer?.cancel()
         } catch (e: Exception) {
@@ -107,6 +124,7 @@ class SpeechController(
         pauzirano = true
         izDugmetaSledeca = false
         handler.removeCallbacksAndMessages(null)
+        zaustaviZvuk()
         try {
             recognizer?.cancel()
         } catch (e: Exception) {
@@ -136,8 +154,20 @@ class SpeechController(
         }
     }
 
-    private fun napraviIntent(): Intent {
+    private fun napraviIntent(izvorZvuka: ParcelFileDescriptor?): Intent {
         return Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            if (izvorZvuka != null) {
+                putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, izvorZvuka)
+                putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                putExtra(
+                    RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING,
+                    android.media.AudioFormat.ENCODING_PCM_16BIT
+                )
+                putExtra(
+                    RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE,
+                    PojacanZvuk.UZORAKA_U_SEKUNDI
+                )
+            }
             putExtra(
                 RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
@@ -145,7 +175,7 @@ class SpeechController(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "sr-RS")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "sr-RS")
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             putExtra(
                 RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,
@@ -163,8 +193,20 @@ class SpeechController(
         sesijaIzDugmeta = izDugmetaSledeca
         izDugmetaSledeca = false
         try {
-            recognizer?.startListening(napraviIntent())
+            zaustaviZvuk()
+            var izvor: ParcelFileDescriptor? = null
+            if (pojacan) {
+                val novi = PojacanZvuk()
+                izvor = novi.pokreni()
+                if (izvor != null) {
+                    zvuk = novi
+                } else {
+                    naGresku("Pojačan mikrofon nije dostupan, koristim običan.")
+                }
+            }
+            recognizer?.startListening(napraviIntent(izvor))
         } catch (e: Exception) {
+            zaustaviZvuk()
             naGresku("Greška pri slušanju: ${e.message}")
             naStanje(Stanje.GRESKA)
             if (stalno) {
@@ -196,6 +238,7 @@ class SpeechController(
         handler.post {
             aktivan = false
             handler.removeCallbacksAndMessages(null)
+            zaustaviZvuk()
             recognizer?.destroy()
             recognizer = null
             naStanje(novoStanje)
@@ -234,6 +277,7 @@ class SpeechController(
     }
 
     override fun onError(error: Int) {
+        zaustaviZvuk()
         if (!aktivan || pauzirano) return
         if (!stalno && error == SpeechRecognizer.ERROR_CLIENT) {
             naStanje(Stanje.MIRUJE)
@@ -268,6 +312,7 @@ class SpeechController(
     }
 
     override fun onResults(results: Bundle?) {
+        zaustaviZvuk()
         if (!aktivan) return
         val lista = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
         val pouzdanosti = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
