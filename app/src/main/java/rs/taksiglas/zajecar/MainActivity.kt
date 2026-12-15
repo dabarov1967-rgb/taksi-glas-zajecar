@@ -291,7 +291,10 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         if (uliceProzor) {
-                            UliceDijalog(naZatvori = { zatvoriUlice() })
+                            UliceDijalog(
+                                naIzaberi = { adresa -> upisiRucno(adresa, "") },
+                                naZatvori = { zatvoriUlice() }
+                            )
                         }
                         if (uputstvoProzor) {
                             UputstvoDijalog(naZatvori = { zatvoriUputstvo() })
