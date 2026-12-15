@@ -230,7 +230,8 @@ class MainActivity : ComponentActivity() {
                             cene = ceneSela,
                             naNazad = { nazad() },
                             naSacuvaj = { kljuc, iznos -> sacuvajCenuSela(kljuc, iznos) },
-                            naObrisi = { obrisiCenuSela(it) }
+                            naObrisi = { obrisiCenuSela(it) },
+                            naDodaj = { dodajSeloUVoznje(it) }
                         )
                     } else {
                         Ekran(
@@ -735,6 +736,27 @@ class MainActivity : ComponentActivity() {
             if (ceneSela[kljuc] == iznos) null else "Izmena nije sačuvana. Proverite telefon."
         } catch (e: Exception) {
             "Izmena nije sačuvana. Proverite telefon."
+        }
+    }
+
+    /**
+     * Dugme DODAJ u spisku sela: upisuje selo kao sledeću vožnju današnjeg dana.
+     * Cenu sela upisuje sam upravljač vožnji (zapamćena cena). Ako dan nije počeo, počinje nov.
+     * Vraća par: tačno ako je upisano i poruka za prikaz.
+     */
+    private fun dodajSeloUVoznje(adresa: String): Pair<Boolean, String> {
+        val u = upravljac ?: return Pair(false, "Baza nije otvorena.")
+        return try {
+            val greska = u.upisiRucno(adresa, "")
+            if (greska != null) {
+                Pair(false, greska)
+            } else {
+                val nova = u.voznje.maxByOrNull { it.broj }
+                val broj = nova?.broj
+                Pair(true, if (broj != null) "Upisano: vožnja $broj, $adresa" else "Upisano: $adresa")
+            }
+        } catch (e: Exception) {
+            Pair(false, "Greška: ${e.message}")
         }
     }
 
