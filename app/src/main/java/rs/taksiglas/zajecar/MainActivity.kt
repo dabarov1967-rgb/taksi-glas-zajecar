@@ -339,6 +339,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         kontroler.zaustavi()
+        AutoKopija.zatrazi(applicationContext, odmah = true)
     }
 
     override fun onDestroy() {
@@ -360,6 +361,7 @@ class MainActivity : ComponentActivity() {
                     cekaCenu = it.cekaCenu
                     moguPonistiti = it.mozePonistiti
                 }
+                AutoKopija.zatrazi(applicationContext)
             },
             otvoriNavigaciju = { adresa -> otvoriNavigaciju(adresa) }
         )
