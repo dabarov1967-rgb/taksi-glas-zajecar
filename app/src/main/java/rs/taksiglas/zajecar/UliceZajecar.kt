@@ -3,7 +3,7 @@ package rs.taksiglas.zajecar
 import java.text.Normalizer
 
 /**
- * Spisak ulica naselja Zaječar (486 naziva, izvor: Adresni registar RGZ)
+ * Spisak ulica naselja Zaječar (517 naziva, izvor: Adresni registar RGZ; Višnjar (31) iz vozačevog spiska)
  * i pretraga po delu imena. Radi bez interneta.
  */
 object UliceZajecar {
@@ -38,9 +38,11 @@ Arsenija Spasića
 Arčibalda Rajsa
 Avalska
 Avnojska
+Avramička
 Balkanska
 Banatska
 Banjalučka
+Banjska
 Bačka
 Begejska
 Belopalanačka
@@ -92,6 +94,7 @@ Cvećarska
 Cvijićeva
 Dalmatinska
 Daruvarska
+Davaoca Krvi
 Deli Jovana
 Deligradska
 Dečanska
@@ -110,6 +113,7 @@ Dr Hadžića
 Dr Ivka Đolovića
 Dr Koste Abraševića
 Dr Laze Ilića
+Dr Ljubice Mišić
 Dr Ljubinskog
 Dr Mladena Stojanovića
 Dr Vlastimira Jankovića
@@ -124,6 +128,7 @@ Dunavska
 Durmitorska
 Dušana Jerkovića
 Dženerova
+Evropska
 Fakultetska
 Feliksa Kanica
 Filipa Kljajića
@@ -141,6 +146,7 @@ Gornja
 Gočka
 Graničarska
 Grliška
+Grlištanska
 Grljanska
 Grljanski put
 Grljanski put Nova 1
@@ -162,7 +168,9 @@ Husinska
 Ibarska
 Igmanska
 Ilije Milkića
+Ilindenska
 Istarska
+Istočna
 Ivana Gorana Kovačića
 Ivana Mažuranića
 Ivana Milutinovića
@@ -179,12 +187,14 @@ Janka Veselinovića
 Jastrebačka
 Javorska
 Jedrenska
+Jelašnička
 Jelene Majstorović
 Jeremije Ilića
 Jeremije Živanovića
 Josipa Kolumba
 Jugovićeva
 Jurija Gagarina
+Južna
 Kablovska
 Kajmakčalanska
 Karadžićeva
@@ -217,6 +227,7 @@ Kragujevačka
 Krajinska
 Krajiške brigade
 Kralja Aleksandra
+Kralja Petra Prvog
 Kraljevačka
 Kraljevića Marka
 Kratka
@@ -256,6 +267,7 @@ Maksima Gorkog
 Malojasenovačka
 Mariborska
 Marije Bursać
+Marinovačka
 Marička
 Marka Leka
 Matije Gubca
@@ -279,6 +291,7 @@ Miročka
 Mitrovačka
 Mišarska
 Mojkovačka
+Molerska
 Moskovska
 Moslovačka
 Mostarska
@@ -288,6 +301,7 @@ Narodnog fronta
 Naselje Ključ
 Naselje Kraljevica
 Naselje Plaža
+Naselje Višnjar
 Naselje Vlačić
 Naserova
 Negotinska
@@ -341,12 +355,14 @@ Podgrmečka
 Pohorska
 Pop Lukina
 Porečka
+Poštanska
 Požarevačka
 Prespanska
 Pribojska
 Prijedorska
 Prilepska
 Prizrenska
+Prlitski Put
 Prokupačka
 Proleterskih brigada
 Prote Mateje
@@ -356,21 +372,25 @@ Radmile Mocić
 Radnička
 Radoja Domanovića
 Radomira Vasiljevića
+Ratarska
 Ratka Pavlovića
 Ratnih Vojnih Invalida
 Raška
 Resavska
 Rgotska
+Ribarska
 Rifata Burdževića
 Riječka
 Roberta Koha
 Rtanjska
 Rudnička
 Ruđera Boškovića
+Saborska
 Salaška
 Sarajevska
 Save Kovačevića
 Savska
+Severna
 Sime Lozanića
 Sinjska
 Sinđelićeva
@@ -382,6 +402,7 @@ Skojevska
 Skopljanska
 Slavka Rodića
 Slavonska
+Slavska
 Slobodana Penezića Krcuna
 Slovenska
 Smederevska
@@ -397,7 +418,9 @@ Stanka Paunovića
 Stanoja Gačića
 Stanoja Glavaša
 Stara mačvanska
+Starine Novaka
 Starog Vujadina
+Staroplaninska
 Stevana Mokranjca
 Stevana Sremca
 Streljačka
@@ -406,6 +429,7 @@ Studenska
 Subotička
 Sutjeska
 Svetogorska
+Svetosavska
 Svetozara Markovića
 Tanaska Rajića
 Teslina
@@ -421,6 +445,7 @@ Travnička
 Trg Karađorđev venac
 Trg oslobođenja
 Triglavska
+Trnavačka
 Tržička
 Tunerova
 Udarnička
@@ -435,10 +460,12 @@ Vasilija Đurovića Žarkog
 Velebitska
 Veljka Dugoševića
 Veselina Masleše
+Vidovdanska
 Viktora Bubnja
 Vinodolska
 Vinska
 Višegradska
+Višnjarska
 Vladimira Nazora
 Vladimira Rolovića
 Vlasinska
@@ -451,12 +478,14 @@ Vranjska
 Vratarnička
 Vražogrnačka
 Vrbaska
+Vrbička
 Zadarska
 Zagorska
 Zeleni Vrh
 Zemunska
 Zenička
 Zetska
+Zidarska
 Zlatiborska
 Zlatka Šnajdera
 Zlotska
@@ -475,11 +504,13 @@ Zvornička
 Čučuk Stanina
 Đerdapska
 Đorđa Andrejevića Kuna
+Đorđa Genčića
 Đorđa Simeonovića
 Đorđa Stanojevića
 Đure Pucara
 Đure Salaja
 Đure Đakovića
+Đurđevdanska
 Šantićeva
 Šarplaninska
 Šavnička
