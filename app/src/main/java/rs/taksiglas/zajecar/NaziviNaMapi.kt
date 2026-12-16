@@ -23,4 +23,15 @@ object NaziviNaMapi {
         }
         return adresa
     }
+
+    /** Obrnuto: ako je adresa zapisana kao na Google Maps-u, vraća ime iz našeg spiska. */
+    fun izSpiska(adresa: String): String {
+        val n = UliceZajecar.normalizuj(adresa)
+        for ((izSpiska, naMapi) in RAZLIKE) {
+            val m = UliceZajecar.normalizuj(naMapi)
+            if (n == m) return izSpiska
+            if (n.startsWith("$m ")) return izSpiska + n.substring(m.length)
+        }
+        return adresa
+    }
 }
