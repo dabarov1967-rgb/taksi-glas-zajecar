@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import org.json.JSONArray
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -11,17 +12,21 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Traži koordinate adrese samo unutar granica grada Zaječara (OpenStreetMap / Nominatim),
- * da navigacija ne završi u istoj ulici u drugom gradu.
+ * Traži koordinate adrese samo u gradu Zaječaru (OpenStreetMap / Nominatim), bez sela,
+ * da navigacija ne završi u istoj ulici u drugom mestu.
  * Odgovor uvek stiže na glavnoj niti i tačno jednom; null znači "nije nađeno".
  */
 object GeokoderZajecar {
 
-    // Granice grada Zaječara (grad, ne cela opština).
+    // Okvir pretrage oko Zaječara. Sela unutar okvira izbacuju se posebno.
     private const val JUG = 43.865
     private const val SEVER = 43.945
     private const val ZAPAD = 22.185
     private const val ISTOK = 22.345
+
+    // Centar grada, približno.
+    private const val CENTAR_LAT = 43.904
+    private const val CENTAR_LON = 22.278
 
     private const val ROK_UKUPNO_MS = 9_000L
     private const val ROK_VEZE_MS = 3_000
@@ -89,9 +94,27 @@ object GeokoderZajecar {
         return svi.distinct().filter { it.isNotBlank() }
     }
 
+    /** Tačno ako je rezultat u selu, a ne u gradu. */
+    private fun jeSelo(o: JSONObject): Boolean {
+        val delovi = o.optJSONObject("address")
+        if (delovi != null && (delovi.has("village") || delovi.has("hamlet"))) return true
+        val naziv = TekstLatinica.bezDijakritika(
+            TekstLatinica.izCirilice(o.optString("display_name"))
+        ).lowercase()
+        return naziv.contains("veliki izvor")
+    }
+
+    /** Uporedna udaljenost od centra (manje znači bliže). */
+    private fun odCentra(lat: Double, lon: Double): Double {
+        val dy = lat - CENTAR_LAT
+        val dx = (lon - CENTAR_LON) * 0.72
+        return dx * dx + dy * dy
+    }
+
     private fun pitaj(upit: String): Pair<Double, Double>? {
         try {
-            val adresaUrl = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5" +
+            val adresaUrl = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10" +
+                "&addressdetails=1&accept-language=sr-Latn" +
                 "&countrycodes=rs&viewbox=$ZAPAD,$SEVER,$ISTOK,$JUG&bounded=1&q=" +
                 URLEncoder.encode(upit, "UTF-8")
             val veza = URL(adresaUrl).openConnection() as HttpURLConnection
@@ -102,14 +125,19 @@ object GeokoderZajecar {
                 if (veza.responseCode != 200) return null
                 val tekst = veza.inputStream.bufferedReader().use { it.readText() }
                 val niz = JSONArray(tekst)
+                var najbolji: Pair<Double, Double>? = null
                 for (i in 0 until niz.length()) {
                     val o = niz.getJSONObject(i)
                     val lat = o.optString("lat").toDoubleOrNull() ?: continue
                     val lon = o.optString("lon").toDoubleOrNull() ?: continue
                     if (lat < JUG || lat > SEVER || lon < ZAPAD || lon > ISTOK) continue
-                    return Pair(lat, lon)
+                    if (jeSelo(o)) continue
+                    val dosad = najbolji
+                    if (dosad == null || odCentra(lat, lon) < odCentra(dosad.first, dosad.second)) {
+                        najbolji = Pair(lat, lon)
+                    }
                 }
-                return null
+                return najbolji
             } finally {
                 veza.disconnect()
             }
