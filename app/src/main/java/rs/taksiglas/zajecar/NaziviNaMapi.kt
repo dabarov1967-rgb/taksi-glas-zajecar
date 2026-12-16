@@ -14,8 +14,50 @@ object NaziviNaMapi {
         "7. septembra" to "7. septembar"
     ).map { (izSpiska, naMapi) -> UliceZajecar.normalizuj(izSpiska) to naMapi }
 
+    /** Ulice iz naselja Višnjar: Google Maps-u se uz ime ulice šalje i naselje. */
+    private val VISNJAR: Set<String> = listOf(
+        "Avramička",
+        "Banjska",
+        "Davaoca Krvi",
+        "Dr Ljubice Mišić",
+        "Evropska",
+        "Grlištanska",
+        "Ilindenska",
+        "Istočna",
+        "Jelašnička",
+        "Južna",
+        "Kralja Petra Prvog",
+        "Marinovačka",
+        "Molerska",
+        "Naselje Višnjar",
+        "Poštanska",
+        "Prlitski Put",
+        "Ratarska",
+        "Ribarska",
+        "Saborska",
+        "Severna",
+        "Slavska",
+        "Starine Novaka",
+        "Staroplaninska",
+        "Svetosavska",
+        "Trnavačka",
+        "Vidovdanska",
+        "Višnjarska",
+        "Vrbička",
+        "Zidarska",
+        "Đorđa Genčića",
+        "Đurđevdanska"
+    ).map { UliceZajecar.normalizuj(it) }.toSet()
+
+    /** Tačno ako je adresa (sa kućnim brojem ili bez njega) ulica iz Višnjara. */
+    fun jeVisnjar(adresa: String): Boolean =
+        UliceZajecar.normalizuj(adresa) in VISNJAR ||
+            UliceZajecar.normalizuj(GeokoderZajecar.bezKucnogBroja(adresa)) in VISNJAR
+
     /** Ako Google Maps zna ulicu pod drugim imenom, menja ime ulice; kućni broj ostaje. */
     fun zaNavigaciju(adresa: String): String {
+        if (jeVisnjar(adresa)) return "${adresa.trim()}, Višnjar"
+
         val n = UliceZajecar.normalizuj(adresa)
         for ((izSpiska, naMapi) in RAZLIKE) {
             if (n == izSpiska) return naMapi
