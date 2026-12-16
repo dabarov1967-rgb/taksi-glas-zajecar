@@ -117,7 +117,6 @@ class MainActivity : ComponentActivity() {
     private var govorOpis by mutableStateOf("")
     private var cekaCenu by mutableStateOf(false)
     private var stalnoSlusanje by mutableStateOf(false)
-    private var pojacanMikrofon by mutableStateOf(false)
     private var moguPonistiti by mutableStateOf(false)
 
     private var ekran by mutableStateOf(EkranTip.GLAVNI)
@@ -183,8 +182,6 @@ class MainActivity : ComponentActivity() {
 
         stalnoSlusanje = postavke.getBoolean(KLJUC_STALNO, false)
         kontroler.postaviStalno(stalnoSlusanje)
-        pojacanMikrofon = postavke.getBoolean(KLJUC_POJACAN, false)
-        kontroler.postaviPojacanje(pojacanMikrofon)
 
         govor = AndroidGovor(
             context = this,
@@ -245,7 +242,6 @@ class MainActivity : ComponentActivity() {
                             govorOpis = govorOpis,
                             cekaCenu = cekaCenu,
                             stalnoSlusanje = stalnoSlusanje,
-                            pojacanMikrofon = pojacanMikrofon,
                             moguPonistiti = moguPonistiti,
                             naDozvolu = { traziIliOtvoriPostavke() },
                             naVoznju = {
@@ -264,8 +260,7 @@ class MainActivity : ComponentActivity() {
                             naPopis = { otvoriPopis() },
                             naIstoriju = { otvoriIstoriju() },
                             naCeneSela = { otvoriCene() },
-                            naStalno = { promeniStalno(it) },
-                            naPojacanje = { promeniPojacanje(it) }
+                            naStalno = { promeniStalno(it) }
                         )
                         if (rucniUnos) {
                             RucniUnosDijalog(
@@ -464,12 +459,6 @@ class MainActivity : ComponentActivity() {
             UpravljacVoznji.TRAJANJE_CENE_MS + 1000L
         )
         kontroler.slusajSada()
-    }
-
-    private fun promeniPojacanje(vrednost: Boolean) {
-        pojacanMikrofon = vrednost
-        postavke.edit().putBoolean(KLJUC_POJACAN, vrednost).apply()
-        kontroler.postaviPojacanje(vrednost)
     }
 
     private fun promeniStalno(vrednost: Boolean) {
@@ -1023,7 +1012,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val KLJUC_STALNO = "stalno_slusanje"
-        private const val KLJUC_POJACAN = "pojacan_mikrofon"
 
         /** Posle same reči „Piši“ ima ovoliko vremena da se izgovori adresa ili komanda. */
         private const val TRAJANJE_BUDJENJA_MS = 10_000L
@@ -1333,7 +1321,6 @@ private fun Ekran(
     govorOpis: String,
     cekaCenu: Boolean,
     stalnoSlusanje: Boolean,
-    pojacanMikrofon: Boolean,
     moguPonistiti: Boolean,
     naDozvolu: () -> Unit,
     naVoznju: () -> Unit,
@@ -1349,8 +1336,7 @@ private fun Ekran(
     naPopis: () -> Unit,
     naIstoriju: () -> Unit,
     naCeneSela: () -> Unit,
-    naStalno: (Boolean) -> Unit,
-    naPojacanje: (Boolean) -> Unit
+    naStalno: (Boolean) -> Unit
 ) {
     val bojaIndikatora = when (stanje) {
         Stanje.MIRUJE -> Color(0xFF757575)
@@ -1626,36 +1612,6 @@ private fun Ekran(
             Switch(
                 checked = stalnoSlusanje,
                 onCheckedChange = naStalno,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = CRNA,
-                    checkedTrackColor = ZLATNA,
-                    uncheckedThumbColor = ZLATNA,
-                    uncheckedTrackColor = Color(0xFF333338)
-                )
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(EK_POVRSINA)
-                .border(1.dp, EK_OKVIR, RoundedCornerShape(16.dp))
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "Pojačan mikrofon (probno)",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = EK_TEKST,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Switch(
-                checked = pojacanMikrofon,
-                onCheckedChange = naPojacanje,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = CRNA,
                     checkedTrackColor = ZLATNA,
