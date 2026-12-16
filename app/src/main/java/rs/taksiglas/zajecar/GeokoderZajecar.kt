@@ -50,6 +50,11 @@ object GeokoderZajecar {
 
     fun nadji(adresa: String, povratno: (Pair<Double, Double>?) -> Unit) {
         val glavna = Handler(Looper.getMainLooper())
+        // Višnjar se ne traži na OpenStreetMap: tekst ide pravo u Google Maps.
+        if (NaziviNaMapi.jeVisnjar(adresa)) {
+            glavna.post { povratno(null) }
+            return
+        }
         val jednom = AtomicBoolean(false)
         val zavrsi: (Pair<Double, Double>?) -> Unit = { rezultat ->
             if (jednom.compareAndSet(false, true)) {
