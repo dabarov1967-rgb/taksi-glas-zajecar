@@ -1,15 +1,17 @@
 package rs.taksiglas.zajecar
 
 import android.content.Context
-import android.location.Address
-import android.location.Geocoder
 import android.os.Handler
 import android.os.Looper
-import java.util.Locale
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Traži koordinate adrese samo unutar granica grada Zaječara,
+ * Traži koordinate adrese samo unutar granica grada Zaječara (OpenStreetMap / Nominatim),
  * da navigacija ne završi u istoj ulici u drugom gradu.
  * Odgovor uvek stiže na glavnoj niti i tačno jednom; null znači "nije nađeno".
  */
@@ -21,9 +23,27 @@ object GeokoderZajecar {
     private const val ZAPAD = 22.185
     private const val ISTOK = 22.345
 
-    private const val ROK_MS = 4_000L
+    private const val ROK_UKUPNO_MS = 9_000L
+    private const val ROK_VEZE_MS = 3_000
+    private const val PAUZA_IZMEDJU_MS = 1_100L
 
+    private val kes = ConcurrentHashMap<String, Pair<Double, Double>>()
+    private val BROJ_NA_KRAJU = Regex("^(.*\\D)\\s+\\d+\\S*$")
+
+    /** "Mihajla Pupina 34" postaje "Mihajla Pupina". Bez kućnog broja ostaje isto. */
+    fun bezKucnogBroja(adresa: String): String {
+        val tekst = adresa.trim()
+        val nadjeno = BROJ_NA_KRAJU.find(tekst) ?: return tekst
+        return nadjeno.groupValues[1].trim()
+    }
+
+    /** Stariji oblik poziva, ostavljen da se projekat gradi u svakom redosledu. */
+    @Suppress("UNUSED_PARAMETER")
     fun nadji(context: Context, adresa: String, povratno: (Pair<Double, Double>?) -> Unit) {
+        nadji(adresa, povratno)
+    }
+
+    fun nadji(adresa: String, povratno: (Pair<Double, Double>?) -> Unit) {
         val glavna = Handler(Looper.getMainLooper())
         val jednom = AtomicBoolean(false)
         val zavrsi: (Pair<Double, Double>?) -> Unit = { rezultat ->
@@ -31,44 +51,70 @@ object GeokoderZajecar {
                 glavna.post { povratno(rezultat) }
             }
         }
-        glavna.postDelayed({ zavrsi(null) }, ROK_MS)
-        try {
-            if (!Geocoder.isPresent()) {
-                zavrsi(null)
-                return
-            }
-            val geokoder = Geocoder(context.applicationContext, Locale.forLanguageTag("sr-Latn-RS"))
-            geokoder.getFromLocationName(
-                adresa + ", Zaječar",
-                5,
-                JUG,
-                ZAPAD,
-                SEVER,
-                ISTOK,
-                object : Geocoder.GeocodeListener {
-                    override fun onGeocode(addresses: MutableList<Address>) {
-                        zavrsi(izaberi(addresses))
+        glavna.postDelayed({ zavrsi(null) }, ROK_UKUPNO_MS)
+        val upiti = upitiZa(adresa)
+        Thread {
+            try {
+                var bioJeUpit = false
+                for (upit in upiti) {
+                    if (jednom.get()) return@Thread
+                    val uKesu = kes[upit]
+                    if (uKesu != null) {
+                        zavrsi(uKesu)
+                        return@Thread
                     }
-
-                    override fun onError(errorMessage: String?) {
-                        zavrsi(null)
+                    // Javni servis traži najviše jedan upit u sekundi.
+                    if (bioJeUpit) Thread.sleep(PAUZA_IZMEDJU_MS)
+                    bioJeUpit = true
+                    val rezultat = pitaj(upit)
+                    if (rezultat != null) {
+                        kes[upit] = rezultat
+                        zavrsi(rezultat)
+                        return@Thread
                     }
                 }
-            )
-        } catch (e: Exception) {
-            zavrsi(null)
-        }
+                zavrsi(null)
+            } catch (e: Exception) {
+                zavrsi(null)
+            }
+        }.start()
     }
 
-    /** Prva adresa koja je stvarno u gradu i ima ulicu. Ne izmišlja: bez ulice nema koordinata. */
-    private fun izaberi(adrese: List<Address>): Pair<Double, Double>? {
-        for (a in adrese) {
-            if (!a.hasLatitude() || !a.hasLongitude()) continue
-            if (a.latitude < JUG || a.latitude > SEVER) continue
-            if (a.longitude < ZAPAD || a.longitude > ISTOK) continue
-            if (a.thoroughfare.isNullOrBlank()) continue
-            return Pair(a.latitude, a.longitude)
+    /** Redom: cela adresa, pa ista ulica bez kućnog broja; i jedno i drugo i pod imenom iz spiska. */
+    private fun upitiZa(adresa: String): List<String> {
+        val imena = listOf(adresa.trim(), NaziviNaMapi.izSpiska(adresa.trim())).distinct()
+        val svi = ArrayList<String>()
+        for (ime in imena) svi.add(ime)
+        for (ime in imena) svi.add(bezKucnogBroja(ime))
+        return svi.distinct().filter { it.isNotBlank() }
+    }
+
+    private fun pitaj(upit: String): Pair<Double, Double>? {
+        try {
+            val adresaUrl = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5" +
+                "&countrycodes=rs&viewbox=$ZAPAD,$SEVER,$ISTOK,$JUG&bounded=1&q=" +
+                URLEncoder.encode(upit, "UTF-8")
+            val veza = URL(adresaUrl).openConnection() as HttpURLConnection
+            try {
+                veza.connectTimeout = ROK_VEZE_MS
+                veza.readTimeout = ROK_VEZE_MS
+                veza.setRequestProperty("User-Agent", "TaksiGlasZajecar/1.0 (licna aplikacija taksiste)")
+                if (veza.responseCode != 200) return null
+                val tekst = veza.inputStream.bufferedReader().use { it.readText() }
+                val niz = JSONArray(tekst)
+                for (i in 0 until niz.length()) {
+                    val o = niz.getJSONObject(i)
+                    val lat = o.optString("lat").toDoubleOrNull() ?: continue
+                    val lon = o.optString("lon").toDoubleOrNull() ?: continue
+                    if (lat < JUG || lat > SEVER || lon < ZAPAD || lon > ISTOK) continue
+                    return Pair(lat, lon)
+                }
+                return null
+            } finally {
+                veza.disconnect()
+            }
+        } catch (e: Exception) {
+            return null
         }
-        return null
     }
 }
