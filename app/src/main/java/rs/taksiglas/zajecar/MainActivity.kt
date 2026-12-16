@@ -506,17 +506,37 @@ class MainActivity : ComponentActivity() {
      * Dugme POPIS: otvara prozor popisa za trenutnu smenu. Ako smena ne postoji,
      * počinje nova, da se početna kilometraža može upisati pre prve vožnje.
      */
-    /** Otvara Google Maps sa navigacijom do adrese. Bez Mapsa otvara isti cilj u pregledaču. */
+    /**
+     * Otvara Google Maps sa navigacijom do adrese. Adresa iz grada prvo se traži samo unutar
+     * granica Zaječara (GeokoderZajecar), da navigacija ne završi u drugom gradu. Ako to ne uspe,
+     * ide običan tekst sa gradom. Sela idu odmah kao tekst.
+     */
     private fun otvoriNavigaciju(adresa: String) {
+        val jeSelo = adresa.trim().startsWith("selo ", ignoreCase = true)
         val bezSela = adresa.trim().replace(Regex("^selo\\s+", RegexOption.IGNORE_CASE), "")
-        // Uvek dodajemo grad, da Maps ne traži istu ulicu u Nišu ili drugom gradu.
-        // Ako je "Zaječar" već u adresi, ne dodaje se dvaput.
+        // Neke ulice Google Maps zove drugačije nego spisak (npr. "27. mart"): vidi NaziviNaMapi.
+        val zaMapu = NaziviNaMapi.zaNavigaciju(bezSela)
+        // Grad se uvek dodaje; ako je "Zaječar" već u adresi, ne dodaje se dvaput.
         val upit = if (UliceZajecar.normalizuj(bezSela).contains("zajecar")) {
-            bezSela
+            zaMapu
         } else {
-            "$bezSela, Zaječar, Srbija"
+            "$zaMapu, Zaječar, Srbija"
         }
-        val cilj = Uri.encode(upit)
+        if (jeSelo) {
+            pokreniNavigaciju(Uri.encode(upit))
+            return
+        }
+        GeokoderZajecar.nadji(this, zaMapu) { koordinate ->
+            if (koordinate != null) {
+                pokreniNavigaciju("${koordinate.first},${koordinate.second}")
+            } else {
+                pokreniNavigaciju(Uri.encode(upit))
+            }
+        }
+    }
+
+    /** Šalje cilj (već kodiran tekst ili koordinate "lat,lon") u Google Maps; bez Mapsa u pregledač. */
+    private fun pokreniNavigaciju(cilj: String) {
         try {
             val navigacija = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$cilj&mode=d"))
                 .setPackage("com.google.android.apps.maps")
