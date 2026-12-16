@@ -508,8 +508,9 @@ class MainActivity : ComponentActivity() {
      */
     /**
      * Otvara Google Maps sa navigacijom do adrese. Adresa iz grada prvo se traži samo unutar
-     * granica Zaječara (GeokoderZajecar), da navigacija ne završi u drugom gradu. Ako to ne uspe,
-     * ide običan tekst sa gradom. Sela idu odmah kao tekst.
+     * granica Zaječara (GeokoderZajecar, OpenStreetMap), pa se u Maps šalju koordinate. Ako to ne
+     * uspe, ide tekst "ulica, Zaječar, Srbija" bez kućnog broja, da Maps ne pogodi isti broj u
+     * drugom gradu. Sela idu odmah kao tekst.
      */
     private fun otvoriNavigaciju(adresa: String) {
         val jeSelo = adresa.trim().startsWith("selo ", ignoreCase = true)
@@ -517,20 +518,18 @@ class MainActivity : ComponentActivity() {
         // Neke ulice Google Maps zove drugačije nego spisak (npr. "27. mart"): vidi NaziviNaMapi.
         val zaMapu = NaziviNaMapi.zaNavigaciju(bezSela)
         // Grad se uvek dodaje; ako je "Zaječar" već u adresi, ne dodaje se dvaput.
-        val upit = if (UliceZajecar.normalizuj(bezSela).contains("zajecar")) {
-            zaMapu
-        } else {
-            "$zaMapu, Zaječar, Srbija"
+        val saGradom: (String) -> String = { tekst ->
+            if (UliceZajecar.normalizuj(tekst).contains("zajecar")) tekst else "$tekst, Zaječar, Srbija"
         }
         if (jeSelo) {
-            pokreniNavigaciju(Uri.encode(upit))
+            pokreniNavigaciju(Uri.encode(saGradom(zaMapu)))
             return
         }
-        GeokoderZajecar.nadji(this, zaMapu) { koordinate ->
+        GeokoderZajecar.nadji(bezSela) { koordinate ->
             if (koordinate != null) {
                 pokreniNavigaciju("${koordinate.first},${koordinate.second}")
             } else {
-                pokreniNavigaciju(Uri.encode(upit))
+                pokreniNavigaciju(Uri.encode(saGradom(GeokoderZajecar.bezKucnogBroja(zaMapu))))
             }
         }
     }
