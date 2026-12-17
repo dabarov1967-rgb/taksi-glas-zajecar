@@ -312,6 +312,20 @@ class UpravljacVoznji(
         return null
     }
 
+    /** Upisuje cenu izmerenu preko GPS-a. Cenu koja je već upisana ne menja. */
+    fun upisiIzmerenuCenu(oznaka: String, broj: Int, iznos: Int) {
+        val voznja = red.voznja(broj)
+        if (smena?.oznaka != oznaka || voznja == null) {
+            govor.reci("Ne postoji vožnja $broj.")
+        } else if (voznja.cena != null) {
+            govor.reci("Vožnja $broj već ima cenu ${voznja.cena} dinara.")
+        } else {
+            postaviCenu(Cena(iznos, broj))
+            zatraziGps(oznaka, broj, false)
+        }
+        naPromena()
+    }
+
     private fun primiAdresu(adresa: String, p: Prepoznato) {
         if (nepouzdano(p)) {
             cekanje = Cekanje.PotvrdaAdrese(adresa)
