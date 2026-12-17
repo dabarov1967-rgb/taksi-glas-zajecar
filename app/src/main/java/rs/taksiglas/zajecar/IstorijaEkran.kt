@@ -270,7 +270,8 @@ private fun IstorijaSadrzaj(
                 items(voznje) { v ->
                     val pocetak = IzmenaVoznje.formatVreme(v.vremeUnosa, zona)
                     val kraj = v.vremeZavrsetka?.let { IzmenaVoznje.formatVreme(it, zona) } ?: "..."
-                    val cena = v.cena?.let { "$it RSD" } ?: "cena: čeka"
+                    val cena = (v.cena?.let { "$it RSD" } ?: "cena: čeka") +
+                        Merac.tekst(androidx.compose.ui.platform.LocalContext.current, v.vremeUnosa)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
