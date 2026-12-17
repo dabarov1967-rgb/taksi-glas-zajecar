@@ -9,6 +9,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -20,7 +24,7 @@ private val CRVENA_DAN = Color(0xFFEF5350)
 private val DIJALOG_DAN = Color(0xFF1A1A1A)
 
 /**
- * Presek dana sa potvrdom dodirom. Dan se zatvara tek kad se pritisne DA, ZAVRŠI.
+ * Prvo traži PIN (isti kao za istoriju), pa prikazuje presek dana sa potvrdom dodirom. Dan se zatvara tek kad se pritisne DA, ZAVRŠI.
  */
 @Composable
 fun ZavrsiDanDijalog(
@@ -30,6 +34,16 @@ fun ZavrsiDanDijalog(
     naZavrsi: () -> Unit,
     naZatvori: () -> Unit
 ) {
+    var otkljucano by remember { mutableStateOf(false) }
+    if (!otkljucano) {
+        PinDijalog(
+            nazivDana = "Dugme ZAVRŠI DAN",
+            naPotvrdi = { otkljucano = true },
+            naZatvori = naZatvori
+        )
+        return
+    }
+
     AlertDialog(
         onDismissRequest = naZatvori,
         containerColor = DIJALOG_DAN,
