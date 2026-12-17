@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
     private var ceneSela by mutableStateOf<Map<String, Int>>(emptyMap())
     private var rucniUnos by mutableStateOf(false)
     private var zavrsiDanProzor by mutableStateOf(false)
+    private var vratiOpis by mutableStateOf<String?>(null)
     private var popisProzor by mutableStateOf(false)
     private var glasProzor by mutableStateOf(false)
     private var uputstvoProzor by mutableStateOf(false)
@@ -263,12 +264,20 @@ class MainActivity : ComponentActivity() {
                             naStalno = { promeniStalno(it) },
                             naKreni = { kreniMerenje() },
                             naStigao = { zavrsiMerenje() },
-                            naPrekini = { Merac.zaustavi(this) }
+                            naPrekini = { Merac.zaustavi(this) },
+                            naVratiSmenu = { otvoriVracanje() }
                         )
                         if (rucniUnos) {
                             RucniUnosDijalog(
                                 naUpisi = { adresa, cena -> upisiRucno(adresa, cena) },
                                 naZatvori = { zatvoriRucniUnos() }
+                            )
+                        }
+                        vratiOpis?.let { opis ->
+                            VratiSmenuDijalog(
+                                opis = opis,
+                                naPotvrdi = { potvrdiVracanje() },
+                                naZatvori = { zatvoriVracanje() }
                             )
                         }
                         if (zavrsiDanProzor) {
@@ -745,6 +754,40 @@ class MainActivity : ComponentActivity() {
         if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
             kontroler.pocni()
         }
+    }
+
+    // ---- vraćanje prethodne smene ----
+
+    private fun otvoriVracanje() {
+        val s = skladiste ?: return
+        if (Merac.aktivan) {
+            govor.reci("Prvo završi merenje vožnje.")
+            return
+        }
+        kontroler.zaustavi()
+        cekaCenu = false
+        vratiOpis = VratiSmenu.opis(s)
+    }
+
+    private fun zatvoriVracanje() {
+        vratiOpis = null
+        if (imaDozvolu && ekran == EkranTip.GLAVNI) kontroler.pocni()
+    }
+
+    private fun potvrdiVracanje() {
+        val s = skladiste
+        if (s != null) {
+            try {
+                val poruka = VratiSmenu.vrati(s)
+                upravljac = napraviUpravljac()
+                voznje = upravljac?.voznje ?: emptyList()
+                moguPonistiti = upravljac?.mozePonistiti ?: false
+                govor.reci(poruka)
+            } catch (e: Exception) {
+                poslednjaGreska = "Greška: ${e.message}"
+            }
+        }
+        zatvoriVracanje()
     }
 
     // ---- ručni unos ----
@@ -1369,7 +1412,8 @@ private fun Ekran(
     naStalno: (Boolean) -> Unit,
     naKreni: () -> Unit,
     naStigao: () -> Unit,
-    naPrekini: () -> Unit
+    naPrekini: () -> Unit,
+    naVratiSmenu: () -> Unit
 ) {
     val bojaIndikatora = when (stanje) {
         Stanje.MIRUJE -> Color(0xFF757575)
@@ -1655,6 +1699,10 @@ private fun Ekran(
         }
 
         MeracKartica(naKreni, naStigao, naPrekini)
+
+        androidx.compose.material3.TextButton(onClick = naVratiSmenu) {
+            Text("VRATI PRETHODNU SMENU")
+        }
 
         // Vožnje u smeni.
         if (voznje.isEmpty()) {
