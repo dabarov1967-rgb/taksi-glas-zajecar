@@ -260,7 +260,10 @@ class MainActivity : ComponentActivity() {
                             naPopis = { otvoriPopis() },
                             naIstoriju = { otvoriIstoriju() },
                             naCeneSela = { otvoriCene() },
-                            naStalno = { promeniStalno(it) }
+                            naStalno = { promeniStalno(it) },
+                            naKreni = { kreniMerenje() },
+                            naStigao = { zavrsiMerenje() },
+                            naPrekini = { Merac.zaustavi(this) }
                         )
                         if (rucniUnos) {
                             RucniUnosDijalog(
@@ -459,6 +462,33 @@ class MainActivity : ComponentActivity() {
             UpravljacVoznji.TRAJANJE_CENE_MS + 1000L
         )
         kontroler.slusajSada()
+    }
+
+    /** Dugme KRENI: meri put za poslednju vožnju koja još nema cenu. */
+    private fun kreniMerenje() {
+        val u = upravljac ?: return
+        val voznja = u.voznje.filter { it.cena == null }.maxByOrNull { it.broj }
+        val oznaka = u.oznakaSmene
+        if (voznja == null || oznaka == null) {
+            govor.reci("Nema vožnje bez cene. Prvo upiši vožnju.")
+            return
+        }
+        val dozvola = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
+        val upravnik = getSystemService(android.location.LocationManager::class.java)
+        if (dozvola != android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            !upravnik.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)
+        ) {
+            govor.reci("Uključi lokaciju i dozvoli preciznu lokaciju za aplikaciju.")
+            return
+        }
+        Merac.pokreni(this, oznaka, voznja.broj)
+    }
+
+    /** Dugme STIGAO: zaustavlja merenje i upisuje cenu u vožnju. */
+    private fun zavrsiMerenje() {
+        val iznos = Merac.cena()
+        Merac.zaustavi(this)
+        upravljac?.upisiIzmerenuCenu(Merac.smena, Merac.broj, iznos)
     }
 
     private fun promeniStalno(vrednost: Boolean) {
@@ -1336,7 +1366,10 @@ private fun Ekran(
     naPopis: () -> Unit,
     naIstoriju: () -> Unit,
     naCeneSela: () -> Unit,
-    naStalno: (Boolean) -> Unit
+    naStalno: (Boolean) -> Unit,
+    naKreni: () -> Unit,
+    naStigao: () -> Unit,
+    naPrekini: () -> Unit
 ) {
     val bojaIndikatora = when (stanje) {
         Stanje.MIRUJE -> Color(0xFF757575)
@@ -1620,6 +1653,8 @@ private fun Ekran(
                 )
             )
         }
+
+        MeracKartica(naKreni, naStigao, naPrekini)
 
         // Vožnje u smeni.
         if (voznje.isEmpty()) {
