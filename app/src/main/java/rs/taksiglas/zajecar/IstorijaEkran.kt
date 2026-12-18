@@ -68,7 +68,8 @@ fun IstorijaEkran(
     naIzvoz: (PeriodIzvoza) -> Unit,
     stanjeDana: (String) -> StanjeKatanca,
     naOtkljucaj: (String) -> Unit,
-    naZakljucaj: (String) -> Unit
+    naZakljucaj: (String) -> Unit,
+    naPromeniDatum: (String) -> String?
 ) {
     var podEkran by remember { mutableStateOf(PodEkran.NISTA) }
 
@@ -94,6 +95,7 @@ fun IstorijaEkran(
             stanjeDana = stanjeDana,
             naOtkljucaj = naOtkljucaj,
             naZakljucaj = naZakljucaj,
+            naPromeniDatum = naPromeniDatum,
             naStatistiku = { podEkran = PodEkran.STATISTIKA },
             naKopiju = { podEkran = PodEkran.KOPIJA }
         )
@@ -113,6 +115,7 @@ private fun IstorijaSadrzaj(
     stanjeDana: (String) -> StanjeKatanca,
     naOtkljucaj: (String) -> Unit,
     naZakljucaj: (String) -> Unit,
+    naPromeniDatum: (String) -> String?,
     naStatistiku: () -> Unit,
     naKopiju: () -> Unit
 ) {
@@ -120,6 +123,7 @@ private fun IstorijaSadrzaj(
     var izabrana by remember { mutableStateOf<Voznja?>(null) }
     var izvozProzor by remember { mutableStateOf(false) }
     var pinZaDan by remember { mutableStateOf<String?>(null) }
+    var datumProzor by remember { mutableStateOf(false) }
 
     // Zaključan dan se otvara tek posle PIN-a, a ostali odmah.
     val klikDana: (String) -> Unit = { oznaka ->
@@ -272,6 +276,26 @@ private fun IstorijaSadrzaj(
                     )
                 ) {
                     Text(text = "PDF / ŠTAMPA", fontSize = 18.sp)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = { datumProzor = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = LINIJA_BOJA,
+                        contentColor = ZLATNA_BOJA
+                    )
+                ) {
+                    Text(text = "PROMENI DATUM SMENE", fontSize = 18.sp)
+                }
+                if (datumProzor && izabraniDan != null) {
+                    PromenaDatumaDijalog(
+                        predlog = PromenaDatuma.predlog(voznje, izabraniDan),
+                        naPotvrdi = naPromeniDatum,
+                        naZatvori = { datumProzor = false }
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
