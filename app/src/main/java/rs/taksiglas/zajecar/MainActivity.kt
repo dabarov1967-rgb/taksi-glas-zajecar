@@ -1732,9 +1732,16 @@ private fun Ekran(
                 Text(text = stringResource(R.string.dugme_dozvola), fontSize = 20.sp)
             }
         } else if (!stalnoSlusanje) {
+            // Dok se snima vožnja glasom, na dugmetu piše broj vožnje koja se upisuje.
+            val snimaVoznju = stanje == Stanje.SLUSA && !cekaCenu && voznje.isNotEmpty()
+            val tekstDugmeta = if (snimaVoznju) {
+                stringResource(R.string.dugme_voznja) + " " + ((voznje.maxOfOrNull { it.broj } ?: 0) + 1)
+            } else {
+                stringResource(R.string.dugme_voznja)
+            }
             EkVelikoDugme(
                 ikona = EkIkonaTip.MIK,
-                tekst = stringResource(R.string.dugme_voznja),
+                tekst = tekstDugmeta,
                 pozadina = ZLATNA,
                 bojaTeksta = CRNA,
                 bojaIkone = CRNA,
