@@ -3,7 +3,6 @@ package rs.taksiglas.zajecar
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class SmenaPraviloTest {
@@ -44,20 +43,28 @@ class SmenaPraviloTest {
     }
 
     @Test
-    fun viseOdDvanaestSati_pocinjeNovaSmena() {
+    fun viseOdDvanaestSati_smenaSeNeMenjaSama() {
         val pocetak = ms(2026, 12, 7, 6, 0)
         val prva = SmenaPravilo.zaNovuVoznju(null, pocetak, ZONA)
         val kasnije = pocetak + 12 * SAT + 60_000L
         val druga = SmenaPravilo.zaNovuVoznju(prva, kasnije, ZONA)
-        assertNotEquals(prva.oznaka, druga.oznaka)
-        assertEquals("2026-12-07 18:01", druga.oznaka)
-        assertEquals(kasnije, druga.pocetakMs)
+        assertEquals(prva.oznaka, druga.oznaka)
+        assertEquals(pocetak, druga.pocetakMs)
+    }
+
+    @Test
+    fun posleDvaDana_smenaSeNeMenjaSama() {
+        val pocetak = ms(2026, 12, 7, 6, 0)
+        val prva = SmenaPravilo.zaNovuVoznju(null, pocetak, ZONA)
+        val druga = SmenaPravilo.zaNovuVoznju(prva, pocetak + 48 * SAT, ZONA)
+        assertEquals(prva.oznaka, druga.oznaka)
     }
 
     @Test
     fun dveSmeneIstogDatuma_imajuRazliciteOznake() {
+        // Posle ZAVRŠI DAN nema trenutne smene (null), pa počinje nova.
         val prva = SmenaPravilo.zaNovuVoznju(null, ms(2026, 12, 7, 0, 30), ZONA)
-        val druga = SmenaPravilo.zaNovuVoznju(prva, ms(2026, 12, 7, 20, 0), ZONA)
+        val druga = SmenaPravilo.zaNovuVoznju(null, ms(2026, 12, 7, 20, 0), ZONA)
         assertEquals("2026-12-07 00:30", prva.oznaka)
         assertEquals("2026-12-07 20:00", druga.oznaka)
     }
