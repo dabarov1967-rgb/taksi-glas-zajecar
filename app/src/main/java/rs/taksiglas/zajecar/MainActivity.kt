@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
     private var rucniUnos by mutableStateOf(false)
     private var cenaVoznjaBroj by mutableStateOf<Int?>(null)
     private var pinPonisti by mutableStateOf(false)
+    private var obrisiVoznjaBroj by mutableStateOf<Int?>(null)
     private var zavrsiDanProzor by mutableStateOf(false)
     private var vratiOpis by mutableStateOf<String?>(null)
     private var popisProzor by mutableStateOf(false)
@@ -163,7 +164,7 @@ class MainActivity : ComponentActivity() {
         imaDozvolu = odobreno
         if (odobreno) {
             trajnoOdbijeno = false
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && obrisiVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -270,7 +271,8 @@ class MainActivity : ComponentActivity() {
                             naUsao = { Merac.putnikUsao(this) },
                             naKraj = { Merac.zavrsi(this) },
                             naVratiSmenu = { otvoriVracanje() },
-                            naCenuVoznje = { otvoriCenuVoznje(it) }
+                            naCenuVoznje = { otvoriCenuVoznje(it) },
+                            naObrisiVoznju = { otvoriBrisanje(it) }
                         )
                         if (rucniUnos) {
                             RucniUnosDijalog(
@@ -288,6 +290,13 @@ class MainActivity : ComponentActivity() {
                                     naZatvori = { zatvoriCenuVoznje() }
                                 )
                             }
+                        }
+                        obrisiVoznjaBroj?.let { brojVoznje ->
+                            PinDijalog(
+                                nazivDana = "Brisanje vožnje ",
+                                naPotvrdi = { potvrdiBrisanje() },
+                                naZatvori = { zatvoriBrisanje() }
+                            )
                         }
                         if (pinPonisti) {
                             PinPonistiDijalog(
@@ -363,7 +372,7 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (imaDozvolu) {
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && obrisiVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -830,6 +839,33 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) {
             "Greška: ${e.message}"
         }
+    }
+
+    // ---- brisanje vožnje sa spiska ----
+
+    private fun otvoriBrisanje(v: Voznja) {
+        kontroler.zaustavi()
+        cekaCenu = false
+        obrisiVoznjaBroj = v.broj
+    }
+
+    private fun zatvoriBrisanje() {
+        obrisiVoznjaBroj = null
+        if (imaDozvolu && ekran == EkranTip.GLAVNI) kontroler.pocni()
+    }
+
+    /** Posle tačnog PIN-a vožnja se briše. Brisanje može da se poništi dugmetom PONIŠTI. */
+    private fun potvrdiBrisanje() {
+        val broj = obrisiVoznjaBroj
+        obrisiVoznjaBroj = null
+        if (broj != null) {
+            try {
+                upravljac?.obrisiIzSpiska(broj)
+            } catch (e: Exception) {
+                poslednjaGreska = "Greška: ${e.message}"
+            }
+        }
+        if (imaDozvolu && ekran == EkranTip.GLAVNI) kontroler.pocni()
     }
 
     // ---- cena za vožnju iz spiska ----
@@ -1393,7 +1429,12 @@ private fun EkPlocica(
 
 /** Kartica jedne vožnje. Poslednja vožnja ima zlatni rub: na nju ide dugme NAVIGACIJA. */
 @Composable
-private fun EkKarticaVoznje(v: Voznja, poslednja: Boolean, naUpisiCenu: () -> Unit) {
+private fun EkKarticaVoznje(
+    v: Voznja,
+    poslednja: Boolean,
+    naUpisiCenu: () -> Unit,
+    naObrisi: () -> Unit
+) {
     val pocetak = vremeTekst(v.vremeUnosa)
     val kraj = v.vremeZavrsetka?.let { vremeTekst(it) } ?: "..."
     val kontekst = androidx.compose.ui.platform.LocalContext.current
@@ -1465,6 +1506,25 @@ private fun EkKarticaVoznje(v: Voznja, poslednja: Boolean, naUpisiCenu: () -> Un
             if (poslednja || Dug.jeDug(v) || Dug.jePlacenoNaknadno(v)) {
                 DugKontrole(v, poslednja)
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = naObrisi,
+                modifier = Modifier.height(36.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, Color(0xFFFF4D4D)),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = EK_POVRSINA,
+                    contentColor = Color(0xFFFF4D4D)
+                ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+            ) {
+                Text(
+                    text = "OBRIŠI",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
         }
         Spacer(modifier = Modifier.width(10.dp))
         Text(
@@ -1506,7 +1566,8 @@ private fun Ekran(
     naUsao: () -> Unit,
     naKraj: () -> Unit,
     naVratiSmenu: () -> Unit,
-    naCenuVoznje: (Voznja) -> Unit
+    naCenuVoznje: (Voznja) -> Unit,
+    naObrisiVoznju: (Voznja) -> Unit
 ) {
     val bojaIndikatora = when (stanje) {
         Stanje.MIRUJE -> Color(0xFF757575)
@@ -1814,7 +1875,12 @@ private fun Ekran(
                 modifier = Modifier.fillMaxWidth()
             )
             voznje.forEach { v ->
-                EkKarticaVoznje(v, v.broj == brojPoslednje, naUpisiCenu = { naCenuVoznje(v) })
+                EkKarticaVoznje(
+                    v,
+                    v.broj == brojPoslednje,
+                    naUpisiCenu = { naCenuVoznje(v) },
+                    naObrisi = { naObrisiVoznju(v) }
+                )
             }
             Button(
                 onClick = naZavrsiDan,
