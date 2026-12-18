@@ -1,6 +1,9 @@
 package rs.taksiglas.zajecar
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -52,6 +55,15 @@ fun RucniUnosDijalog(
     var cena by remember { mutableStateOf("") }
     var greska by remember { mutableStateOf("") }
 
+    // Predlozi iz spiska ulica: traži se deo adrese bez kućnog broja na kraju.
+    val ulicaDeo = adresa.trim().replace(Regex("\\s+\\d\\S*$"), "")
+    val predlozi = remember(ulicaDeo) {
+        if (ulicaDeo.isEmpty()) emptyList() else UliceZajecar.trazi(ulicaDeo).take(30)
+    }
+    val vecIzabrana = predlozi.size == 1 &&
+        UliceZajecar.normalizuj(predlozi[0]) == UliceZajecar.normalizuj(ulicaDeo)
+    val prikaziPredloge = predlozi.isNotEmpty() && !vecIzabrana && ulicaDeo == adresa.trim()
+
     AlertDialog(
         onDismissRequest = naZatvori,
         containerColor = DIJALOG_RUCNO,
@@ -68,6 +80,25 @@ fun RucniUnosDijalog(
                     colors = poljeBojeRucno(),
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (prikaziPredloge) {
+                    androidx.compose.foundation.lazy.LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 170.dp)
+                    ) {
+                        items(predlozi) { naziv ->
+                            Text(
+                                text = naziv,
+                                fontSize = 18.sp,
+                                color = Color(0xFFF3EFE4),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { adresa = "$naziv " }
+                                    .padding(vertical = 10.dp)
+                            )
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = cena,
