@@ -24,87 +24,80 @@ private class OdeljakUputstva(val naslov: String, val tekst: String)
 
 private val ODELJCI = listOf(
     OdeljakUputstva(
+        "Ukratko: jedan običan dan",
+        "1. Pritisni VOŽNJA i reci adresu.\n2. Putnik uđe, voziš. Telefon sam meri kilometre.\n3. Kad stigneš, pritisni CENA i reci koliko košta.\n4. Kad završiš sve vožnje, uradi POPIS, pa pritisni ZAVRŠI DAN.\nSve ostalo u uputstvu je za posebne slučajeve."
+    ),
+    OdeljakUputstva(
         "Nova vožnja",
-        "Pritisni VOŽNJA i reci adresu, na primer „Durmitorska 62“. " +
-            "Ako aplikacija nije sigurna da je dobro čula, pita „Da li je tačno?“. " +
-            "Odgovori „da“ ili „ne“. Za selo reci „selo Vrbica 12“."
+        "Pritisni VOŽNJA i reci adresu, na primer „Durmitorska 62“.\nAko aplikacija nije sigurna da je dobro čula, pita „Da li je tačno?“. Reci „da“ ili „ne“.\nZa selo reci „selo Vrbica 12“."
     ),
     OdeljakUputstva(
         "Cena",
-        "Pritisni CENA i reci iznos, na primer „petsto“. " +
-            "Cena se upisuje najstarijoj vožnji koja je još nema. " +
-            "Kad vožnji sa adresom „selo ...“ upišeš cenu, aplikacija je zapamti " +
-            "i sledeći put je upiše sama. " +
-            "Kad prvi put upišeš cenu, aplikacija zapamti i gde si stao (završna adresa). " +
-            "Ispravka cene završnu adresu ne menja."
-    ),
-    OdeljakUputstva(
-        "Tri adrese (GPS)",
-        "Svaka vožnja ima tri adrese, a ti govoriš samo adresu preuzimanja i cenu. " +
-            "Kad kažeš adresu, telefon zapamti gde si bio (startna adresa). " +
-            "Kad kažeš cenu, zapamti gde si stao (završna adresa). " +
-            "Ništa novo ne moraš da govoriš i ne pritiskaš. " +
-            "Prvi put dozvoli lokaciju: Tačna lokacija, Dok koristim aplikaciju. " +
-            "Ako nema GPS-a ili interneta, vožnja se upiše kao i dosad, samo bez ove dve adrese, " +
-            "pa ih možeš dopisati u Istoriji. " +
-            "Telefon ponekad vrati samo ulicu bez broja, ili samo mesto bez adrese. " +
-            "Za sela sa zapamćenom cenom završna adresa se ne upisuje sama."
-    ),
-    OdeljakUputstva(
-        "Navigacija",
-        "NAVIGACIJA otvara Google Maps do poslednje vožnje. " +
-            "Bez interneta radi samo ako je u Google Maps preuzeta mapa Zaječara."
-    ),
-    OdeljakUputstva(
-        "Poništavanje",
-        "Pogrešio si? Reci „poništi“ ili pritisni dugme PONIŠTI. Aplikacija vraća poslednju " +
-            "radnju (upis vožnje, cenu, kraj, ispravku adrese ili brisanje vožnje) i odmah " +
-            "izgovori šta je vratila, na primer „Poništeno. Vožnja 4, cena 500 je uklonjena.“ " +
-            "Svako novo „poništi“ vraća još jednu radnju unazad, do 5 radnji. " +
-            "Ne pita „da li si siguran“. Završetak dana se ne poništava. " +
-            "Posle zatvaranja aplikacije ili završetka dana spisak radnji je prazan. " +
-            "Ako aplikacija baš čeka tvoj odgovor „da“ ili „ne“, „poništi“ samo odbacuje to pitanje. " +
-            "Dugme PONIŠTI se pojavljuje samo kad ima šta da se poništi."
+        "Pritisni CENA i reci iznos, na primer „petsto“.\nCena se upisuje najstarijoj vožnji koja je još nema.\nKad vožnji „selo ...“ upišeš cenu, aplikacija je zapamti i sledeći put je upiše sama.\nCena plaćene vožnje je zelena."
     ),
     OdeljakUputstva(
         "Upiši ručno",
-        "Kad ne želiš glasom: upiši adresu i cenu, pa pritisni UPIŠI. " +
-            "Cena nije obavezna, možeš je dodati kasnije. " +
-            "Ručni unos ne beleži startnu i završnu adresu, njih možeš dopisati u Istoriji."
+        "Kad ne želiš glasom, pritisni Upiši ručno. Počni da kucaš adresu i ispod polja se pojave ulice.\nDodirni ulicu, dopiši broj kuće, pa pritisni UPIŠI.\nAko ne izabereš ulicu sa spiska, upisaće se baš ono što si ukucao. Spisak ulica se zbog toga ne menja.\nCena nije obavezna, možeš je dodati kasnije."
+    ),
+    OdeljakUputstva(
+        "Ulice Zaječara",
+        "Spisak svih ulica. Ukucaj deo imena (može i bez kvačica), dodirni ulicu, upiši broj kuće i pritisni UPIŠI VOŽNJU."
+    ),
+    OdeljakUputstva(
+        "Kartica vožnje",
+        "Svaka vožnja u spisku ima svoju karticu. Na njoj su dugmad:\nUPIŠI CENU: piše se samo ako vožnja još nema cenu. Ukucaš iznos i pritisneš UPIŠI.\nNEPLAĆENO i PLAĆENO: pogledaj odeljak „Putnik nema para“.\nOBRIŠI: briše celu vožnju. Traži PIN. Ako pogrešiš, pritisni PONIŠTI."
+    ),
+    OdeljakUputstva(
+        "Kilometri (GPS)",
+        "Čim upišeš adresu, telefon počinje da broji kilometre. Lokacija (GPS) mora da bude uključena, a aplikaciji dozvoli Tačnu lokaciju.\nNa ekranu se vidi koliko si kilometara prešao.\nIdeš po putnika? Kad uđe u auto, pritisni PUTNIK UŠAO. Kilometri kreću od nule.\nKad upišeš cenu, merenje staje i pored cene piše kilometri, na primer „500 RSD, 5,0 km“.\nZa selo sa zapamćenom cenom cena je već tu, pa merenje staje kad pritisneš Završi merenje ili kad upišeš sledeću adresu.\nMeri i kad je ekran ugašen. Ako je GPS isključen, piše poruka da se kilometri ne mere, a sve ostalo radi kao i pre."
+    ),
+    OdeljakUputstva(
+        "Putnik nema para",
+        "Na kartici vožnje pritisni NEPLAĆENO. Vožnja postaje crvena i podebljana.\nCena ostaje upisana, ali ne ulazi u zbir, popis i statistiku. U popisu i u PDF-u piše crveno koliko je neplaćeno.\nKad putnik plati, pritisni PLAĆENO, pa DA, PLAĆENO. Tekst postaje zelen, a cena ulazi u zbir.\nPogrešio si? Na zelenoj vožnji pritisni ISPRAVI (traži PIN) i izaberi VRATI NA NEPLAĆENO ili SKINI OZNAKU.\nAko je vožnja iz starijeg dana, otvori taj dan u Istoriji, dodirni vožnju i tu su ista dugmad."
+    ),
+    OdeljakUputstva(
+        "Poništi",
+        "Pogrešio si? Reci „poništi“ ili pritisni dugme PONIŠTI (dugme traži PIN).\nAplikacija vraća poslednju radnju i izgovori šta je vratila. Svako novo „poništi“ vraća još jednu unazad, do 5 radnji.\nZavršetak dana se ne poništava. Dugme PONIŠTI se vidi samo kad ima šta da se poništi."
+    ),
+    OdeljakUputstva(
+        "Navigacija",
+        "NAVIGACIJA otvara Google Maps do poslednje vožnje.\nBez interneta radi samo ako je u Google Maps preuzeta mapa Zaječara."
+    ),
+    OdeljakUputstva(
+        "Tri adrese (GPS)",
+        "Svaka vožnja ima tri adrese, a ti govoriš samo adresu preuzimanja i cenu.\nKad kažeš adresu, telefon zapamti gde si bio (Start). Kad kažeš cenu, zapamti gde si stao (Kraj).\nAko nema GPS-a ili interneta, vožnja se upiše bez te dve adrese, pa ih možeš dopisati u Istoriji.\nRučni unos ne beleži Start i Kraj. Za sela sa zapamćenom cenom Kraj se ne upisuje sam."
+    ),
+    OdeljakUputstva(
+        "Završi dan",
+        "ZAVRŠI DAN traži PIN, pa pokazuje broj vožnji i ukupno. Vožnje bez cene i neplaćene nisu u zbiru.\nDan se zatvara tek kad pritisneš DA, ZAVRŠI.\nNova smena počinje prvom vožnjom posle završenog dana. Ako zaboraviš da završiš dan, smena se sama zatvara posle 12 sati."
+    ),
+    OdeljakUputstva(
+        "Slučajno završen dan",
+        "Pritisni VRATI PRETHODNU SMENU i upiši PIN. Aplikacija pokaže koju smenu vraća. Ako je tačno, pritisni DA, VRATI.\nAko si posle greške već upisao nove vožnje, one se dodaju na kraj vraćene smene: bilo je 10, nova vožnja postaje 11.\nKoristi samo posle greške, jer se smene spoje i nema dugmeta za razdvajanje."
+    ),
+    OdeljakUputstva(
+        "Popis",
+        "Obrazac smene: pređeno, plin i benzin, pazar, dnevnica i ostalo. Plin i benzin mogu kao zbir, na primer 2650+1000.\nSAČUVAJ čuva popis, ŠTAMPAJ otvara štampu.\nSvaka smena ima svoj popis. Nova smena ima prazan popis, samo se imena prenose iz prethodnog.\nUradi popis pre ZAVRŠI DAN ili odmah posle, a ne sutradan.\nPazar je bez neplaćenih vožnji, a ispod njega crveno piše koliko je neplaćeno."
+    ),
+    OdeljakUputstva(
+        "Istorija",
+        "Svi dani koje si završio. Dodirni dan, pa vožnju da je ispraviš ili obrišeš.\nPDF / ŠTAMPA pravi izveštaj za ovaj dan, celu nedelju ili ceo mesec. Neplaćene vožnje su u njemu crvene.\nSTATISTIKA ADRESA pokazuje koliko vožnji i para je po adresi, a možeš da spojiš adrese koje su isto mesto.\nDatum dana je trenutak kad je smena počela, a ne dan kad si je završio."
+    ),
+    OdeljakUputstva(
+        "Promena datuma smene",
+        "Otvori dan u Istoriji i pritisni PROMENI DATUM SMENE. Upiši PIN, pa novi datum i vreme, na primer 17.12.2026 06:44, i pritisni PROMENI.\nVožnje, cene i popis tog dana prelaze na novi datum. Ne može za dan koji još traje."
+    ),
+    OdeljakUputstva(
+        "Zaključani dani (PIN)",
+        "Kad završiš dan, u ISTORIJI se pojavi katanac, da ga slučajno ne obrišeš ili ne promeniš.\nDodirni dan ili katanac, upiši PIN od 4 cifre i dan se otvara. Kad izađeš iz Istorije, svi dani se ponovo zaključavaju."
     ),
     OdeljakUputstva(
         "Cene sela",
         "Spisak zapamćenih cena sela. Dodirni selo da promeniš cenu ili ga obrišeš."
     ),
     OdeljakUputstva(
-        "Popis",
-        "Obrazac smene: pređeno, plin i benzin, pazar, dnevnica i ostalo. " +
-            "Plin i benzin mogu kao zbir, na primer 2650+1000. " +
-            "SAČUVAJ čuva popis, ŠTAMPAJ otvara štampu."
-    ),
-    OdeljakUputstva(
-        "Istorija",
-        "Svi dani koje si završio. Ispod adrese vožnje piše Start i Kraj. " +
-            "Dodirni dan, pa vožnju da ispraviš ili obrišeš: možeš da ispraviš sve tri adrese, " +
-            "a prazno polje startne ili završne adrese je briše (GPS tačka ostaje sačuvana). " +
-            "PDF / ŠTAMPA pravi izveštaj za ovaj dan, celu nedelju ili ceo mesec, " +
-            "sa Start i Kraj ispod adrese. " +
-            "STATISTIKA ADRESA pokazuje koliko vožnji i koliko para je po adresi, " +
-            "a možeš da spojiš adrese koje su isto mesto."
-    ),
-    OdeljakUputstva(
-        "Zaključani dani (PIN)",
-        "Kad završiš dan, u ISTORIJI se na kraju reda pojavi katanac i dan je zaključan, " +
-            "da ga slučajno ne obrišeš ili ne promeniš. Dodirni dan ili katanac, upiši PIN " +
-            "od 4 cifre i dan se otvara. Svaki dan se otključava posebno. Kad izađeš iz " +
-            "istorije, svi dani se ponovo zaključavaju. Zeleni otvoreni katanac dodirom " +
-            "zaključa dan odmah. Dan koji još traje nema katanac, zaključava se tek kad ga završiš."
-    ),
-    OdeljakUputstva(
         "Komande",
-        "Pritisni KOMANDE, pa SLUŠAJ KOMANDU i reci komandu: ukupno za dan, broj vožnji, " +
-            "ispravke, brisanje, poništavanje, navigaciju. Ispod dugmeta je spisak svih komandi " +
-            "sa objašnjenjem."
+        "Pritisni Komande, pa SLUŠAJ KOMANDU i reci komandu: ukupno za dan, broj vožnji, ispravke, brisanje, poništavanje, navigaciju.\nIspod dugmeta je spisak svih komandi sa objašnjenjem."
     ),
     OdeljakUputstva(
         "Glas govora",
@@ -112,36 +105,19 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Stalno slušanje",
-        "Kad uključiš prekidač, aplikacija sluša stalno, ali reaguje samo posle reči „Piši“. " +
-            "Možeš na dva načina. Prvi: reci samo „Piši“. Čuješ kratak signal, pa u narednih " +
-            "10 sekundi reci adresu, na primer „Durmitorska 62“, ili komandu. Reč „Piši“ se ne " +
-            "upisuje, a adresa može i bez kućnog broja, kao posle dugmeta VOŽNJA. " +
-            "Drugi: sve u jednoj rečenici, na primer „Piši, nova adresa Durmitorska tri“ " +
-            "ili „Piši, cena šeststo“. " +
-            "Sve što se priča bez reči „Piši“ aplikacija ignoriše. " +
-            "Poništi, gotovo i ostale komande takođe idu posle „Piši“. " +
-            "Reč „Piši“ ne treba kad odgovaraš sa „da“ ili „ne“ na pitanje aplikacije " +
-            "i kad kažeš cenu posle dugmeta CENA. " +
-            "Dugme VOŽNJA se tada ne prikazuje, a telefon češće pišti."
-    ),
-    OdeljakUputstva(
-        "Završi dan",
-        "ZAVRŠI DAN pokazuje broj vožnji i ukupno. Vožnje bez cene nisu u zbiru. " +
-            "Dan se zatvara tek kad pritisneš DA, ZAVRŠI."
+        "Kad uključiš prekidač, aplikacija sluša stalno, ali reaguje samo posle reči „Piši“.\nPrvi način: reci samo „Piši“. Čuješ kratak signal, pa u narednih 10 sekundi reci adresu ili komandu.\nDrugi način: sve u jednoj rečenici, na primer „Piši, nova adresa Durmitorska tri“ ili „Piši, cena šeststo“.\nSve što se priča bez reči „Piši“ aplikacija ignoriše.\nReč „Piši“ ne treba kad odgovaraš sa „da“ ili „ne“ na pitanje aplikacije i kad kažeš cenu posle dugmeta CENA.\nDugme VOŽNJA se tada ne prikazuje, a telefon češće pišti."
     ),
     OdeljakUputstva(
         "Rezervna kopija (važno)",
-        "ISTORIJA → REZERVNA KOPIJA → SAČUVAJ I POŠALJI KOPIJU. " +
-            "Kopija sadrži sve vožnje (sa sve tri adrese), popise smena i cene sela. " +
-            "Pravi je redovno, a obavezno pre brisanja aplikacije. " +
-            "VRATI IZ KOPIJE samo dodaje ono što fali, ništa ne briše i ne menja."
+        "ISTORIJA, pa REZERVNA KOPIJA, pa SAČUVAJ I POŠALJI KOPIJU.\nKopija ima sve vožnje, popise smena i cene sela. Kilometri i oznake neplaćeno se ne čuvaju u kopiji.\nPravi je redovno, a obavezno pre brisanja aplikacije.\nVRATI IZ KOPIJE samo dodaje ono što fali, ništa ne briše i ne menja."
+    ),
+    OdeljakUputstva(
+        "Gde se traži PIN",
+        "ZAVRŠI DAN, PONIŠTI, OBRIŠI na kartici, VRATI PRETHODNU SMENU, otvaranje zaključanog dana, ISPRAVI na zelenoj vožnji i PROMENI DATUM SMENE."
     ),
     OdeljakUputstva(
         "Ako piše greška",
-        "„Greška 7: govor nije prepoznat“ znači da aplikacija nije razumela. " +
-            "Reci ponovo, malo bliže telefonu. " +
-            "„Greška 12: jezik nije podržan“: u podešavanjima telefona proveri " +
-            "da je za prepoznavanje govora dostupan srpski jezik."
+        "„Greška 7: govor nije prepoznat“ znači da aplikacija nije razumela. Reci ponovo, malo bliže telefonu.\n„Greška 12: jezik nije podržan“: u podešavanjima telefona proveri da je za prepoznavanje govora dostupan srpski jezik."
     )
 )
 
