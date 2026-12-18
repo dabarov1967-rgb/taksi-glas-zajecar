@@ -153,6 +153,23 @@ class VoznjaBaza(context: Context) :
         return rezultat
     }
 
+    /** Menja oznaku dana svim njegovim vožnjama. Vraća false ako nova oznaka već postoji. */
+    fun preimenujSmenu(stara: String, nova: String): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val postoji = db.rawQuery(
+                "SELECT COUNT(*) FROM $TABELA WHERE radni_dan = ?", arrayOf(nova)
+            ).use { it.moveToFirst() && it.getInt(0) > 0 }
+            if (postoji) return false
+            db.execSQL("UPDATE $TABELA SET radni_dan = ? WHERE radni_dan = ?", arrayOf(nova, stara))
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     /** Vraća sve sačuvane dane, od najnovijeg ka najstarijem. Neplaćene vožnje nisu u zbiru. */
     fun smene(): List<SmenaPregled> {
         val broj = LinkedHashMap<String, Int>()
