@@ -1382,7 +1382,7 @@ private fun EkKarticaVoznje(v: Voznja, poslednja: Boolean) {
             text = cena,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
-            color = if (dug) crvena else if (v.cena != null) ZLATNA else EK_BLEDO
+            color = if (dug) crvena else if (v.cena != null) Color(0xFF4CAF50) else EK_BLEDO
         )
     }
 }
