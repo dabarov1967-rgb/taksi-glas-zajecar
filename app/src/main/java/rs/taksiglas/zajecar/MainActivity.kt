@@ -1314,8 +1314,8 @@ private fun EkKarticaVoznje(v: Voznja, poslednja: Boolean) {
     val kontekst = androidx.compose.ui.platform.LocalContext.current
     val dug = Dug.jeDug(v)
     val crvena = Color(0xFFFF4D4D)
-    val cena = (v.cena?.let { "$it RSD" } ?: "cena: čeka") +
-        Merac.tekst(kontekst, v.vremeUnosa) + if (dug) " NEPLAĆENO" else ""
+    val cena = v.cena?.let { "$it RSD" } ?: "cena: čeka"
+    val kilometri = Merac.tekst(kontekst, v.vremeUnosa).replace(", ", "  ·  ")
     val oblik = RoundedCornerShape(18.dp)
     Row(
         modifier = Modifier
@@ -1355,7 +1355,15 @@ private fun EkKarticaVoznje(v: Voznja, poslednja: Boolean) {
                 fontWeight = FontWeight.Bold,
                 color = if (dug) crvena else EK_TEKST
             )
-            Text(text = "$pocetak – $kraj", fontSize = 13.sp, color = EK_BLEDO)
+            Text(text = "$pocetak – $kraj" + kilometri, fontSize = 13.sp, color = EK_BLEDO)
+            if (dug) {
+                Text(
+                    text = "NEPLAĆENO",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = crvena
+                )
+            }
             if (poslednja && v.cena != null) {
                 androidx.compose.material3.TextButton(
                     onClick = { Dug.postavi(kontekst, v, !dug) }
