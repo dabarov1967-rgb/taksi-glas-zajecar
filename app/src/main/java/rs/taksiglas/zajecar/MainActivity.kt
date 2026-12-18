@@ -126,6 +126,7 @@ class MainActivity : ComponentActivity() {
     private var istorijaVoznje by mutableStateOf<List<Voznja>>(emptyList())
     private var ceneSela by mutableStateOf<Map<String, Int>>(emptyMap())
     private var rucniUnos by mutableStateOf(false)
+    private var cenaVoznjaBroj by mutableStateOf<Int?>(null)
     private var zavrsiDanProzor by mutableStateOf(false)
     private var vratiOpis by mutableStateOf<String?>(null)
     private var popisProzor by mutableStateOf(false)
@@ -161,7 +162,7 @@ class MainActivity : ComponentActivity() {
         imaDozvolu = odobreno
         if (odobreno) {
             trajnoOdbijeno = false
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -267,13 +268,25 @@ class MainActivity : ComponentActivity() {
                             naStalno = { promeniStalno(it) },
                             naUsao = { Merac.putnikUsao(this) },
                             naKraj = { Merac.zavrsi(this) },
-                            naVratiSmenu = { otvoriVracanje() }
+                            naVratiSmenu = { otvoriVracanje() },
+                            naCenuVoznje = { otvoriCenuVoznje(it) }
                         )
                         if (rucniUnos) {
                             RucniUnosDijalog(
                                 naUpisi = { adresa, cena -> upisiRucno(adresa, cena) },
                                 naZatvori = { zatvoriRucniUnos() }
                             )
+                        }
+                        cenaVoznjaBroj?.let { brojVoznje ->
+                            val izabrana = voznje.firstOrNull { it.broj == brojVoznje }
+                            if (izabrana != null) {
+                                CenaVoznjeDijalog(
+                                    broj = brojVoznje,
+                                    adresa = izabrana.adresa,
+                                    naUpisi = { cena -> upisiCenuVoznje(brojVoznje, cena) },
+                                    naZatvori = { zatvoriCenuVoznje() }
+                                )
+                            }
                         }
                         vratiOpis?.let { opis ->
                             VratiSmenuDijalog(
@@ -343,7 +356,7 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (imaDozvolu) {
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -789,6 +802,29 @@ class MainActivity : ComponentActivity() {
         val u = upravljac ?: return "Baza nije otvorena."
         return try {
             u.upisiRucno(adresa, cena)
+        } catch (e: Exception) {
+            "Greška: ${e.message}"
+        }
+    }
+
+    // ---- cena za vožnju iz spiska ----
+
+    private fun otvoriCenuVoznje(v: Voznja) {
+        kontroler.zaustavi()
+        cekaCenu = false
+        cenaVoznjaBroj = v.broj
+    }
+
+    private fun zatvoriCenuVoznje() {
+        cenaVoznjaBroj = null
+        if (imaDozvolu && ekran == EkranTip.GLAVNI) kontroler.pocni()
+    }
+
+    /** Vraća poruku o grešci ili null ako je cena upisana. */
+    private fun upisiCenuVoznje(broj: Int, cena: String): String? {
+        val u = upravljac ?: return "Baza nije otvorena."
+        return try {
+            u.upisiCenuVoznji(broj, cena)
         } catch (e: Exception) {
             "Greška: ${e.message}"
         }
@@ -1332,7 +1368,7 @@ private fun EkPlocica(
 
 /** Kartica jedne vožnje. Poslednja vožnja ima zlatni rub: na nju ide dugme NAVIGACIJA. */
 @Composable
-private fun EkKarticaVoznje(v: Voznja, poslednja: Boolean) {
+private fun EkKarticaVoznje(v: Voznja, poslednja: Boolean, naUpisiCenu: () -> Unit) {
     val pocetak = vremeTekst(v.vremeUnosa)
     val kraj = v.vremeZavrsetka?.let { vremeTekst(it) } ?: "..."
     val kontekst = androidx.compose.ui.platform.LocalContext.current
@@ -1380,6 +1416,27 @@ private fun EkKarticaVoznje(v: Voznja, poslednja: Boolean) {
                 color = if (dug) crvena else EK_TEKST
             )
             Text(text = "$pocetak – $kraj" + kilometri, fontSize = 13.sp, color = EK_BLEDO)
+            if (v.cena == null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = naUpisiCenu,
+                    modifier = Modifier.height(40.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, ZLATNA),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = EK_ZLATNA_POZ,
+                        contentColor = ZLATNA
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        text = "UPIŠI CENU",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
             if (poslednja || Dug.jeDug(v) || Dug.jePlacenoNaknadno(v)) {
                 DugKontrole(v, poslednja)
             }
@@ -1423,7 +1480,8 @@ private fun Ekran(
     naStalno: (Boolean) -> Unit,
     naUsao: () -> Unit,
     naKraj: () -> Unit,
-    naVratiSmenu: () -> Unit
+    naVratiSmenu: () -> Unit,
+    naCenuVoznje: (Voznja) -> Unit
 ) {
     val bojaIndikatora = when (stanje) {
         Stanje.MIRUJE -> Color(0xFF757575)
@@ -1731,7 +1789,7 @@ private fun Ekran(
                 modifier = Modifier.fillMaxWidth()
             )
             voznje.forEach { v ->
-                EkKarticaVoznje(v, v.broj == brojPoslednje)
+                EkKarticaVoznje(v, v.broj == brojPoslednje, naUpisiCenu = { naCenuVoznje(v) })
             }
             Button(
                 onClick = naZavrsiDan,
