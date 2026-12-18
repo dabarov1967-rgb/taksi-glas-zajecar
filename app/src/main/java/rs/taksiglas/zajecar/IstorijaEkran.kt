@@ -239,12 +239,21 @@ private fun IstorijaSadrzaj(
                 }
             }
         } else {
-            val ukupno = voznje.sumOf { it.cena ?: 0 }
+            val ukupno = voznje.sumOf { Dug.iznos(it) }
             Text(
                 text = "Vožnji: ${voznje.size}     Ukupno: $ukupno RSD",
                 fontSize = 20.sp,
                 color = ZLATNA_BOJA
             )
+            val neplacenoDana = voznje.sumOf { Dug.dug(it) }
+            if (neplacenoDana > 0) {
+                Text(
+                    text = "NEPLAĆENO (nije u zbiru): $neplacenoDana RSD",
+                    fontSize = 18.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    color = Color(0xFFFF4D4D)
+                )
+            }
             Text(
                 text = "Dodirni vožnju da je ispraviš ili obrišeš.",
                 fontSize = 14.sp,
@@ -278,15 +287,21 @@ private fun IstorijaSadrzaj(
                             .clickable { izabrana = v }
                             .padding(vertical = 12.dp)
                     ) {
-                        Text(text = "${v.broj}. ${v.adresa}", fontSize = 24.sp, color = ZLATNA_BOJA)
+                        Text(
+                            text = "${v.broj}. ${v.adresa}",
+                            fontSize = 24.sp,
+                            color = if (Dug.jeDug(v)) Color(0xFFFF4D4D) else ZLATNA_BOJA,
+                            fontWeight = if (Dug.jeDug(v)) androidx.compose.ui.text.font.FontWeight.Bold else null
+                        )
                         val gpsRed = PrikazAdresa.red(v)
                         if (gpsRed != null) {
                             Text(text = gpsRed, fontSize = 15.sp, color = ZLATNA_BOJA)
                         }
                         Text(
-                            text = "$pocetak – $kraj  ·  $cena",
+                            text = "$pocetak – $kraj  ·  $cena" + if (Dug.jeDug(v)) "  NEPLAĆENO" else "",
                             fontSize = 18.sp,
-                            color = ZLATNA_BOJA
+                            color = if (Dug.jeDug(v)) Color(0xFFFF4D4D) else ZLATNA_BOJA,
+                            fontWeight = if (Dug.jeDug(v)) androidx.compose.ui.text.font.FontWeight.Bold else null
                         )
                     }
                     Box(
@@ -431,6 +446,8 @@ private fun IzmenaDijalog(
     var cena by remember(voznja) { mutableStateOf(voznja.cena?.toString() ?: "") }
     var greska by remember(voznja) { mutableStateOf("") }
     var potvrdaBrisanja by remember(voznja) { mutableStateOf(false) }
+    val kontekst = androidx.compose.ui.platform.LocalContext.current
+    var dug by remember(voznja) { mutableStateOf(Dug.jeDug(voznja)) }
 
     AlertDialog(
         onDismissRequest = naZatvori,
@@ -505,6 +522,20 @@ private fun IzmenaDijalog(
                     colors = poljeBoje(),
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        dug = !dug
+                        Dug.postavi(kontekst, voznja, dug)
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = if (dug) Color(0xFFB71C1C) else Color(0xFF3A3A3A),
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (dug) "NEPLAĆENO - dodirni da skineš oznaku" else "OZNAČI KAO NEPLAĆENO")
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Vreme npr. 22:15 ili 2215. Prazno polje Kraj, Cena ili adresa ih briše.",
