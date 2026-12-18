@@ -224,7 +224,8 @@ class MainActivity : ComponentActivity() {
                             naIzvoz = { izvezi(it) },
                             stanjeDana = { stanjeKatanca(it) },
                             naOtkljucaj = { otkljucaniDani = otkljucaniDani + it },
-                            naZakljucaj = { otkljucaniDani = otkljucaniDani - it }
+                            naZakljucaj = { otkljucaniDani = otkljucaniDani - it },
+                            naPromeniDatum = { promeniDatumSmene(it) }
                         )
                     } else if (ekran == EkranTip.CENE) {
                         CeneEkran(
@@ -899,6 +900,29 @@ class MainActivity : ComponentActivity() {
             emptyList()
         }
         istorijaDan = oznaka
+    }
+
+    /** Menja datum izabranog dana. Vraća poruku o grešci ili null ako je uspelo. */
+    private fun promeniDatumSmene(tekst: String): String? {
+        val stara = istorijaDan ?: return "Dan nije izabran."
+        val s = skladiste ?: return "Baza nije otvorena."
+        val nova = PromenaDatuma.oznaka(tekst)
+            ?: return "Upiši datum i vreme, npr. 17.12.2026 06:44."
+        if (nova == stara) return "Datum je već takav."
+        if (s.ucitajSmenu()?.oznaka == stara) return "Prvo završi dan koji je u toku."
+        return try {
+            if (!s.preimenujSmenu(stara, nova)) {
+                "Već postoji dan sa tim datumom i vremenom."
+            } else {
+                popisSkladiste?.preimenuj(stara, nova)
+                otkljucaniDani = otkljucaniDani - stara + nova
+                ucitajDane()
+                otvoriDan(nova)
+                null
+            }
+        } catch (e: Exception) {
+            "Greška: ${e.message}"
+        }
     }
 
     private fun zatvoriIstoriju() {
