@@ -142,6 +142,7 @@ class MainActivity : ComponentActivity() {
     private var popisPodaci by mutableStateOf(PopisPodaci())
     private var popisOznaka: String? = null
     private var popisPazar by mutableStateOf(0)
+    private var popisNeplaceno by mutableStateOf(0)
 
     private var dozvolaVecTrazena = false
     private val glavna = Handler(Looper.getMainLooper())
@@ -173,6 +174,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        Dug.ucitaj(applicationContext)
 
         kontroler = SpeechController(
             context = this,
@@ -282,7 +284,7 @@ class MainActivity : ComponentActivity() {
                         if (zavrsiDanProzor) {
                             ZavrsiDanDijalog(
                                 brojVoznji = voznje.size,
-                                ukupno = voznje.sumOf { it.cena ?: 0 },
+                                ukupno = voznje.sumOf { Dug.iznos(it) },
                                 bezCene = voznje.count { it.cena == null },
                                 naZavrsi = { potvrdiZavrsiDan() },
                                 naZatvori = { zatvoriZavrsiDan() }
@@ -321,6 +323,7 @@ class MainActivity : ComponentActivity() {
                             PopisDijalog(
                                 podaci = popisPodaci,
                                 pazar = popisPazar,
+                                neplaceno = popisNeplaceno,
                                 naSacuvaj = { sacuvajPopis(it) },
                                 naStampaj = { stampajPopis(it) },
                                 naZatvori = { zatvoriPopis() }
@@ -631,10 +634,12 @@ class MainActivity : ComponentActivity() {
         }
         var oznaka: String? = u.oznakaSmene
         var pazar = 0
+        var neplaceno = 0
         try {
             if (oznaka != null) {
                 // Smena je u toku (ma koliko dugo traje): popis ide u nju.
-                pazar = u.voznje.sumOf { it.cena ?: 0 }
+                pazar = u.voznje.sumOf { Dug.iznos(it) }
+                neplaceno = u.voznje.sumOf { Dug.dug(it) }
             } else {
                 // Dan je već završen: popis ide u poslednju smenu ako je skorašnja.
                 val poslednja = skladiste?.smene()?.firstOrNull()
@@ -643,7 +648,8 @@ class MainActivity : ComponentActivity() {
                     val poslednjiUnos = voznjeSmene.maxOfOrNull { it.vremeUnosa } ?: 0L
                     if (System.currentTimeMillis() - poslednjiUnos <= SKORASNJA_SMENA_MS) {
                         oznaka = poslednja.oznaka
-                        pazar = voznjeSmene.sumOf { it.cena ?: 0 }
+                        pazar = voznjeSmene.sumOf { Dug.iznos(it) }
+                        neplaceno = voznjeSmene.sumOf { Dug.dug(it) }
                     }
                 }
                 if (oznaka == null) {
@@ -660,6 +666,7 @@ class MainActivity : ComponentActivity() {
         cekaCenu = false
         popisOznaka = izabrana
         popisPazar = pazar
+        popisNeplaceno = neplaceno
         popisPodaci = ps.ucitaj(izabrana)
         popisProzor = true
     }
@@ -688,7 +695,7 @@ class MainActivity : ComponentActivity() {
         if (poruka != null) return poruka
         val oznaka = popisOznaka ?: return "Smena nije izabrana."
         val datum = datumOznake(oznaka) ?: return "Ne mogu da pročitam datum smene."
-        val obracun = PopisPravilo.izracunaj(popisPazar, podaci)
+        val obracun = PopisPravilo.izracunaj(popisPazar, podaci).copy(neplaceno = popisNeplaceno)
         return try {
             PopisPdf.stampaj(this, "Popis_" + datum.toString(), datum, podaci, obracun)
             null
@@ -1304,8 +1311,11 @@ private fun EkPlocica(
 private fun EkKarticaVoznje(v: Voznja, poslednja: Boolean) {
     val pocetak = vremeTekst(v.vremeUnosa)
     val kraj = v.vremeZavrsetka?.let { vremeTekst(it) } ?: "..."
+    val kontekst = androidx.compose.ui.platform.LocalContext.current
+    val dug = Dug.jeDug(v)
+    val crvena = Color(0xFFFF4D4D)
     val cena = (v.cena?.let { "$it RSD" } ?: "cena: čeka") +
-        Merac.tekst(androidx.compose.ui.platform.LocalContext.current, v.vremeUnosa)
+        Merac.tekst(kontekst, v.vremeUnosa) + if (dug) " NEPLAĆENO" else ""
     val oblik = RoundedCornerShape(18.dp)
     Row(
         modifier = Modifier
@@ -1343,16 +1353,28 @@ private fun EkKarticaVoznje(v: Voznja, poslednja: Boolean) {
                 text = v.adresa,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = EK_TEKST
+                color = if (dug) crvena else EK_TEKST
             )
             Text(text = "$pocetak – $kraj", fontSize = 13.sp, color = EK_BLEDO)
+            if (poslednja && v.cena != null) {
+                androidx.compose.material3.TextButton(
+                    onClick = { Dug.postavi(kontekst, v, !dug) }
+                ) {
+                    Text(
+                        text = if (dug) "PLAĆENO (skini oznaku)" else "NEPLAĆENO",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = crvena
+                    )
+                }
+            }
         }
         Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = cena,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
-            color = if (v.cena != null) ZLATNA else EK_BLEDO
+            color = if (dug) crvena else if (v.cena != null) ZLATNA else EK_BLEDO
         )
     }
 }
@@ -1407,7 +1429,7 @@ private fun Ekran(
         Stanje.NEDOSTUPNO -> stringResource(R.string.status_nedostupno)
     }
 
-    val ukupno = voznje.sumOf { it.cena ?: 0 }
+    val ukupno = voznje.sumOf { Dug.iznos(it) }
     val bezCene = voznje.count { it.cena == null }
     val brojPoslednje = voznje.maxByOrNull { it.broj }?.broj
 
