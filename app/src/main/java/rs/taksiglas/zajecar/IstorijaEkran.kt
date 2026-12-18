@@ -298,10 +298,11 @@ private fun IstorijaSadrzaj(
                             Text(text = gpsRed, fontSize = 15.sp, color = ZLATNA_BOJA)
                         }
                         Text(
-                            text = "$pocetak – $kraj  ·  $cena" + if (Dug.jeDug(v)) "  NEPLAĆENO" else "",
+                            text = "$pocetak – $kraj  ·  $cena" +
+                                if (Dug.jeDug(v)) "  NEPLAĆENO" else if (Dug.jePlacenoNaknadno(v)) "  PLAĆENO" else "",
                             fontSize = 18.sp,
-                            color = if (Dug.jeDug(v)) Color(0xFFFF4D4D) else ZLATNA_BOJA,
-                            fontWeight = if (Dug.jeDug(v)) androidx.compose.ui.text.font.FontWeight.Bold else null
+                            color = if (Dug.jeDug(v)) Color(0xFFFF4D4D) else if (Dug.jePlacenoNaknadno(v)) Color(0xFF4CAF50) else ZLATNA_BOJA,
+                            fontWeight = if (Dug.jeDug(v) || Dug.jePlacenoNaknadno(v)) androidx.compose.ui.text.font.FontWeight.Bold else null
                         )
                     }
                     Box(
@@ -446,8 +447,6 @@ private fun IzmenaDijalog(
     var cena by remember(voznja) { mutableStateOf(voznja.cena?.toString() ?: "") }
     var greska by remember(voznja) { mutableStateOf("") }
     var potvrdaBrisanja by remember(voznja) { mutableStateOf(false) }
-    val kontekst = androidx.compose.ui.platform.LocalContext.current
-    var dug by remember(voznja) { mutableStateOf(Dug.jeDug(voznja)) }
 
     AlertDialog(
         onDismissRequest = naZatvori,
@@ -523,19 +522,7 @@ private fun IzmenaDijalog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        dug = !dug
-                        Dug.postavi(kontekst, voznja, dug)
-                    },
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = if (dug) Color(0xFFB71C1C) else Color(0xFF3A3A3A),
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (dug) "NEPLAĆENO - dodirni da skineš oznaku" else "OZNAČI KAO NEPLAĆENO")
-                }
+                DugKontrole(voznja, true)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Vreme npr. 22:15 ili 2215. Prazno polje Kraj, Cena ili adresa ih briše.",
