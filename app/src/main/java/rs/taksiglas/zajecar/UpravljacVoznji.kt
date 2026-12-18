@@ -566,6 +566,13 @@ class UpravljacVoznji(
         govor.reci("Vožnja $broj, ${voznja.adresa} je obrisana.")
     }
 
+    /** Brisanje vožnje dugmetom OBRIŠI. PIN se traži u aplikaciji pre ovog poziva. */
+    fun obrisiIzSpiska(broj: Int) {
+        cekanje = null
+        obrisiVoznju(broj)
+        naPromena()
+    }
+
     private fun obradiCenu(cena: Cena, p: Prepoznato) {
         val sumnjivo = nepouzdano(p) || cena.iznos % ZAOKRUZENO_NA != 0
         if (sumnjivo) {
