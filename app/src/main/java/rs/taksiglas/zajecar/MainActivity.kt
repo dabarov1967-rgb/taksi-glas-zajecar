@@ -1383,7 +1383,8 @@ private fun EkVelikoDugme(
     visina: Dp,
     slovo: TextUnit,
     naKlik: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    broj: Int? = null
 ) {
     Button(
         onClick = naKlik,
@@ -1399,6 +1400,16 @@ private fun EkVelikoDugme(
         EkIkona(ikona, bojaIkone, 24.dp)
         Spacer(modifier = Modifier.width(10.dp))
         Text(text = tekst, fontSize = slovo, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        if (broj != null) {
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = broj.toString(),
+                fontSize = slovo * 1.25f,
+                fontWeight = FontWeight.Black,
+                color = EK_CRVENA,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -1732,16 +1743,12 @@ private fun Ekran(
                 Text(text = stringResource(R.string.dugme_dozvola), fontSize = 20.sp)
             }
         } else if (!stalnoSlusanje) {
-            // Dok se snima vožnja glasom, na dugmetu piše broj vožnje koja se upisuje.
-            val snimaVoznju = stanje == Stanje.SLUSA && !cekaCenu && voznje.isNotEmpty()
-            val tekstDugmeta = if (snimaVoznju) {
-                stringResource(R.string.dugme_voznja) + " " + ((voznje.maxOfOrNull { it.broj } ?: 0) + 1)
-            } else {
-                stringResource(R.string.dugme_voznja)
-            }
+            // Broj vožnje koja traje stoji na dugmetu dok se ne upiše cena (naplata), onda nestaje.
+            // To je najstarija vožnja bez cene, ista kojoj dugme CENA upisuje iznos.
+            val brojTekuce = voznje.filter { it.cena == null }.minOfOrNull { it.broj }
             EkVelikoDugme(
                 ikona = EkIkonaTip.MIK,
-                tekst = tekstDugmeta,
+                tekst = stringResource(R.string.dugme_voznja),
                 pozadina = ZLATNA,
                 bojaTeksta = CRNA,
                 bojaIkone = CRNA,
@@ -1749,7 +1756,8 @@ private fun Ekran(
                 visina = 68.dp,
                 slovo = 21.sp,
                 naKlik = naVoznju,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                broj = brojTekuce
             )
         }
 
