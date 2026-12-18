@@ -105,7 +105,7 @@ class UpravljacVoznji(
             cekanje = null
             govor.reci("Nema vožnji u ovom danu.")
         } else {
-            val ukupno = sve.sumOf { it.cena ?: 0 }
+            val ukupno = sve.sumOf { Dug.iznos(it) }
             val bezCene = sve.count { it.cena == null }
             val upozorenje = if (bezCene > 0) " Bez cene: $bezCene." else ""
             cekanje = Cekanje.PotvrdaZavrsetkaDana
@@ -236,7 +236,7 @@ class UpravljacVoznji(
             govor.reci("Nema vožnji u ovom danu.")
             return
         }
-        val ukupno = sve.sumOf { it.cena ?: 0 }
+        val ukupno = sve.sumOf { Dug.iznos(it) }
         val bezCene = sve.count { it.cena == null }
         val upozorenje = if (bezCene > 0) " Bez cene: $bezCene." else ""
         govor.reci("Vožnji ${sve.size}, ukupno $ukupno dinara.$upozorenje")
@@ -431,7 +431,7 @@ class UpravljacVoznji(
 
     private fun zavrsiDan() {
         val sve = red.sve()
-        val ukupno = sve.sumOf { it.cena ?: 0 }
+        val ukupno = sve.sumOf { Dug.iznos(it) }
         skladiste.sacuvajSmenu(null)
         smena = null
         red = RedVoznji()
