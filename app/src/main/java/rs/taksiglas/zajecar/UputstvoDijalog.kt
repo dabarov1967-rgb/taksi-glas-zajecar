@@ -69,7 +69,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Završi dan",
-        "ZAVRŠI DAN traži PIN, pa pokazuje broj vožnji i ukupno. Vožnje bez cene i neplaćene nisu u zbiru.\nDan se zatvara tek kad pritisneš DA, ZAVRŠI.\nNova smena počinje prvom vožnjom posle završenog dana. Ako zaboraviš da završiš dan, smena se sama zatvara posle 12 sati."
+        "ZAVRŠI DAN traži PIN, pa pokazuje broj vožnji i ukupno. Vožnje bez cene i neplaćene nisu u zbiru.\nDan se zatvara tek kad pritisneš DA, ZAVRŠI.\nNova smena počinje prvom vožnjom posle završenog dana. Smena se nikad ne zatvara sama, samo kad pritisneš ZAVRŠI DAN."
     ),
     OdeljakUputstva(
         "Slučajno završen dan",
