@@ -312,6 +312,23 @@ class UpravljacVoznji(
         return null
     }
 
+    /**
+     * Ručni unos cene za vožnju iz spiska koja još nema cenu (glasovna komanda radi i dalje).
+     * Vraća poruku o grešci ili null ako je cena upisana.
+     */
+    fun upisiCenuVoznji(broj: Int, cenaTekst: String): String? {
+        val voznja = red.voznja(broj) ?: return "Vožnja $broj ne postoji."
+        if (voznja.cena != null) return "Vožnja $broj već ima cenu ${voznja.cena} dinara."
+        val iznos = cenaTekst.trim().toIntOrNull()
+        if (iznos == null || iznos < CenaParser.MIN_CENA || iznos > CenaParser.MAX_CENA) {
+            return "Cena mora biti od ${CenaParser.MIN_CENA} do ${CenaParser.MAX_CENA} RSD."
+        }
+        cekanje = null
+        postaviCenu(Cena(iznos, broj))
+        naPromena()
+        return null
+    }
+
     /** Upisuje cenu izmerenu preko GPS-a. Cenu koja je već upisana ne menja. */
     fun upisiIzmerenuCenu(oznaka: String, broj: Int, iznos: Int) {
         val voznja = red.voznja(broj)
