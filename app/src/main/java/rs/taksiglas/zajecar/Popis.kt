@@ -19,7 +19,9 @@ data class PopisObracun(
     val predjeno: Int?,
     val procenat: Int?,
     val dnevnica: Int,
-    val ostalo: Int
+    val ostalo: Int,
+    /** Zbir neplaćenih vožnji; nije u pazaru, samo se piše na popisu. */
+    val neplaceno: Int = 0
 ) {
     /** Šta se piše uz dnevnicu: procenat, ili "minimalna" kad je dnevnica fiksna. */
     val oznaka: String
