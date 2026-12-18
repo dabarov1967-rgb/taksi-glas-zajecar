@@ -189,14 +189,13 @@ class UpravljacVoznjiTest {
     }
 
     @Test
-    fun novaSmena_posle_trinaest_sati_pocinjeOdJedan() {
+    fun smena_posle_trinaest_sati_ostaje_ista_dok_se_ne_zavrsi_dan() {
         reci("nova adresa kralja petra petnaest")
         sada += 13 * SAT
         reci("nova adresa nikole pasica pet")
-        assertEquals(listOf(1), u.voznje.map { it.broj })
-        assertEquals("2026-12-08 11:00", skladiste.trenutnaSmena!!.oznaka)
-        assertEquals(1, skladiste.ucitaj("2026-12-07 22:00").size)
-        assertEquals(1, skladiste.ucitaj("2026-12-08 11:00").size)
+        assertEquals(listOf(1, 2), u.voznje.map { it.broj })
+        assertEquals("2026-12-07 22:00", skladiste.trenutnaSmena!!.oznaka)
+        assertEquals(2, skladiste.ucitaj("2026-12-07 22:00").size)
     }
 
     @Test
