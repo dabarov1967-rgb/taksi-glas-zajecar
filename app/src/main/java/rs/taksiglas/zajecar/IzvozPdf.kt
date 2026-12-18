@@ -206,6 +206,10 @@ private class Crtac(
     private val obicanDesno = pisac(11f, tekstBoja, false, Paint.Align.RIGHT)
     private val podebljan = pisac(11f, tekstBoja, true)
     private val podebljanDesno = pisac(11f, tekstBoja, true, Paint.Align.RIGHT)
+    private val crvena = Color.rgb(200, 30, 30)
+    private val crvenaLevo = pisac(11f, crvena, true)
+    private val crvenaDesno = pisac(11f, crvena, true, Paint.Align.RIGHT)
+    private val crvenaSvetla = pisac(10f, Color.rgb(255, 110, 110), true)
     private val sitan = pisac(9f, sivaTekst, false)
     private val sitanDesno = pisac(9f, sivaTekst, false, Paint.Align.RIGHT)
     private val ukupnoLabela = pisac(12f, zlatna, true)
@@ -394,41 +398,63 @@ private class Crtac(
         platno.drawText(vreme(v.vremeUnosa), margina + kolPocetak, baza, obican)
         val kraj = v.vremeZavrsetka
         platno.drawText(if (kraj != null) vreme(kraj) else "—", margina + kolKraj, baza, obican)
-        val najvise = sirinaSadrzaja - kolAdresa - sirinaCene
-        platno.drawText(skrati(v.adresa, obican, najvise), margina + kolAdresa, baza, obican)
+        val dug = Dug.jeDug(v)
+        val najvise = sirinaSadrzaja - kolAdresa - sirinaCene - (if (dug) 70f else 0f)
+        platno.drawText(
+            skrati(v.adresa, if (dug) crvenaLevo else obican, najvise),
+            margina + kolAdresa,
+            baza,
+            if (dug) crvenaLevo else obican
+        )
         val gpsRed = PrikazAdresa.red(v)
         if (gpsRed != null) {
             platno.drawText(skrati(gpsRed, sitan, najvise), margina + kolAdresa, baza + 11f, sitan)
         }
         val cena = v.cena
-        platno.drawText(
-            if (cena != null) IzvozPdf.iznos(cena) else "—",
-            desno - 8f,
-            baza,
-            obicanDesno
-        )
+        val iznosTekst = if (cena != null) IzvozPdf.iznos(cena) else "—"
+        platno.drawText(iznosTekst, desno - 8f, baza, if (dug) crvenaDesno else obicanDesno)
+        if (dug) {
+            platno.drawText(
+                "NEPLAĆENO",
+                desno - 8f - crvenaDesno.measureText(iznosTekst) - 6f,
+                baza,
+                crvenaDesno
+            )
+        }
         y += visinaRed
     }
 
     private fun crtajZbirDana(voznje: List<Voznja>) {
         val desno = margina + sirinaSadrzaja
-        val zbir = voznje.sumOf { it.cena ?: 0 }
+        val zbir = voznje.sumOf { Dug.iznos(it) }
         val bezCene = voznje.count { it.cena == null }
         platno.drawRect(margina, y, desno, y + 2f, bojaZlatna)
         val oznaka = if (bezCene > 0) "ZBIR DANA  (bez cene: $bezCene)" else "ZBIR DANA"
         platno.drawText(oznaka, margina + kolPocetak, y + 19f, podebljan)
         platno.drawText(IzvozPdf.iznos(zbir), desno - 8f, y + 19f, podebljanDesno)
         y += 26f
+        val neplaceno = voznje.sumOf { Dug.dug(it) }
+        if (neplaceno > 0) {
+            platno.drawText(
+                "NEPLAĆENO (nije u zbiru): " + IzvozPdf.iznos(neplaceno),
+                margina + kolPocetak,
+                y + 10f,
+                crvenaLevo
+            )
+            y += 18f
+        }
     }
 
     private fun crtajUkupno(dani: List<DanIzvoza>) {
         val sve = dani.flatMap { it.voznje }
-        val ukupno = sve.sumOf { it.cena ?: 0 }
+        val ukupno = sve.sumOf { Dug.iznos(it) }
         val bezCene = sve.count { it.cena == null }
 
         if (dani.size > 1) crtajPregledPoDanima(dani)
 
-        val visinaKutije = if (bezCene > 0) 70f else 56f
+        val neplaceno = sve.sumOf { Dug.dug(it) }
+        val dodatnih = (if (bezCene > 0) 1 else 0) + (if (neplaceno > 0) 1 else 0)
+        val visinaKutije = 56f + 14f * dodatnih
         if (y + visinaKutije > donjaGranica) novaStrana()
 
         val desno = margina + sirinaSadrzaja
@@ -436,12 +462,22 @@ private class Crtac(
         platno.drawText("UKUPNO", margina + 16f, y + 24f, ukupnoLabela)
         platno.drawText("Vožnji: ${sve.size}", margina + 16f, y + 44f, ukupnoBelo)
         platno.drawText(IzvozPdf.iznos(ukupno), desno - 16f, y + 38f, ukupnoIznos)
+        var linija = 0
         if (bezCene > 0) {
             platno.drawText(
                 "Vožnje bez cene (nisu u zbiru): $bezCene",
                 margina + 16f,
-                y + 62f,
+                y + 62f + 14f * linija,
                 sitnoBelo
+            )
+            linija++
+        }
+        if (neplaceno > 0) {
+            platno.drawText(
+                "NEPLAĆENO (nije u zbiru): " + IzvozPdf.iznos(neplaceno),
+                margina + 16f,
+                y + 62f + 14f * linija,
+                crvenaSvetla
             )
         }
         y += visinaKutije
@@ -472,7 +508,7 @@ private class Crtac(
             platno.drawText(IzvozPdf.naslovDana(dan.datum), margina + kolBr, y + 14f, obican)
             platno.drawText(dan.voznje.size.toString(), desno - 130f, y + 14f, obicanDesno)
             platno.drawText(
-                IzvozPdf.iznos(dan.voznje.sumOf { it.cena ?: 0 }),
+                IzvozPdf.iznos(dan.voznje.sumOf { Dug.iznos(it) }),
                 desno - 8f,
                 y + 14f,
                 obicanDesno
