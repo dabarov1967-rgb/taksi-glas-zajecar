@@ -100,6 +100,7 @@ private fun poljeBojePopis() = OutlinedTextFieldDefaults.colors(
 fun PopisDijalog(
     podaci: PopisPodaci,
     pazar: Int,
+    neplaceno: Int = 0,
     naSacuvaj: (PopisPodaci) -> String?,
     naStampaj: (PopisPodaci) -> String?,
     naZatvori: () -> Unit
@@ -214,6 +215,14 @@ fun PopisDijalog(
                     fontSize = 16.sp,
                     color = ZLATNA_POPIS
                 )
+                if (neplaceno > 0) {
+                    Text(
+                        text = "NEPLAĆENO (nije u pazaru): " + IzvozPdf.iznos(neplaceno),
+                        fontSize = 16.sp,
+                        color = Color(0xFFFF4D4D),
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    )
+                }
                 Text(
                     text = "Pređeno: " + (pregled.predjeno?.let { "$it km" } ?: "—"),
                     fontSize = 16.sp,
