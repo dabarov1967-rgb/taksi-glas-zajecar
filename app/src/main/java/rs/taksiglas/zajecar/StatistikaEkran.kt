@@ -112,7 +112,7 @@ object StatistikaAdresa {
                 .eachCount()
                 .maxByOrNull { it.value }
                 ?.key ?: lista.first().adresa
-            stavke.add(StavkaAdrese(naziv, lista.size, lista.sumOf { it.cena ?: 0 }))
+            stavke.add(StavkaAdrese(naziv, lista.size, lista.sumOf { Dug.iznos(it) }))
         }
 
         val poredjane = if (poNovcu) {
@@ -579,7 +579,8 @@ fun StatistikaEkran(
                     Spacer(modifier = Modifier.height(10.dp))
                     for (x in voznjeAdrese) {
                         val vreme = IzmenaVoznje.formatVreme(x.voznja.vremeUnosa, zona)
-                        val cena = x.voznja.cena?.let { IzvozPdf.iznos(it) } ?: "cena: čeka"
+                        val cena = (x.voznja.cena?.let { IzvozPdf.iznos(it) } ?: "cena: čeka") +
+                            if (Dug.jeDug(x.voznja)) " (neplaćeno)" else ""
                         Text(
                             text = IzvozPdf.datumTekst(x.datum) + "  " + vreme + "  ·  " + cena,
                             fontSize = 16.sp,
