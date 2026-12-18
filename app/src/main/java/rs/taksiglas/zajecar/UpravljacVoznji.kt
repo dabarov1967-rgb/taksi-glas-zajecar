@@ -132,9 +132,9 @@ class UpravljacVoznji(
     }
 
     /**
-     * Vraća oznaku trenutne smene. Ako smena ne postoji (ili je prošlo više od 12 sati
-     * od njenog početka), počinje novu, na primer kad se upiše početna kilometraža
-     * pre prve vožnje. Prva vožnja posle toga ulazi u istu smenu.
+     * Vraća oznaku trenutne smene. Ako smena ne postoji (nikad nije počela ili je dan
+     * završen), počinje novu, na primer kad se upiše početna kilometraža pre prve
+     * vožnje. Prva vožnja posle toga ulazi u istu smenu. Smena traje dok se ne završi dan.
      */
     fun obezbediSmenu(): String {
         val sada = sat()
