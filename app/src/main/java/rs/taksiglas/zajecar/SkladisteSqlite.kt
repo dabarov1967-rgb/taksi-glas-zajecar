@@ -20,6 +20,12 @@ class SkladisteSqlite(context: Context) : Skladiste {
     override fun obrisi(oznakaSmene: String, broj: Int): Boolean =
         baza.obrisi(oznakaSmene, broj)
 
+    /** Menja datum dana. Dan koji je u toku se ne menja. */
+    fun preimenujSmenu(stara: String, nova: String): Boolean {
+        if (ucitajSmenu()?.oznaka == stara) return false
+        return baza.preimenujSmenu(stara, nova)
+    }
+
     /** Svi sačuvani dani, od najnovijeg ka najstarijem. */
     fun smene(): List<SmenaPregled> = baza.smene()
 
