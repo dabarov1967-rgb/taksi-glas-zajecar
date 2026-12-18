@@ -116,6 +116,15 @@ class PopisSkladiste(context: Context) {
         }
     }
 
+    /** Prebacuje popis na novu oznaku dana. */
+    fun preimenuj(stara: String, nova: String) {
+        val sirov = postavke.getString(PREFIKS + stara, null) ?: return
+        postavke.edit()
+            .putString(PREFIKS + nova, sirov)
+            .remove(PREFIKS + stara)
+            .commit()
+    }
+
     /** Vraća tačno ako je popis sačuvan. */
     fun sacuvaj(oznakaSmene: String, podaci: PopisPodaci): Boolean {
         val o = JSONObject()
