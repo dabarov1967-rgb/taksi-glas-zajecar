@@ -1356,25 +1356,8 @@ private fun EkKarticaVoznje(v: Voznja, poslednja: Boolean) {
                 color = if (dug) crvena else EK_TEKST
             )
             Text(text = "$pocetak – $kraj" + kilometri, fontSize = 13.sp, color = EK_BLEDO)
-            if (dug) {
-                Text(
-                    text = "NEPLAĆENO",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = crvena
-                )
-            }
-            if (poslednja && v.cena != null) {
-                androidx.compose.material3.TextButton(
-                    onClick = { Dug.postavi(kontekst, v, !dug) }
-                ) {
-                    Text(
-                        text = if (dug) "PLAĆENO (skini oznaku)" else "NEPLAĆENO",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = crvena
-                    )
-                }
+            if (poslednja || Dug.jeDug(v) || Dug.jePlacenoNaknadno(v)) {
+                DugKontrole(v, poslednja)
             }
         }
         Spacer(modifier = Modifier.width(10.dp))
