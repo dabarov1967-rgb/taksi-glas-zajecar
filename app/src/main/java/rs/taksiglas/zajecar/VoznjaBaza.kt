@@ -153,25 +153,23 @@ class VoznjaBaza(context: Context) :
         return rezultat
     }
 
-    /** Vraća sve sačuvane dane, od najnovijeg ka najstarijem. */
+    /** Vraća sve sačuvane dane, od najnovijeg ka najstarijem. Neplaćene vožnje nisu u zbiru. */
     fun smene(): List<SmenaPregled> {
-        val rezultat = ArrayList<SmenaPregled>()
+        val broj = LinkedHashMap<String, Int>()
+        val zbir = HashMap<String, Int>()
         readableDatabase.rawQuery(
-            "SELECT radni_dan, COUNT(*), COALESCE(SUM(cena), 0) FROM $TABELA " +
-                "GROUP BY radni_dan ORDER BY radni_dan DESC",
+            "SELECT radni_dan, cena, vreme_unosa FROM $TABELA ORDER BY radni_dan DESC",
             null
         ).use { kursor ->
             while (kursor.moveToNext()) {
-                rezultat.add(
-                    SmenaPregled(
-                        oznaka = kursor.getString(0),
-                        brojVoznji = kursor.getInt(1),
-                        ukupno = kursor.getInt(2)
-                    )
-                )
+                val dan = kursor.getString(0)
+                val cena = if (kursor.isNull(1)) 0 else kursor.getInt(1)
+                val dug = Dug.jeDugMs(kursor.getLong(2))
+                broj[dan] = (broj[dan] ?: 0) + 1
+                zbir[dan] = (zbir[dan] ?: 0) + (if (dug) 0 else cena)
             }
         }
-        return rezultat
+        return broj.map { SmenaPregled(it.key, it.value, zbir[it.key] ?: 0) }
     }
 
     companion object {
