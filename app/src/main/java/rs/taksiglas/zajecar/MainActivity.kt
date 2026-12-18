@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
     private var ceneSela by mutableStateOf<Map<String, Int>>(emptyMap())
     private var rucniUnos by mutableStateOf(false)
     private var cenaVoznjaBroj by mutableStateOf<Int?>(null)
+    private var pinPonisti by mutableStateOf(false)
     private var zavrsiDanProzor by mutableStateOf(false)
     private var vratiOpis by mutableStateOf<String?>(null)
     private var popisProzor by mutableStateOf(false)
@@ -162,7 +163,7 @@ class MainActivity : ComponentActivity() {
         imaDozvolu = odobreno
         if (odobreno) {
             trajnoOdbijeno = false
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -255,7 +256,7 @@ class MainActivity : ComponentActivity() {
                             },
                             naCenu = { pritisnutoDugmeCena() },
                             naNavigaciju = { navigacijaDoPoslednje() },
-                            naPonisti = { ponistiPoslednje() },
+                            naPonisti = { otvoriPinPonisti() },
                             naRucno = { otvoriRucniUnos() },
                             naKomande = { otvoriKomande() },
                             naGlas = { otvoriGlas() },
@@ -287,6 +288,12 @@ class MainActivity : ComponentActivity() {
                                     naZatvori = { zatvoriCenuVoznje() }
                                 )
                             }
+                        }
+                        if (pinPonisti) {
+                            PinPonistiDijalog(
+                                naPotvrdi = { potvrdiPonisti() },
+                                naZatvori = { zatvoriPinPonisti() }
+                            )
                         }
                         vratiOpis?.let { opis ->
                             VratiSmenuDijalog(
@@ -356,7 +363,7 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (imaDozvolu) {
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -591,6 +598,24 @@ class MainActivity : ComponentActivity() {
         voznje = u.voznje
         cekaCenu = u.cekaCenu
         moguPonistiti = u.mozePonistiti
+    }
+
+    /** Dugme PONIŠTI traži PIN; tek posle tačnog PIN-a vraća poslednju radnju. */
+    private fun otvoriPinPonisti() {
+        kontroler.zaustavi()
+        cekaCenu = false
+        pinPonisti = true
+    }
+
+    private fun zatvoriPinPonisti() {
+        pinPonisti = false
+        if (imaDozvolu && ekran == EkranTip.GLAVNI) kontroler.pocni()
+    }
+
+    private fun potvrdiPonisti() {
+        pinPonisti = false
+        ponistiPoslednje()
+        if (imaDozvolu && ekran == EkranTip.GLAVNI) kontroler.pocni()
     }
 
     private fun otvoriGlas() {
