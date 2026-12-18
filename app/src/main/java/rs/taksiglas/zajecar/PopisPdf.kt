@@ -149,6 +149,7 @@ private class PopisCrtez(
     private val vrednostObicna = pisac(15f, tamna, true)
     private val vrednostJaka = pisac(20f, tamna, true)
     private val sitan = pisac(9f, sivaTekst, false)
+    private val crvenoJako = pisac(12f, Color.rgb(200, 30, 30), true)
 
     private fun ispuna(boja: Int): Paint {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -262,6 +263,14 @@ private class PopisCrtez(
         val izradjeno = IzvozPdf.datumTekst(t.toLocalDate()) + " " +
             t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0')
         platno.drawText("Izrađeno: $izradjeno", levo, y + 20f, sitan)
+        if (obracun.neplaceno > 0) {
+            platno.drawText(
+                "NEPLAĆENO (nije u pazaru): " + IzvozPdf.iznos(obracun.neplaceno),
+                levo,
+                y + 38f,
+                crvenoJako
+            )
+        }
     }
 
     private fun red(
