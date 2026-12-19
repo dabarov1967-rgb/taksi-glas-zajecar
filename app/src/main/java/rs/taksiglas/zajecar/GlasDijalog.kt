@@ -35,6 +35,9 @@ private val DIJALOG_GLAS = Color(0xFF1A1A1A)
 private const val NAJSPORIJE = 0.5f
 private const val NAJBRZE = 1.6f
 private const val KORAK = 0.1f
+private const val NAJTISE = 10
+private const val NAJGLASNIJE = 100
+private const val KORAK_JACINE = 10
 
 /**
  * Prozor za izbor glasa kojim aplikacija govori i brzine govora.
@@ -45,14 +48,17 @@ fun GlasDijalog(
     glasovi: List<GlasOpis>,
     izabran: String?,
     brzina: Float,
+    jacina: Int,
     naIzaberi: (String) -> Boolean,
     naBrzinu: (Float) -> Unit,
+    naJacinu: (Int) -> Unit,
     naProbaj: () -> Unit,
     naPodrazumevano: () -> Unit,
     naZatvori: () -> Unit
 ) {
     var izabranLokalno by remember { mutableStateOf(izabran) }
     var brzinaLokalno by remember { mutableStateOf(brzina) }
+    var jacinaLokalno by remember { mutableStateOf(jacina) }
     var poruka by remember { mutableStateOf("") }
 
     AlertDialog(
@@ -164,6 +170,61 @@ fun GlasDijalog(
                 }
                 Text(
                     text = "1.0 je normalna brzina.",
+                    fontSize = 14.sp,
+                    color = ZLATNA_GLAS
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Jačina glasa",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ZLATNA_GLAS
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Button(
+                        onClick = {
+                            jacinaLokalno = maxOf(jacinaLokalno - KORAK_JACINE, NAJTISE)
+                            naJacinu(jacinaLokalno)
+                            naProbaj()
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF333333),
+                            contentColor = ZLATNA_GLAS
+                        )
+                    ) {
+                        Text(text = "TIŠE", fontSize = 15.sp)
+                    }
+                    Text(
+                        text = "$jacinaLokalno%",
+                        fontSize = 20.sp,
+                        color = ZLATNA_GLAS,
+                        textAlign = TextAlign.Center
+                    )
+                    Button(
+                        onClick = {
+                            jacinaLokalno = minOf(jacinaLokalno + KORAK_JACINE, NAJGLASNIJE)
+                            naJacinu(jacinaLokalno)
+                            naProbaj()
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF333333),
+                            contentColor = ZLATNA_GLAS
+                        )
+                    ) {
+                        Text(text = "GLASNIJE", fontSize = 15.sp)
+                    }
+                }
+                Text(
+                    text = "100% je najglasnije. Aplikacija sama podešava zvuk medija " +
+                        "na telefonu na ovu jačinu kad govori.",
                     fontSize = 14.sp,
                     color = ZLATNA_GLAS
                 )
