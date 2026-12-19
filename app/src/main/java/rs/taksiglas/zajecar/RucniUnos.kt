@@ -51,12 +51,13 @@ private fun poljeBojeRucno() = OutlinedTextFieldDefaults.colors(
  */
 @Composable
 fun RucniUnosDijalog(
-    naUpisi: (String, String) -> String?,
+    naUpisi: (String, String, Boolean) -> String?,
     naZatvori: () -> Unit
 ) {
     var adresaPolje by remember { mutableStateOf(TextFieldValue("")) }
     val adresa = adresaPolje.text
     var cena by remember { mutableStateOf("") }
+    var poPutnika by remember { mutableStateOf(false) }
     var greska by remember { mutableStateOf("") }
 
     // Predlozi iz spiska ulica: traži se deo adrese bez kućnog broja na kraju.
@@ -120,6 +121,22 @@ fun RucniUnosDijalog(
                     colors = poljeBojeRucno(),
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Idem po putnika (kilometri kreću kad pritisneš PUTNIK UŠAO)",
+                        fontSize = 14.sp,
+                        color = ZLATNA_RUCNO,
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.material3.Switch(
+                        checked = poPutnika,
+                        onCheckedChange = { poPutnika = it }
+                    )
+                }
                 if (greska.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(text = greska, fontSize = 16.sp, color = CRVENA_RUCNO)
@@ -129,7 +146,7 @@ fun RucniUnosDijalog(
         confirmButton = {
             Button(
                 onClick = {
-                    val poruka = naUpisi(adresa, cena)
+                    val poruka = naUpisi(adresa, cena, poPutnika)
                     if (poruka == null) naZatvori() else greska = poruka
                 },
                 colors = ButtonDefaults.buttonColors(
