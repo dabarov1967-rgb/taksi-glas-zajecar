@@ -192,7 +192,7 @@ private class PopisCrtez(
         val gore = 48f
         val visinaNaslova = 64f
         val dostupno = visina - gore - visinaNaslova - 60f
-        val visinaReda = minOf(40f, dostupno / 12.15f)
+        val visinaReda = minOf(40f, dostupno / 13.15f)
         val visinaOstalo = visinaReda * 1.15f
 
         var y = gore
@@ -233,6 +233,12 @@ private class PopisCrtez(
         y += visinaReda
 
         red(platno, levo, desno, y, visinaReda, "Benzin", IzvozPdf.iznos(podaci.benzin), false)
+        y += visinaReda
+
+        red(
+            platno, levo, desno, y, visinaReda,
+            "Ostali troškovi (ulje, pranje...)", IzvozPdf.iznos(podaci.ostaliTroskovi), false
+        )
         y += visinaReda
 
         red(platno, levo, desno, y, visinaReda, "Pazar", IzvozPdf.iznos(obracun.pazar), false)
