@@ -1,0 +1,120 @@
+package rs.taksiglas.zajecar
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val ZLATNA_POD = Color(0xFFFFC400)
+private val CRNA_POD = Color(0xFF000000)
+private val DIJALOG_POD = Color(0xFF1A1A1A)
+private val DUGME_POD = Color(0xFF333333)
+
+/**
+ * Podešavanje: sve što se ne koristi tokom vožnje na jednom mestu.
+ * Svako dugme zatvara ovaj prozor i otvara svoj (ekran se prepušta onome što je izabrano).
+ */
+@Composable
+fun PodesavanjeDijalog(
+    stalnoSlusanje: Boolean,
+    naStalno: (Boolean) -> Unit,
+    naGlas: () -> Unit,
+    naKomande: () -> Unit,
+    naVratiSmenu: () -> Unit,
+    naUputstvo: () -> Unit,
+    naZatvori: () -> Unit
+) {
+    var stalnoLokalno by remember { mutableStateOf(stalnoSlusanje) }
+
+    AlertDialog(
+        onDismissRequest = naZatvori,
+        containerColor = DIJALOG_POD,
+        titleContentColor = ZLATNA_POD,
+        textContentColor = ZLATNA_POD,
+        title = { Text(text = "Podešavanje") },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                DugmePodesavanja("GLAS GOVORA", naGlas)
+                Spacer(modifier = Modifier.height(8.dp))
+                DugmePodesavanja("KOMANDE", naKomande)
+                Spacer(modifier = Modifier.height(8.dp))
+                DugmePodesavanja("VRATI PRETHODNU SMENU", naVratiSmenu)
+                Spacer(modifier = Modifier.height(8.dp))
+                DugmePodesavanja("UPUTSTVO", naUputstvo)
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.label_stalno),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ZLATNA_POD,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Switch(
+                        checked = stalnoLokalno,
+                        onCheckedChange = {
+                            stalnoLokalno = it
+                            naStalno(it)
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = CRNA_POD,
+                            checkedTrackColor = ZLATNA_POD,
+                            uncheckedThumbColor = ZLATNA_POD,
+                            uncheckedTrackColor = Color(0xFF333338)
+                        )
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = naZatvori) {
+                Text(text = "ZATVORI", fontSize = 18.sp, color = ZLATNA_POD)
+            }
+        }
+    )
+}
+
+@Composable
+private fun DugmePodesavanja(tekst: String, naKlik: () -> Unit) {
+    Button(
+        onClick = naKlik,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = DUGME_POD,
+            contentColor = ZLATNA_POD
+        )
+    ) {
+        Text(text = tekst, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
