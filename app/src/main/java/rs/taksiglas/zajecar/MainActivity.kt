@@ -137,7 +137,6 @@ class MainActivity : ComponentActivity() {
     private var popisProzor by mutableStateOf(false)
     private var glasProzor by mutableStateOf(false)
     private var uputstvoProzor by mutableStateOf(false)
-    private var uliceProzor by mutableStateOf(false)
     private var glasLista by mutableStateOf<List<GlasOpis>>(emptyList())
     private var komandeProzor by mutableStateOf(false)
     private var komandaRezim = false
@@ -167,7 +166,7 @@ class MainActivity : ComponentActivity() {
         imaDozvolu = odobreno
         if (odobreno) {
             trajnoOdbijeno = false
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && obrisiVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && obrisiVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -268,7 +267,6 @@ class MainActivity : ComponentActivity() {
                             naKomande = { otvoriKomande() },
                             naGlas = { otvoriGlas() },
                             naUputstvo = { otvoriUputstvo() },
-                            naUlice = { otvoriUlice() },
                             naZavrsiDan = { otvoriZavrsiDan() },
                             naPopis = { otvoriPopis() },
                             naIstoriju = { otvoriIstoriju() },
@@ -341,12 +339,6 @@ class MainActivity : ComponentActivity() {
                                 naZatvori = { zatvoriKomande() }
                             )
                         }
-                        if (uliceProzor) {
-                            UliceDijalog(
-                                naIzaberi = { adresa -> upisiRucno(adresa, "") },
-                                naZatvori = { zatvoriUlice() }
-                            )
-                        }
                         if (uputstvoProzor) {
                             UputstvoDijalog(naZatvori = { zatvoriUputstvo() })
                         }
@@ -387,7 +379,7 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (imaDozvolu) {
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && obrisiVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && obrisiVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -653,22 +645,7 @@ class MainActivity : ComponentActivity() {
     private fun zatvoriGlas() {
         glasProzor = false
         if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor &&
-            !popisProzor && !uputstvoProzor && !uliceProzor
-        ) {
-            kontroler.pocni()
-        }
-    }
-
-    private fun otvoriUlice() {
-        cekaCenu = false
-        kontroler.zaustavi()
-        uliceProzor = true
-    }
-
-    private fun zatvoriUlice() {
-        uliceProzor = false
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor &&
-            !popisProzor && !glasProzor && !uputstvoProzor
+            !popisProzor && !uputstvoProzor
         ) {
             kontroler.pocni()
         }
@@ -683,7 +660,7 @@ class MainActivity : ComponentActivity() {
     private fun zatvoriUputstvo() {
         uputstvoProzor = false
         if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor &&
-            !popisProzor && !glasProzor && !uliceProzor
+            !popisProzor && !glasProzor
         ) {
             kontroler.pocni()
         }
@@ -737,7 +714,7 @@ class MainActivity : ComponentActivity() {
 
     private fun zatvoriPopis() {
         popisProzor = false
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !glasProzor && !uputstvoProzor) {
             kontroler.pocni()
         }
     }
@@ -779,7 +756,7 @@ class MainActivity : ComponentActivity() {
 
     private fun zatvoriZavrsiDan() {
         zavrsiDanProzor = false
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor && !uputstvoProzor) {
             kontroler.pocni()
         }
     }
@@ -795,7 +772,7 @@ class MainActivity : ComponentActivity() {
             }
             cekaCenu = u.cekaCenu
         }
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor && !uputstvoProzor && !uliceProzor) {
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor && !uputstvoProzor) {
             kontroler.pocni()
         }
     }
@@ -1631,7 +1608,6 @@ private fun Ekran(
     naKomande: () -> Unit,
     naGlas: () -> Unit,
     naUputstvo: () -> Unit,
-    naUlice: () -> Unit,
     naZavrsiDan: () -> Unit,
     naPopis: () -> Unit,
     naIstoriju: () -> Unit,
@@ -1909,7 +1885,6 @@ private fun Ekran(
             EkPlocica(EkIkonaTip.LISTA, "Komande", naKomande, Modifier.weight(1f))
             EkPlocica(EkIkonaTip.ZVUK, "Glas govora", naGlas, Modifier.weight(1f))
         }
-        EkPlocica(EkIkonaTip.PIN, "Ulice Zaječara", naUlice, Modifier.fillMaxWidth())
 
         Row(
             modifier = Modifier
