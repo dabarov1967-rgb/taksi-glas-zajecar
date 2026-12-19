@@ -31,7 +31,8 @@ data class RedSmene(
     val plin: Int,
     val benzin: Int,
     val ostalo: Int,
-    val imaPopis: Boolean
+    val imaPopis: Boolean,
+    val ostaliTroskovi: Int = 0
 )
 
 /** Zbir svih smena u izabranom periodu. */
@@ -44,7 +45,8 @@ data class ZbirObracuna(
     val benzin: Int,
     val ostalo: Int,
     val predjeno: Int,
-    val bezPopisa: Int
+    val bezPopisa: Int,
+    val ostaliTroskovi: Int = 0
 )
 
 object ObracunPerioda {
@@ -75,6 +77,7 @@ object ObracunPerioda {
         var ostalo = 0
         var predjeno = 0
         var bezPopisa = 0
+        var ostaliTroskovi = 0
 
         for (dan in dani.sortedByDescending { it.oznaka }) {
             val datum = StatistikaAdresa.datumDana(dan.oznaka) ?: continue
@@ -92,7 +95,8 @@ object ObracunPerioda {
                     plin = podaci.plin,
                     benzin = podaci.benzin,
                     ostalo = obracun.ostalo,
-                    imaPopis = imaPopis
+                    imaPopis = imaPopis,
+                    ostaliTroskovi = podaci.ostaliTroskovi
                 )
             )
             brojVoznji += dan.brojVoznji
@@ -100,6 +104,7 @@ object ObracunPerioda {
             dnevnica += obracun.dnevnica
             plin += podaci.plin
             benzin += podaci.benzin
+            ostaliTroskovi += podaci.ostaliTroskovi
             ostalo += obracun.ostalo
             predjeno += obracun.predjeno ?: 0
             if (!imaPopis) bezPopisa++
@@ -114,7 +119,8 @@ object ObracunPerioda {
             benzin = benzin,
             ostalo = ostalo,
             predjeno = predjeno,
-            bezPopisa = bezPopisa
+            bezPopisa = bezPopisa,
+            ostaliTroskovi = ostaliTroskovi
         )
     }
 
@@ -147,12 +153,13 @@ fun ObracunTelo(zbir: ZbirObracuna, modifier: Modifier) {
                 RedZbira("Dnevnica", ObracunPerioda.iznos(zbir.dnevnica), false)
                 RedZbira("Plin", ObracunPerioda.iznos(zbir.plin), false)
                 RedZbira("Benzin", ObracunPerioda.iznos(zbir.benzin), false)
+                RedZbira("Ostali troškovi", ObracunPerioda.iznos(zbir.ostaliTroskovi), false)
                 RedZbira("Ostalo", ObracunPerioda.iznos(zbir.ostalo), true)
                 RedZbira("Pređeno km", zbir.predjeno.toString(), false)
                 if (zbir.bezPopisa > 0) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Smena bez popisa: ${zbir.bezPopisa} (plin i benzin su tu 0)",
+                        text = "Smena bez popisa: ${zbir.bezPopisa} (plin, benzin i ostali troškovi su tu 0)",
                         fontSize = 14.sp,
                         color = OBR_ZLATNA
                     )
@@ -183,6 +190,13 @@ fun ObracunTelo(zbir: ZbirObracuna, modifier: Modifier) {
                     fontSize = 15.sp,
                     color = OBR_ZLATNA
                 )
+                if (s.ostaliTroskovi > 0) {
+                    Text(
+                        text = "Ostali troškovi ${ObracunPerioda.iznos(s.ostaliTroskovi)}",
+                        fontSize = 15.sp,
+                        color = OBR_ZLATNA
+                    )
+                }
                 Text(
                     text = "Ostalo ${ObracunPerioda.iznos(s.ostalo)}",
                     fontSize = 15.sp,
