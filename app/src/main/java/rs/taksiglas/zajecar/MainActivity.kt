@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -114,6 +115,8 @@ class MainActivity : ComponentActivity() {
     private var trajnoOdbijeno by mutableStateOf(false)
     private var offlineServis by mutableStateOf(false)
     private var voznje by mutableStateOf<List<Voznja>>(emptyList())
+    private var aktivnaSmena by mutableStateOf<Int?>(null)
+    private var smenaPin by mutableStateOf<Int?>(null)
     private var govorOpis by mutableStateOf("")
     private var cekaCenu by mutableStateOf(false)
     private var stalnoSlusanje by mutableStateOf(false)
@@ -205,6 +208,7 @@ class MainActivity : ComponentActivity() {
             skladiste = SkladisteSqlite(this)
             upravljac = napraviUpravljac()
             voznje = upravljac?.voznje ?: emptyList()
+            aktivnaSmena = upravljac?.aktivnaSmena()
         } catch (e: Exception) {
             poslednjaGreska = "Ne mogu da otvorim bazu vožnji: ${e.message}"
         }
@@ -246,6 +250,8 @@ class MainActivity : ComponentActivity() {
                             imaDozvolu = imaDozvolu,
                             offlineServis = offlineServis,
                             voznje = voznje,
+                            aktivnaSmena = aktivnaSmena,
+                            naSmenu = { pritisnutaSmena(it) },
                             govorOpis = govorOpis,
                             cekaCenu = cekaCenu,
                             stalnoSlusanje = stalnoSlusanje,
@@ -302,6 +308,13 @@ class MainActivity : ComponentActivity() {
                             PinPonistiDijalog(
                                 naPotvrdi = { potvrdiPonisti() },
                                 naZatvori = { zatvoriPinPonisti() }
+                            )
+                        }
+                        smenaPin?.let { slot ->
+                            PinDijalog(
+                                nazivDana = "Ulazak u smenu $slot",
+                                naPotvrdi = { potvrdiSmenu(slot) },
+                                naZatvori = { zatvoriSmenuPin() }
                             )
                         }
                         vratiOpis?.let { opis ->
@@ -408,6 +421,7 @@ class MainActivity : ComponentActivity() {
             naPromena = {
                 upravljac?.let {
                     voznje = it.voznje
+                    aktivnaSmena = it.aktivnaSmena()
                     cekaCenu = it.cekaCenu
                     moguPonistiti = it.mozePonistiti
                     Merac.uskladi(applicationContext, it.voznje)?.let { p -> poslednjaGreska = p }
@@ -786,6 +800,49 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // ---- smena 1 i smena 2 ----
+
+    /** Krug smene: ako druga smena radi, traži PIN; inače odmah ulazi u izabranu smenu. */
+    private fun pritisnutaSmena(slot: Int) {
+        val u = upravljac ?: return
+        if (Merac.aktivan) {
+            govor.reci("Prvo završi merenje vožnje.")
+            return
+        }
+        val aktivna = u.aktivnaSmena()
+        when {
+            aktivna == slot -> govor.reci("Smena $slot već radi.")
+            aktivna == null -> udjiUSmenu(slot)
+            else -> {
+                kontroler.zaustavi()
+                cekaCenu = false
+                smenaPin = slot
+            }
+        }
+    }
+
+    private fun udjiUSmenu(slot: Int) {
+        val u = upravljac ?: return
+        try {
+            u.udjiUSmenu(slot)
+        } catch (e: Exception) {
+            poslednjaGreska = "Greška: ${e.message}"
+        }
+        cekaCenu = u.cekaCenu
+        aktivnaSmena = u.aktivnaSmena()
+    }
+
+    private fun potvrdiSmenu(slot: Int) {
+        smenaPin = null
+        udjiUSmenu(slot)
+        if (imaDozvolu && ekran == EkranTip.GLAVNI) kontroler.pocni()
+    }
+
+    private fun zatvoriSmenuPin() {
+        smenaPin = null
+        if (imaDozvolu && ekran == EkranTip.GLAVNI) kontroler.pocni()
+    }
+
     // ---- vraćanje prethodne smene ----
 
     private fun otvoriVracanje() {
@@ -811,6 +868,7 @@ class MainActivity : ComponentActivity() {
                 val poruka = VratiSmenu.vrati(s)
                 upravljac = napraviUpravljac()
                 voznje = upravljac?.voznje ?: emptyList()
+                aktivnaSmena = upravljac?.aktivnaSmena()
                 moguPonistiti = upravljac?.mozePonistiti ?: false
                 govor.reci(poruka)
             } catch (e: Exception) {
@@ -969,7 +1027,9 @@ class MainActivity : ComponentActivity() {
      * a otključani dani se ponovo zaključaju čim se izađe iz istorije.
      */
     private fun stanjeKatanca(oznaka: String): StanjeKatanca {
-        if (oznaka == upravljac?.oznakaSmene) return StanjeKatanca.U_TOKU
+        if (oznaka == upravljac?.oznakaSmene || oznaka in (skladiste?.otvoreneOznake() ?: emptySet())) {
+            return StanjeKatanca.U_TOKU
+        }
         return if (oznaka in otkljucaniDani) StanjeKatanca.OTKLJUCAN else StanjeKatanca.ZAKLJUCAN
     }
 
@@ -1008,7 +1068,7 @@ class MainActivity : ComponentActivity() {
         val nova = PromenaDatuma.oznaka(tekst)
             ?: return "Upiši datum i vreme, npr. 17.12.2026 06:44."
         if (nova == stara) return "Datum je već takav."
-        if (s.ucitajSmenu()?.oznaka == stara) return "Prvo završi dan koji je u toku."
+        if (stara in s.otvoreneOznake()) return "Prvo završi dan koji je u toku."
         return try {
             if (!s.preimenujSmenu(stara, nova)) {
                 "Već postoji dan sa tim datumom i vremenom."
@@ -1031,6 +1091,7 @@ class MainActivity : ComponentActivity() {
         try {
             upravljac = napraviUpravljac()
             voznje = upravljac?.voznje ?: emptyList()
+            aktivnaSmena = upravljac?.aktivnaSmena()
             moguPonistiti = upravljac?.mozePonistiti ?: false
         } catch (e: Exception) {
             poslednjaGreska = "Ne mogu da obnovim vožnje: ${e.message}"
@@ -1580,7 +1641,9 @@ private fun Ekran(
     naKraj: () -> Unit,
     naVratiSmenu: () -> Unit,
     naCenuVoznje: (Voznja) -> Unit,
-    naObrisiVoznju: (Voznja) -> Unit
+    naObrisiVoznju: (Voznja) -> Unit,
+    aktivnaSmena: Int?,
+    naSmenu: (Int) -> Unit
 ) {
     val bojaIndikatora = when (stanje) {
         Stanje.MIRUJE -> Color(0xFF757575)
@@ -1622,9 +1685,16 @@ private fun Ekran(
                 .background(ZLATNA)
         )
 
-        // Status: prsten u boji stanja sa mikrofonom.
+        // Status: prsten u boji stanja sa mikrofonom, levo smena 1, desno smena 2.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+        SmenaKrug(broj = 1, radi = aktivnaSmena == 1, naPritisak = { naSmenu(1) })
         Box(
-            modifier = Modifier.padding(top = 6.dp),
             contentAlignment = Alignment.Center
         ) {
             Box(
@@ -1649,6 +1719,8 @@ private fun Ekran(
             ) {
                 EkIkona(EkIkonaTip.MIK, ZLATNA, 44.dp)
             }
+        }
+        SmenaKrug(broj = 2, radi = aktivnaSmena == 2, naPritisak = { naSmenu(2) })
         }
         if (tekstStanja.isNotEmpty()) {
             Text(
@@ -1998,4 +2070,35 @@ private fun PotpisJedanRed(tekst: String, modifier: Modifier = Modifier) {
         },
         modifier = modifier
     )
+}
+
+/**
+ * Krug smene: zelen kad ta smena radi, crven kad ne radi. Broj je crn i zadebljan,
+ * a ispod kruga sitnim slovima piše "smena".
+ */
+@Composable
+private fun SmenaKrug(broj: Int, radi: Boolean, naPritisak: () -> Unit) {
+    val boja = if (radi) Color(0xFF43A047) else Color(0xFFE53935)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(58.dp)
+                .clip(CircleShape)
+                .background(boja)
+                .clickable(onClick = naPritisak),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = broj.toString(),
+                fontSize = 30.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.Black
+            )
+        }
+        Text(
+            text = "smena",
+            fontSize = 11.sp,
+            color = Color(0xFFBDBDBD)
+        )
+    }
 }
