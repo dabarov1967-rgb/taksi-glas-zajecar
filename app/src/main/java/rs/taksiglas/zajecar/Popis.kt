@@ -12,7 +12,9 @@ data class PopisPodaci(
     val plin: Int = 0,
     val benzin: Int = 0,
     /** Broj smene (1 ili 2), koji vozač bira u popisu. null dok nije izabran. */
-    val smena: Int? = null
+    val smena: Int? = null,
+    /** Ulje, pranje i slični troškovi u dinarima. Odbijaju se od pazara na kraju. */
+    val ostaliTroskovi: Int = 0
 )
 
 /** Izračunate vrednosti popisa. predjeno je null dok kilometraža nije upisana kako treba. */
@@ -61,7 +63,7 @@ object PopisPravilo {
         val predjeno =
             if (pocetna != null && zavrsna != null && zavrsna >= pocetna) zavrsna - pocetna else null
         val dnevnica = dnevnica(pazar)
-        val ostalo = pazar - dnevnica - podaci.plin - podaci.benzin
+        val ostalo = pazar - dnevnica - podaci.plin - podaci.benzin - podaci.ostaliTroskovi
         return PopisObracun(
             pazar = pazar,
             predjeno = predjeno,
@@ -112,7 +114,8 @@ class PopisSkladiste(context: Context) {
                 zavrsnaKm = if (o.has("zavrsnaKm")) o.getInt("zavrsnaKm") else null,
                 plin = o.optInt("plin", 0),
                 benzin = o.optInt("benzin", 0),
-                smena = if (o.has("smena")) o.getInt("smena") else null
+                smena = if (o.has("smena")) o.getInt("smena") else null,
+                ostaliTroskovi = o.optInt("ostaliTroskovi", 0)
             )
         } catch (e: Exception) {
             PopisPodaci()
@@ -150,6 +153,7 @@ class PopisSkladiste(context: Context) {
         if (zavrsna != null) o.put("zavrsnaKm", zavrsna)
         o.put("plin", podaci.plin)
         o.put("benzin", podaci.benzin)
+        o.put("ostaliTroskovi", podaci.ostaliTroskovi)
         val smena = podaci.smena
         if (smena != null) o.put("smena", smena)
         return postavke.edit()
