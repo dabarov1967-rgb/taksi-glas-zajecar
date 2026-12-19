@@ -40,10 +40,6 @@ private val ODELJCI = listOf(
         "Kad ne želiš glasom, pritisni Upiši ručno. Počni da kucaš adresu i ispod polja se pojave ulice.\nDodirni ulicu, dopiši broj kuće, pa pritisni UPIŠI.\nAko ne izabereš ulicu sa spiska, upisaće se baš ono što si ukucao. Spisak ulica se zbog toga ne menja.\nCena nije obavezna, možeš je dodati kasnije."
     ),
     OdeljakUputstva(
-        "Ulice Zaječara",
-        "Spisak svih ulica. Ukucaj deo imena (može i bez kvačica), dodirni ulicu, upiši broj kuće i pritisni UPIŠI VOŽNJU."
-    ),
-    OdeljakUputstva(
         "Kartica vožnje",
         "Svaka vožnja u spisku ima svoju karticu. Na njoj su dugmad:\nUPIŠI CENU: piše se samo ako vožnja još nema cenu. Ukucaš iznos i pritisneš UPIŠI.\nNEPLAĆENO i PLAĆENO: pogledaj odeljak „Putnik nema para“.\nOBRIŠI: briše celu vožnju. Traži PIN. Ako pogrešiš, pritisni PONIŠTI."
     ),
