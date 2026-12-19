@@ -258,6 +258,12 @@ class MainActivity : ComponentActivity() {
                             moguPonistiti = moguPonistiti,
                             naDozvolu = { traziIliOtvoriPostavke() },
                             naVoznju = {
+                                Merac.voznjaOdmah()
+                                komandaRezim = false
+                                kontroler.slusajSada()
+                            },
+                            naPoPutnika = {
+                                Merac.poPutnikaSledeca()
                                 komandaRezim = false
                                 kontroler.slusajSada()
                             },
@@ -270,14 +276,19 @@ class MainActivity : ComponentActivity() {
                             naPopis = { otvoriPopis() },
                             naIstoriju = { otvoriIstoriju() },
                             naCeneSela = { otvoriCene() },
-                            naUsao = { Merac.putnikUsao(this) },
+                            naUsao = { Merac.putnikUsao(this)?.let { poruka -> poslednjaGreska = poruka } },
                             naKraj = { Merac.zavrsi(this) },
                             naCenuVoznje = { otvoriCenuVoznje(it) },
                             naObrisiVoznju = { otvoriBrisanje(it) }
                         )
                         if (rucniUnos) {
                             RucniUnosDijalog(
-                                naUpisi = { adresa, cena -> upisiRucno(adresa, cena) },
+                                naUpisi = { adresa, cena, poPutnika ->
+                                    if (poPutnika) Merac.poPutnikaSledeca() else Merac.voznjaOdmah()
+                                    val poruka = upisiRucno(adresa, cena)
+                                    if (poruka != null) Merac.voznjaOdmah()
+                                    poruka
+                                },
                                 naZatvori = { zatvoriRucniUnos() }
                             )
                         }
@@ -816,7 +827,7 @@ class MainActivity : ComponentActivity() {
     /** Krug smene: ako druga smena radi, traži PIN; inače odmah ulazi u izabranu smenu. */
     private fun pritisnutaSmena(slot: Int) {
         val u = upravljac ?: return
-        if (Merac.aktivan) {
+        if (Merac.aktivan || Merac.ceka) {
             govor.reci("Prvo završi merenje vožnje.")
             return
         }
@@ -858,7 +869,7 @@ class MainActivity : ComponentActivity() {
 
     private fun otvoriVracanje() {
         val s = skladiste ?: return
-        if (Merac.aktivan) {
+        if (Merac.aktivan || Merac.ceka) {
             govor.reci("Prvo završi merenje vožnje.")
             return
         }
@@ -1648,6 +1659,7 @@ private fun Ekran(
     naKraj: () -> Unit,
     naCenuVoznje: (Voznja) -> Unit,
     naObrisiVoznju: (Voznja) -> Unit,
+    naPoPutnika: () -> Unit,
     aktivnaSmena: Int?,
     naSmenu: (Int) -> Unit
 ) {
@@ -1838,6 +1850,18 @@ private fun Ekran(
                 naKlik = naVoznju,
                 modifier = Modifier.fillMaxWidth(),
                 broj = brojTekuce
+            )
+            EkVelikoDugme(
+                ikona = EkIkonaTip.NAV,
+                tekst = "PO PUTNIKA",
+                pozadina = EK_PLAVA_POZ,
+                bojaTeksta = EK_TEKST,
+                bojaIkone = EK_PLAVA,
+                bojaOkvira = EK_PLAVA,
+                visina = 56.dp,
+                slovo = 18.sp,
+                naKlik = naPoPutnika,
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
