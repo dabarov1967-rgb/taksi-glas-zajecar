@@ -10,7 +10,9 @@ data class PopisPodaci(
     val pocetnaKm: Int? = null,
     val zavrsnaKm: Int? = null,
     val plin: Int = 0,
-    val benzin: Int = 0
+    val benzin: Int = 0,
+    /** Broj smene (1 ili 2), koji vozač bira u popisu. null dok nije izabran. */
+    val smena: Int? = null
 )
 
 /** Izračunate vrednosti popisa. predjeno je null dok kilometraža nije upisana kako treba. */
@@ -109,10 +111,22 @@ class PopisSkladiste(context: Context) {
                 pocetnaKm = if (o.has("pocetnaKm")) o.getInt("pocetnaKm") else null,
                 zavrsnaKm = if (o.has("zavrsnaKm")) o.getInt("zavrsnaKm") else null,
                 plin = o.optInt("plin", 0),
-                benzin = o.optInt("benzin", 0)
+                benzin = o.optInt("benzin", 0),
+                smena = if (o.has("smena")) o.getInt("smena") else null
             )
         } catch (e: Exception) {
             PopisPodaci()
+        }
+    }
+
+    /** Broj smene (1 ili 2) upisan u popisu tog dana, ili null ako nije izabran. */
+    fun smenaZa(oznakaSmene: String): Int? {
+        val sirov = postavke.getString(PREFIKS + oznakaSmene, null) ?: return null
+        return try {
+            val o = JSONObject(sirov)
+            if (o.has("smena")) o.getInt("smena") else null
+        } catch (e: Exception) {
+            null
         }
     }
 
@@ -136,6 +150,8 @@ class PopisSkladiste(context: Context) {
         if (zavrsna != null) o.put("zavrsnaKm", zavrsna)
         o.put("plin", podaci.plin)
         o.put("benzin", podaci.benzin)
+        val smena = podaci.smena
+        if (smena != null) o.put("smena", smena)
         return postavke.edit()
             .putString(PREFIKS + oznakaSmene, o.toString())
             .putString(KLJUC_VOZAC, podaci.vozac)
