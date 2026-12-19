@@ -1,12 +1,14 @@
 package rs.taksiglas.zajecar
 
 import android.content.Context
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Jedan glas koji telefon nudi: tehničko ime (za čuvanje) i naslov za prikaz. */
 class GlasOpis(val ime: String, val naslov: String)
@@ -16,6 +18,7 @@ class GlasOpis(val ime: String, val naslov: String)
  * Pre prvog izgovorenog teksta poziva naPocetak (pauza mikrofona),
  * a kad je sve izgovoreno poziva naKraj (nastavak slušanja).
  * Zaštita: ako govor ne javi kraj u 20 sekundi, slušanje se ipak nastavlja.
+ * Pre svakog govora podešava zvuk medija na telefonu na izabranu jačinu (podrazumevano 100%).
  */
 class AndroidGovor(
     context: Context,
@@ -25,6 +28,8 @@ class AndroidGovor(
 ) : Govor {
 
     private val glavna = Handler(Looper.getMainLooper())
+    private val zvuk =
+        context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val postavke =
         context.applicationContext.getSharedPreferences("taksi_glas_postavke", Context.MODE_PRIVATE)
     private var tts: TextToSpeech? = null
@@ -156,6 +161,33 @@ class AndroidGovor(
         naOpis(izaberiJezik(motor))
     }
 
+    /** Vraća sačuvanu jačinu glasa u procentima (10 do 100), podrazumevano 100. */
+    fun jacina(): Int = postavke.getInt(KLJUC_JACINA, 100).coerceIn(10, 100)
+
+    /**
+     * Postavlja i pamti jačinu glasa u procentima. Aplikacija zvuk medija na telefonu
+     * podešava na taj procenat najveće jačine, pre svakog govora.
+     */
+    fun postaviJacinu(procenat: Int) {
+        val nova = procenat.coerceIn(10, 100)
+        postavke.edit().putInt(KLJUC_JACINA, nova).apply()
+        primeniJacinu()
+    }
+
+    /** Postavlja zvuk medija na sačuvanu jačinu. Ako telefon to odbije, ne radi ništa. */
+    private fun primeniJacinu() {
+        val audio = zvuk ?: return
+        try {
+            val najvise = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val cilj = (najvise * jacina() / 100.0).roundToInt().coerceIn(1, najvise)
+            if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) != cilj) {
+                audio.setStreamVolume(AudioManager.STREAM_MUSIC, cilj, 0)
+            }
+        } catch (e: Exception) {
+            // Neki telefoni ne dozvoljavaju promenu jačine, tada ostaje kako jeste.
+        }
+    }
+
     /** Postavlja i pamti brzinu govora (od 0.5 do 1.6). */
     fun postaviBrzinu(vrednost: Float) {
         val brzina = vrednost.coerceIn(0.5f, 1.6f)
@@ -205,6 +237,7 @@ class AndroidGovor(
     }
 
     private fun izgovori(tekst: String) {
+        primeniJacinu()
         brojac++
         // Tačka odmah posle broja ("Evropska 2.") glas čita kao redni broj ("drugi").
         // Zato se tačka posle cifre menja zarezom, pa glas kaže običan broj ("dva").
@@ -235,6 +268,7 @@ class AndroidGovor(
     private companion object {
         const val KLJUC_GLAS = "glas_govora"
         const val KLJUC_BRZINA = "brzina_govora"
+        const val KLJUC_JACINA = "jacina_govora"
         val TACKA_POSLE_BROJA = Regex("(\\d)\\.(?=\\s|\$)")
     }
 }
