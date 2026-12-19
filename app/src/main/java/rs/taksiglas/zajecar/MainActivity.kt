@@ -137,6 +137,7 @@ class MainActivity : ComponentActivity() {
     private var popisProzor by mutableStateOf(false)
     private var glasProzor by mutableStateOf(false)
     private var uputstvoProzor by mutableStateOf(false)
+    private var podesavanjeProzor by mutableStateOf(false)
     private var glasLista by mutableStateOf<List<GlasOpis>>(emptyList())
     private var komandeProzor by mutableStateOf(false)
     private var komandaRezim = false
@@ -166,7 +167,7 @@ class MainActivity : ComponentActivity() {
         imaDozvolu = odobreno
         if (odobreno) {
             trajnoOdbijeno = false
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && obrisiVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && obrisiVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !podesavanjeProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -264,17 +265,13 @@ class MainActivity : ComponentActivity() {
                             naNavigaciju = { navigacijaDoPoslednje() },
                             naPonisti = { otvoriPinPonisti() },
                             naRucno = { otvoriRucniUnos() },
-                            naKomande = { otvoriKomande() },
-                            naGlas = { otvoriGlas() },
-                            naUputstvo = { otvoriUputstvo() },
                             naZavrsiDan = { otvoriZavrsiDan() },
+                            naPodesavanje = { otvoriPodesavanje() },
                             naPopis = { otvoriPopis() },
                             naIstoriju = { otvoriIstoriju() },
                             naCeneSela = { otvoriCene() },
-                            naStalno = { promeniStalno(it) },
                             naUsao = { Merac.putnikUsao(this) },
                             naKraj = { Merac.zavrsi(this) },
-                            naVratiSmenu = { otvoriVracanje() },
                             naCenuVoznje = { otvoriCenuVoznje(it) },
                             naObrisiVoznju = { otvoriBrisanje(it) }
                         )
@@ -339,6 +336,30 @@ class MainActivity : ComponentActivity() {
                                 naZatvori = { zatvoriKomande() }
                             )
                         }
+                        if (podesavanjeProzor) {
+                            PodesavanjeDijalog(
+                                stalnoSlusanje = stalnoSlusanje,
+                                naStalno = { promeniStalno(it) },
+                                naGlas = {
+                                    podesavanjeProzor = false
+                                    otvoriGlas()
+                                },
+                                naKomande = {
+                                    podesavanjeProzor = false
+                                    if (imaDozvolu && ekran == EkranTip.GLAVNI) kontroler.pocni()
+                                    otvoriKomande()
+                                },
+                                naVratiSmenu = {
+                                    podesavanjeProzor = false
+                                    otvoriVracanje()
+                                },
+                                naUputstvo = {
+                                    podesavanjeProzor = false
+                                    otvoriUputstvo()
+                                },
+                                naZatvori = { zatvoriPodesavanje() }
+                            )
+                        }
                         if (uputstvoProzor) {
                             UputstvoDijalog(naZatvori = { zatvoriUputstvo() })
                         }
@@ -379,7 +400,7 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (imaDozvolu) {
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && obrisiVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && obrisiVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !podesavanjeProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -520,6 +541,19 @@ class MainActivity : ComponentActivity() {
         kontroler.postaviStalno(vrednost)
     }
 
+    // ---- podešavanje ----
+
+    private fun otvoriPodesavanje() {
+        cekaCenu = false
+        kontroler.zaustavi()
+        podesavanjeProzor = true
+    }
+
+    private fun zatvoriPodesavanje() {
+        podesavanjeProzor = false
+        if (imaDozvolu && ekran == EkranTip.GLAVNI) kontroler.pocni()
+    }
+
     // ---- glasovne komande ----
 
     private fun otvoriKomande() {
@@ -645,7 +679,7 @@ class MainActivity : ComponentActivity() {
     private fun zatvoriGlas() {
         glasProzor = false
         if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor &&
-            !popisProzor && !uputstvoProzor
+            !popisProzor && !uputstvoProzor && !podesavanjeProzor
         ) {
             kontroler.pocni()
         }
@@ -714,7 +748,7 @@ class MainActivity : ComponentActivity() {
 
     private fun zatvoriPopis() {
         popisProzor = false
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !glasProzor && !uputstvoProzor) {
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !zavrsiDanProzor && !glasProzor && !uputstvoProzor && !podesavanjeProzor) {
             kontroler.pocni()
         }
     }
@@ -756,7 +790,7 @@ class MainActivity : ComponentActivity() {
 
     private fun zatvoriZavrsiDan() {
         zavrsiDanProzor = false
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor && !uputstvoProzor) {
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor && !uputstvoProzor && !podesavanjeProzor) {
             kontroler.pocni()
         }
     }
@@ -772,7 +806,7 @@ class MainActivity : ComponentActivity() {
             }
             cekaCenu = u.cekaCenu
         }
-        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor && !uputstvoProzor) {
+        if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor && !uputstvoProzor && !podesavanjeProzor) {
             kontroler.pocni()
         }
     }
@@ -1605,17 +1639,13 @@ private fun Ekran(
     naNavigaciju: () -> Unit,
     naPonisti: () -> Unit,
     naRucno: () -> Unit,
-    naKomande: () -> Unit,
-    naGlas: () -> Unit,
-    naUputstvo: () -> Unit,
     naZavrsiDan: () -> Unit,
+    naPodesavanje: () -> Unit,
     naPopis: () -> Unit,
     naIstoriju: () -> Unit,
     naCeneSela: () -> Unit,
-    naStalno: (Boolean) -> Unit,
     naUsao: () -> Unit,
     naKraj: () -> Unit,
-    naVratiSmenu: () -> Unit,
     naCenuVoznje: (Voznja) -> Unit,
     naObrisiVoznju: (Voznja) -> Unit,
     aktivnaSmena: Int?,
@@ -1878,49 +1908,9 @@ private fun Ekran(
             EkPlocica(EkIkonaTip.ISPIS, "Popis", naPopis, Modifier.weight(1f))
             EkPlocica(EkIkonaTip.SAT, "Istorija", naIstoriju, Modifier.weight(1f))
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            EkPlocica(EkIkonaTip.LISTA, "Komande", naKomande, Modifier.weight(1f))
-            EkPlocica(EkIkonaTip.ZVUK, "Glas govora", naGlas, Modifier.weight(1f))
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(EK_POVRSINA)
-                .border(1.dp, EK_OKVIR, RoundedCornerShape(16.dp))
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = stringResource(R.string.label_stalno),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = EK_TEKST,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Switch(
-                checked = stalnoSlusanje,
-                onCheckedChange = naStalno,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = CRNA,
-                    checkedTrackColor = ZLATNA,
-                    uncheckedThumbColor = ZLATNA,
-                    uncheckedTrackColor = Color(0xFF333338)
-                )
-            )
-        }
+        EkPlocica(EkIkonaTip.LISTA, "Podešavanje", naPodesavanje, Modifier.fillMaxWidth())
 
         MeracKartica(naUsao, naKraj)
-
-        androidx.compose.material3.TextButton(onClick = naVratiSmenu) {
-            Text("VRATI PRETHODNU SMENU")
-        }
 
         // Vožnje u smeni.
         if (voznje.isEmpty()) {
@@ -1989,19 +1979,6 @@ private fun Ekran(
                 color = ZLATNA,
                 textAlign = TextAlign.Center
             )
-        }
-        Button(
-            onClick = naUputstvo,
-            modifier = Modifier.height(34.dp),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, EK_OKVIR),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = EK_POVRSINA,
-                contentColor = ZLATNA
-            ),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
-        ) {
-            Text(text = "UPUTSTVO", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         Text(
             text = stringResource(R.string.label_offline_servis) + " " +
