@@ -342,8 +342,10 @@ class MainActivity : ComponentActivity() {
                                 glasovi = glasLista,
                                 izabran = govor.izabranGlas(),
                                 brzina = govor.brzina(),
+                                jacina = govor.jacina(),
                                 naIzaberi = { govor.izaberiGlas(it) },
                                 naBrzinu = { govor.postaviBrzinu(it) },
+                                naJacinu = { govor.postaviJacinu(it) },
                                 naProbaj = { govor.probaj() },
                                 naPodrazumevano = { govor.vratiPodrazumevaniGlas() },
                                 naZatvori = { zatvoriGlas() }
