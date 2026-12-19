@@ -15,7 +15,7 @@ class LazniGovor : Govor {
     }
 }
 
-class LazniSkladiste : Skladiste {
+open class LazniSkladiste : Skladiste {
     val voznje = mutableMapOf<String, MutableList<Voznja>>()
     var trenutnaSmena: SmenaStanje? = null
     var odbijUpis = false
@@ -49,6 +49,37 @@ class LazniSkladiste : Skladiste {
 
     override fun sacuvajSmenu(smena: SmenaStanje?) {
         trenutnaSmena = smena
+    }
+}
+
+/** Skladište sa dve smene (1 i 2), kao u aplikaciji. */
+class LazniSkladisteSaDveSmene : LazniSkladiste() {
+    private val smene = arrayOfNulls<SmenaStanje>(3)
+    private var aktivna: Int? = null
+
+    override fun ucitajSmenu(): SmenaStanje? = aktivna?.let { smene[it] }
+
+    override fun sacuvajSmenu(smena: SmenaStanje?) {
+        if (smena == null) {
+            aktivna?.let { smene[it] = null }
+            aktivna = null
+            return
+        }
+        val slot = aktivna ?: (if (smene[1] == null) 1 else 2)
+        smene[slot] = smena
+        aktivna = slot
+    }
+
+    override fun slotSmene(slot: Int): SmenaStanje? = smene[slot]
+
+    override fun sacuvajSlot(slot: Int, smena: SmenaStanje?) {
+        smene[slot] = smena
+    }
+
+    override fun aktivniSlot(): Int? = aktivna
+
+    override fun postaviAktivniSlot(slot: Int?) {
+        aktivna = slot
     }
 }
 
@@ -218,5 +249,55 @@ class UpravljacVoznjiTest {
             "Vožnja 1 je upisana, ali nije sačuvana. Proverite telefon.",
             govor.izgovoreno.last()
         )
+    }
+
+    private fun saDveSmene(): LazniSkladisteSaDveSmene {
+        val dve = LazniSkladisteSaDveSmene()
+        skladiste = dve
+        u = napravi()
+        return dve
+    }
+
+    @Test
+    fun dveSmene_imajuSvojeVoznje() {
+        val dve = saDveSmene()
+        u.udjiUSmenu(1)
+        reci("nova adresa kralja petra petnaest")
+        sada += 10 * MINUT
+        u.udjiUSmenu(2)
+        assertEquals(2, u.aktivnaSmena())
+        assertEquals(0, u.voznje.size)
+        reci("nova adresa nikole pašića dvadeset četiri a")
+        assertEquals(1, u.voznje.size)
+        assertEquals("Nikole Pašića 24A", u.voznje[0].adresa)
+        assertTrue(dve.slotSmene(1)!!.oznaka != dve.slotSmene(2)!!.oznaka)
+        u.udjiUSmenu(1)
+        assertEquals(1, u.aktivnaSmena())
+        assertEquals(1, u.voznje.size)
+        assertEquals("Kralja Petra 15", u.voznje[0].adresa)
+    }
+
+    @Test
+    fun zavrsiDan_zatvaraSamoSmenuKojaRadi() {
+        val dve = saDveSmene()
+        u.udjiUSmenu(1)
+        reci("nova adresa kralja petra petnaest")
+        sada += 10 * MINUT
+        u.udjiUSmenu(2)
+        reci("nova adresa nikole pašića dvadeset četiri a")
+        u.zavrsiDanDugmetom()
+        assertTrue(u.aktivnaSmena() == null)
+        assertTrue(dve.slotSmene(2) == null)
+        assertTrue(u.smenaOtvorena(1))
+        assertFalse(u.smenaOtvorena(2))
+        assertEquals(1, dve.ucitaj(dve.slotSmene(1)!!.oznaka).size)
+    }
+
+    @Test
+    fun dveSmeneUIstomMinutu_dobijajuRazliciteOznake() {
+        val dve = saDveSmene()
+        u.udjiUSmenu(1)
+        u.udjiUSmenu(2)
+        assertTrue(dve.slotSmene(1)!!.oznaka != dve.slotSmene(2)!!.oznaka)
     }
 }
