@@ -23,7 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -52,7 +54,8 @@ fun RucniUnosDijalog(
     naUpisi: (String, String) -> String?,
     naZatvori: () -> Unit
 ) {
-    var adresa by remember { mutableStateOf("") }
+    var adresaPolje by remember { mutableStateOf(TextFieldValue("")) }
+    val adresa = adresaPolje.text
     var cena by remember { mutableStateOf("") }
     var greska by remember { mutableStateOf("") }
 
@@ -74,8 +77,8 @@ fun RucniUnosDijalog(
         text = {
             Column {
                 OutlinedTextField(
-                    value = adresa,
-                    onValueChange = { adresa = it },
+                    value = adresaPolje,
+                    onValueChange = { adresaPolje = it },
                     label = { Text("Adresa") },
                     singleLine = true,
                     colors = poljeBojeRucno(),
@@ -94,7 +97,14 @@ fun RucniUnosDijalog(
                                 color = Color(0xFFF3EFE4),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { adresa = "$naziv " }
+                                    .clickable {
+                                        // Ulica + jedan razmak, a kursor na kraj, spreman za kućni broj.
+                                        val tekst = "$naziv "
+                                        adresaPolje = TextFieldValue(
+                                            text = tekst,
+                                            selection = TextRange(tekst.length)
+                                        )
+                                    }
                                     .padding(vertical = 10.dp)
                             )
                         }
