@@ -73,7 +73,7 @@ fun PodesavanjeDijalog(
                 ) {
                     Text(
                         text = stringResource(R.string.label_stalno),
-                        fontSize = 16.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = ZLATNA_POD,
                         modifier = Modifier.weight(1f)
@@ -115,6 +115,6 @@ private fun DugmePodesavanja(tekst: String, naKlik: () -> Unit) {
             contentColor = ZLATNA_POD
         )
     ) {
-        Text(text = tekst, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(text = tekst, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
