@@ -31,15 +31,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Stanje merenja kilometara. Vožnja se prepoznaje po vremenu unosa (ne menja se s brojem). */
+/**
+ * Stanje merenja kilometara. Vožnja se prepoznaje po vremenu unosa (ne menja se s brojem).
+ * Dve varijante: putnik je već u kolima (kilometri kreću odmah) ili idem po putnika
+ * (kilometri kreću tek kad se pritisne PUTNIK UŠAO).
+ */
 object Merac {
     var aktivan by mutableStateOf(false)
+    var ceka by mutableStateOf(false)
     var metri by mutableStateOf(0.0)
     private var unos = 0L
     private var imalaCenu = false
     private var poslednjiUnos = 0L
+    private val poPutnika = HashSet<Long>()
+    private var armiranoDo = 0L
 
     fun kilometri(m: Double): String = String.format(java.util.Locale.GERMANY, "%.1f", m / 1000.0)
+
+    /** Sledeća vožnja je po putnika: kilometri ne kreću dok se ne pritisne PUTNIK UŠAO. */
+    fun poPutnikaSledeca() {
+        armiranoDo = System.currentTimeMillis() + 3 * 60_000L
+    }
+
+    /** Sledeća vožnja je sa putnikom u kolima: kilometri kreću odmah. */
+    fun voznjaOdmah() {
+        armiranoDo = 0L
+    }
 
     /** Zapisani kilometri vožnje za prikaz pored cene, npr. ", 5,0 km". */
     fun tekst(context: Context, vremeUnosa: Long): String {
@@ -51,7 +68,7 @@ object Merac {
         context.applicationContext.getSharedPreferences("taksi_glas_km", Context.MODE_PRIVATE)
 
     /**
-     * Poziva se posle svake promene vožnji: nova adresa pokreće merenje,
+     * Poziva se posle svake promene vožnji: nova adresa pokreće merenje (ili čekanje putnika),
      * a upisana cena ga zaustavlja i čuva kilometre.
      * Vraća poruku ako merenje nije moglo da krene.
      */
@@ -60,18 +77,23 @@ object Merac {
         val nova = voznje
             .filter { it.vremeUnosa > poslednjiUnos && sada - it.vremeUnosa < 60_000 }
             .maxByOrNull { it.vremeUnosa }
+        if (nova != null && sada < armiranoDo) {
+            poPutnika.add(nova.vremeUnosa)
+            armiranoDo = 0L
+        }
 
-        if (aktivan) {
+        if (aktivan || ceka) {
             val merena = voznje.firstOrNull { it.vremeUnosa == unos }
             val gotova = merena == null ||
                 (!imalaCenu && merena.cena != null) ||
                 // Posle vožnje koja već ima cenu (selo), nova adresa je kraj te vožnje.
                 (imalaCenu && nova != null)
             if (!gotova) return null
+            val prethodna = unos
             zavrsi(context)
             // Adresa zadata tokom prethodne vožnje, još bez cene, meri se sledeća.
             val sledeca = nova ?: voznje
-                .filter { it.cena == null && it.vremeUnosa > unos }
+                .filter { it.cena == null && it.vremeUnosa > prethodna }
                 .minByOrNull { it.vremeUnosa }
             return if (sledeca == null) null else pokreni(context, sledeca)
         }
@@ -80,25 +102,48 @@ object Merac {
 
     private fun pokreni(context: Context, voznja: Voznja): String? {
         poslednjiUnos = maxOf(poslednjiUnos, voznja.vremeUnosa)
+        unos = voznja.vremeUnosa
+        imalaCenu = voznja.cena != null
+        metri = 0.0
+        if (unos in poPutnika) {
+            ceka = true
+            aktivan = false
+            return null
+        }
+        return pocniMerenje(context)
+    }
+
+    private fun pocniMerenje(context: Context): String? {
         val dozvola = context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
         val upravnik = context.getSystemService(LocationManager::class.java)
         if (dozvola != android.content.pm.PackageManager.PERMISSION_GRANTED ||
             !upravnik.isProviderEnabled(LocationManager.GPS_PROVIDER)
         ) {
+            ceka = false
+            aktivan = false
             return "Kilometri se ne mere: uključi lokaciju i dozvoli preciznu lokaciju."
         }
-        unos = voznja.vremeUnosa
-        imalaCenu = voznja.cena != null
         metri = 0.0
+        ceka = false
         aktivan = true
         pokreniServis(context)
         return null
     }
 
-    /** Putnik je ušao: kilometri kreću od nule. */
-    fun putnikUsao(context: Context) {
-        metri = 0.0
-        pokreniServis(context)
+    /**
+     * Putnik je ušao. Ako se čekao putnik, merenje kreće od nule.
+     * Ako se već meri, kilometri se vraćaju na nulu. Vraća poruku ako merenje nije moglo da krene.
+     */
+    fun putnikUsao(context: Context): String? {
+        if (ceka) {
+            poPutnika.remove(unos)
+            return pocniMerenje(context)
+        }
+        if (aktivan) {
+            metri = 0.0
+            pokreniServis(context)
+        }
+        return null
     }
 
     private fun pokreniServis(context: Context) {
@@ -109,12 +154,17 @@ object Merac {
         }
     }
 
-    /** Čuva kilometre uz vožnju i zaustavlja merenje. */
+    /** Čuva kilometre uz vožnju i zaustavlja merenje. Ako se samo čekalo, odustaje od čekanja. */
     fun zavrsi(context: Context) {
-        if (!aktivan) return
-        postavke(context).edit().putFloat("km_$unos", metri.toFloat()).apply()
-        aktivan = false
-        context.stopService(Intent(context, MeracServis::class.java))
+        if (aktivan) {
+            postavke(context).edit().putFloat("km_$unos", metri.toFloat()).apply()
+            aktivan = false
+            context.stopService(Intent(context, MeracServis::class.java))
+        }
+        if (ceka) {
+            ceka = false
+            poPutnika.remove(unos)
+        }
     }
 }
 
@@ -191,17 +241,17 @@ class MeracServis : Service(), LocationListener {
     }
 }
 
-/** Prikaz dok merenje traje. */
+/** Prikaz dok merenje traje ili se čeka putnik. */
 @Composable
 fun MeracKartica(naUsao: () -> Unit, naKraj: () -> Unit) {
-    if (!Merac.aktivan) return
+    if (!Merac.aktivan && !Merac.ceka) return
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
-            text = "${Merac.kilometri(Merac.metri)} km",
+            text = if (Merac.ceka) "Čekam putnika" else "${Merac.kilometri(Merac.metri)} km",
             fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFFD4AF37)
@@ -209,6 +259,8 @@ fun MeracKartica(naUsao: () -> Unit, naKraj: () -> Unit) {
         Button(onClick = naUsao, modifier = Modifier.fillMaxWidth()) {
             Text("PUTNIK UŠAO", fontSize = 18.sp)
         }
-        TextButton(onClick = naKraj) { Text("Završi merenje") }
+        TextButton(onClick = naKraj) {
+            Text(if (Merac.ceka) "Odustani od merenja" else "Završi merenje")
+        }
     }
 }
