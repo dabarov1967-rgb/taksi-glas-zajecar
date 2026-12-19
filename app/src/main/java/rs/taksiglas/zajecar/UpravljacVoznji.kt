@@ -17,6 +17,22 @@ interface Skladiste {
     fun ucitajSmenu(): SmenaStanje?
     fun sacuvajSmenu(smena: SmenaStanje?)
 
+    /**
+     * Dve smene (1 i 2) mogu da traju odvojeno, svaka sa svojim vožnjama.
+     * ucitajSmenu i sacuvajSmenu uvek rade sa smenom koja trenutno radi (aktivnom).
+     * Podrazumevano postoji samo smena 1, pa ovo ne treba da se menja u lažnim skladištima.
+     */
+    fun slotSmene(slot: Int): SmenaStanje? = if (slot == 1) ucitajSmenu() else null
+
+    fun sacuvajSlot(slot: Int, smena: SmenaStanje?) {
+        if (slot == 1) sacuvajSmenu(smena)
+    }
+
+    /** Broj smene koja trenutno radi (1 ili 2), ili null ako nijedna ne radi. */
+    fun aktivniSlot(): Int? = if (ucitajSmenu() != null) 1 else null
+
+    fun postaviAktivniSlot(slot: Int?) {}
+
     /** Zapamćene cene sela (ključ, cena). Podrazumevano ništa nije zapamćeno. */
     fun stalneCene(): Map<String, Int> = emptyMap()
 
@@ -74,6 +90,69 @@ class UpravljacVoznji(
 
     val voznje: List<Voznja> get() = red.sve()
     val oznakaSmene: String? get() = smena?.oznaka
+
+    /** Koja smena (1 ili 2) trenutno radi, ili null ako nijedna. */
+    fun aktivnaSmena(): Int? = if (smena != null) skladiste.aktivniSlot() else null
+
+    /** Tačno ako smena sa tim brojem ima otvoren dan, makar trenutno ne radi. */
+    fun smenaOtvorena(slot: Int): Boolean = skladiste.slotSmene(slot) != null
+
+    /**
+     * Prelazi u smenu 1 ili 2. Svaka smena ima svoje vožnje. Ako ta smena još nije počela,
+     * počinje nova. Pitanje za PIN (kad druga smena već radi) rešava ekran.
+     */
+    fun udjiUSmenu(slot: Int) {
+        if (slot != 1 && slot != 2) return
+        if (smena != null && skladiste.aktivniSlot() == slot) {
+            govor.reci("Smena $slot već radi.")
+            return
+        }
+        cekanje = null
+        cekamCenu = false
+        radnje.clear()
+        val postojeca = skladiste.slotSmene(slot)
+        val ulazna = postojeca ?: novaSmenaZaSlot(slot)
+        if (postojeca == null) skladiste.sacuvajSlot(slot, ulazna)
+        skladiste.postaviAktivniSlot(slot)
+        smena = ulazna
+        red = RedVoznji(skladiste.ucitaj(ulazna.oznaka))
+        govor.reci(
+            if (postojeca == null) "Smena $slot počinje."
+            else "Smena $slot. Vožnji ${red.sve().size}."
+        )
+        naPromena()
+    }
+
+    /** Nova smena ne sme da dobije oznaku smene koja je u drugom krugu još otvorena. */
+    private fun novaSmenaZaSlot(slot: Int): SmenaStanje {
+        val drugi = skladiste.slotSmene(if (slot == 1) 2 else 1)?.oznaka
+        var vreme = sat()
+        var nova = SmenaPravilo.zaNovuVoznju(null, vreme, zona)
+        var pokusaja = 0
+        while (nova.oznaka == drugi && pokusaja < 10) {
+            vreme += 60_000L
+            nova = SmenaPravilo.zaNovuVoznju(null, vreme, zona)
+            pokusaja++
+        }
+        return nova
+    }
+
+    /** Kad počinje nova smena, njena oznaka se ne sme poklopiti sa otvorenom smenom u drugom krugu. */
+    private fun jedinstvenaSmena(predlog: SmenaStanje, trenutna: SmenaStanje?): SmenaStanje {
+        if (trenutna != null) return predlog
+        val zauzete = listOfNotNull(skladiste.slotSmene(1), skladiste.slotSmene(2))
+            .map { it.oznaka }
+            .toSet()
+        var nova = predlog
+        var vreme = predlog.pocetakMs
+        var pokusaja = 0
+        while (nova.oznaka in zauzete && pokusaja < 10) {
+            vreme += 60_000L
+            nova = SmenaPravilo.zaNovuVoznju(null, vreme, zona)
+            pokusaja++
+        }
+        return nova
+    }
 
     /** Tačno kad postoji bar jedna radnja koja se može poništiti. */
     val mozePonistiti: Boolean get() = radnje.isNotEmpty()
@@ -139,7 +218,7 @@ class UpravljacVoznji(
     fun obezbediSmenu(): String {
         val sada = sat()
         val trenutna = smena
-        val potrebna = SmenaPravilo.zaNovuVoznju(trenutna, sada, zona)
+        val potrebna = jedinstvenaSmena(SmenaPravilo.zaNovuVoznju(trenutna, sada, zona), trenutna)
         if (trenutna == null || potrebna.oznaka != trenutna.oznaka) {
             smena = potrebna
             red = RedVoznji()
@@ -659,7 +738,7 @@ class UpravljacVoznji(
         cekamCenu = false
         val sada = sat()
         val trenutna = smena
-        val potrebna = SmenaPravilo.zaNovuVoznju(trenutna, sada, zona)
+        val potrebna = jedinstvenaSmena(SmenaPravilo.zaNovuVoznju(trenutna, sada, zona), trenutna)
         if (trenutna == null || potrebna.oznaka != trenutna.oznaka) {
             smena = potrebna
             red = RedVoznji()
