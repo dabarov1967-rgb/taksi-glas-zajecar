@@ -17,12 +17,13 @@ import java.time.format.DateTimeFormatter
 /** Vraća slučajno završenu smenu i na nju nadovezuje vožnje upisane posle toga. */
 object VratiSmenu {
 
-    /** Poslednji dan u bazi koji nije trenutna smena, ili null ako ga nema. */
+    /** Poslednji dan u bazi koji nije otvoren ni u smeni 1 ni u smeni 2, ili null ako ga nema. */
     fun prethodna(skladiste: SkladisteSqlite): String? {
         val trenutna = skladiste.ucitajSmenu()?.oznaka
+        val otvorene = skladiste.otvoreneOznake()
         return skladiste.smene()
             .map { it.oznaka }
-            .filter { trenutna == null || it < trenutna }
+            .filter { it !in otvorene && (trenutna == null || it < trenutna) }
             .maxOrNull()
     }
 
