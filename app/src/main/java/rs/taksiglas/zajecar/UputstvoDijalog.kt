@@ -73,7 +73,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Popis",
-        "Obrazac smene: pređeno, plin i benzin, pazar, dnevnica i ostalo. Plin i benzin mogu kao zbir, na primer 2650+1000.\nSAČUVAJ čuva popis, ŠTAMPAJ otvara štampu.\nSvaka smena ima svoj popis. Nova smena ima prazan popis, samo se imena prenose iz prethodnog.\nUradi popis pre ZAVRŠI DAN ili odmah posle, a ne sutradan.\nPazar je bez neplaćenih vožnji, a ispod njega crveno piše koliko je neplaćeno."
+        "Obrazac smene: pređeno, plin i benzin, ostali troškovi (ulje, pranje...), pazar, dnevnica i ostalo. Ostali troškovi se na kraju odbijaju od pazara, kao i gorivo, i pišu se na štampanom popisu. Plin, benzin i ostali troškovi mogu kao zbir, na primer 2650+1000.\nSAČUVAJ čuva popis, ŠTAMPAJ otvara štampu.\nSvaka smena ima svoj popis. Nova smena ima prazan popis, samo se imena prenose iz prethodnog.\nUradi popis pre ZAVRŠI DAN ili odmah posle, a ne sutradan.\nPazar je bez neplaćenih vožnji, a ispod njega crveno piše koliko je neplaćeno."
     ),
     OdeljakUputstva(
         "Istorija",
