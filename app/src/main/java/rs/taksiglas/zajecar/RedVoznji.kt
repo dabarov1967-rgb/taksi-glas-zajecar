@@ -158,6 +158,20 @@ class RedVoznji(pocetne: List<Voznja> = emptyList()) {
         return lista.removeAt(indeks)
     }
 
+    /**
+     * Briše vožnju i spušta brojeve svih kasnijih za jedan, da nema rupe u nizu.
+     * Vraća obrisanu vožnju, ili null ako ne postoji.
+     */
+    fun obrisiIPoravnaj(broj: Int): Voznja? {
+        val indeks = lista.indexOfFirst { it.broj == broj }
+        if (indeks < 0) return null
+        val obrisana = lista.removeAt(indeks)
+        for (i in lista.indices) {
+            if (lista[i].broj > broj) lista[i] = lista[i].copy(broj = lista[i].broj - 1)
+        }
+        return obrisana
+    }
+
     /** Menja adresu vožnje i vraća izmenjenu vožnju, ili null ako ne postoji. */
     fun promeniAdresu(broj: Int, adresa: String): Voznja? {
         val cista = adresa.trim()
