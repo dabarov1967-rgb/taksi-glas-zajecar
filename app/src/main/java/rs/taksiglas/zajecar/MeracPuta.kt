@@ -31,6 +31,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Kako se meri vožnja koja je upisana ručno (nezavisno od toga ko je vožnju započeo). */
+enum class MerenjeRucno { ODMAH, PO_PUTNIKA, BEZ }
+
 /**
  * Stanje merenja kilometara. Vožnja se prepoznaje po vremenu unosa (ne menja se s brojem).
  * Dve varijante: putnik je već u kolima (kilometri kreću odmah) ili idem po putnika
@@ -47,6 +50,11 @@ object Merac {
     private var poslednjiUnos = 0L
     private val poPutnika = HashSet<Long>()
     private var armiranoDo = 0L
+    // Ručni unos: ko je započeo vožnju (dispečar ili vozač) i da li se kilometri mere.
+    private var rucnoDo = 0L
+    private var rucnoDispecar = false
+    private var rucnoBezMerenja = false
+    private val bezMerenja = HashSet<Long>()
 
     fun kilometri(m: Double): String = String.format(java.util.Locale.GERMANY, "%.1f", m / 1000.0)
 
@@ -57,6 +65,28 @@ object Merac {
 
     /** Sledeća vožnja je sa putnikom u kolima: kilometri kreću odmah. */
     fun voznjaOdmah() {
+        armiranoDo = 0L
+    }
+
+    /**
+     * Sledeća vožnja se upisuje ručno. [dispecar] određuje na kom dugmetu se broji vožnja,
+     * a [merenje] posebno određuje da li i kada se mere kilometri.
+     */
+    fun rucnaSledeca(dispecar: Boolean, merenje: MerenjeRucno) {
+        rucnoDo = System.currentTimeMillis() + 60_000L
+        rucnoDispecar = dispecar
+        rucnoBezMerenja = merenje == MerenjeRucno.BEZ
+        armiranoDo = if (merenje == MerenjeRucno.PO_PUTNIKA) {
+            System.currentTimeMillis() + 3 * 60_000L
+        } else {
+            0L
+        }
+    }
+
+    /** Ručni upis nije uspeo: ništa od pripremljenog ne sme da ostane za sledeću vožnju. */
+    fun otkaziRucnu() {
+        rucnoDo = 0L
+        rucnoBezMerenja = false
         armiranoDo = 0L
     }
 
@@ -80,30 +110,43 @@ object Merac {
             .filter { it.vremeUnosa > poslednjiUnos && sada - it.vremeUnosa < 60_000 }
             .maxByOrNull { it.vremeUnosa }
         if (nova != null) {
-            val dispecarDugme = sada < armiranoDo
+            val cekaPutnika = sada < armiranoDo
+            val rucno = sada < rucnoDo
+            // Kod ručnog unosa poreklo se bira posebno; inače ga određuje pritisnuto dugme.
+            val dispecarDugme = if (rucno) rucnoDispecar else cekaPutnika
             PorekloVoznji.zabelezi(context, nova.vremeUnosa, dispecarDugme)
-            if (dispecarDugme) {
+            if (cekaPutnika) {
                 poPutnika.add(nova.vremeUnosa)
                 armiranoDo = 0L
             }
+            if (rucno) {
+                if (rucnoBezMerenja) {
+                    bezMerenja.add(nova.vremeUnosa)
+                    poslednjiUnos = maxOf(poslednjiUnos, nova.vremeUnosa)
+                }
+                rucnoDo = 0L
+                rucnoBezMerenja = false
+            }
         }
+        // Vožnja upisana bez merenja ne dira merenje koje je u toku.
+        val merimo: Voznja? = if (nova != null && nova.vremeUnosa in bezMerenja) null else nova
 
         if (aktivan || ceka) {
             val merena = voznje.firstOrNull { it.vremeUnosa == unos }
             val gotova = merena == null ||
                 (!imalaCenu && merena.cena != null) ||
                 // Posle vožnje koja već ima cenu (selo), nova adresa je kraj te vožnje.
-                (imalaCenu && nova != null)
+                (imalaCenu && merimo != null)
             if (!gotova) return null
             val prethodna = unos
             zavrsi(context)
             // Adresa zadata tokom prethodne vožnje, još bez cene, meri se sledeća.
-            val sledeca = nova ?: voznje
-                .filter { it.cena == null && it.vremeUnosa > prethodna }
+            val sledeca = merimo ?: voznje
+                .filter { it.cena == null && it.vremeUnosa > prethodna && it.vremeUnosa !in bezMerenja }
                 .minByOrNull { it.vremeUnosa }
             return if (sledeca == null) null else pokreni(context, sledeca)
         }
-        return if (nova == null) null else pokreni(context, nova)
+        return if (merimo == null) null else pokreni(context, merimo)
     }
 
     private fun pokreni(context: Context, voznja: Voznja): String? {
