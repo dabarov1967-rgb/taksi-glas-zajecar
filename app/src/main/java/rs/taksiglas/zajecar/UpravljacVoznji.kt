@@ -50,7 +50,9 @@ class UpravljacVoznji(
     private val zona: ZoneId = ZoneId.systemDefault(),
     private val naPromena: () -> Unit = {},
     private val otvoriNavigaciju: (String) -> Unit = {},
-    private val lokacija: LokacijaIzvor = LokacijaPodrska.izvor
+    private val lokacija: LokacijaIzvor = LokacijaPodrska.izvor,
+    /** Poziva se kad je nova vožnja upisana i sačuvana (glasom, ručno ili dugmetom DODAJ). */
+    private val naNovaVoznja: (Voznja) -> Unit = {}
 ) {
 
     private sealed class Cekanje {
@@ -757,6 +759,7 @@ class UpravljacVoznji(
                     )
                 } else {
                     zapamtiRadnju(pre, "Vožnja ${voznja.broj}, ${voznja.adresa} je uklonjena.")
+                    naNovaVoznja(voznja)
                     if (gps) zatraziGps(potrebna.oznaka, voznja.broj, true)
                     val kljuc = StalneCene.kljuc(voznja.adresa)
                     val zapamcena =
