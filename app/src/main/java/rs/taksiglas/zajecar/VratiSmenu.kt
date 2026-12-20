@@ -17,13 +17,15 @@ import java.time.format.DateTimeFormatter
 /** Vraća slučajno završenu smenu i na nju nadovezuje vožnje upisane posle toga. */
 object VratiSmenu {
 
-    /** Poslednji dan u bazi koji nije otvoren ni u smeni 1 ni u smeni 2, ili null ako ga nema. */
+    /**
+     * Poslednji raniji dan u bazi (zatvoren ili otvoren u drugoj smeni, ali ne trenutni),
+     * ili null ako ga nema.
+     */
     fun prethodna(skladiste: SkladisteSqlite): String? {
         val trenutna = skladiste.ucitajSmenu()?.oznaka
-        val otvorene = skladiste.otvoreneOznake()
         return skladiste.smene()
             .map { it.oznaka }
-            .filter { it !in otvorene && (trenutna == null || it < trenutna) }
+            .filter { it != trenutna && (trenutna == null || it < trenutna) }
             .maxOrNull()
     }
 
@@ -54,7 +56,15 @@ object VratiSmenu {
         if (trenutna != null) {
             nove.forEach { skladiste.obrisi(trenutna, it.broj) }
         }
-        skladiste.sacuvajSmenu(SmenaStanje(stara, pocetak(stara)))
+        val otvoreniSlot = (1..2).firstOrNull { skladiste.slotSmene(it)?.oznaka == stara }
+        if (otvoreniSlot != null) {
+            // Taj dan je već otvoren u svom krugu: samo ga ponovo pokreni, bez dupliranja.
+            val aktivni = skladiste.aktivniSlot()
+            if (aktivni != null && aktivni != otvoreniSlot) skladiste.sacuvajSlot(aktivni, null)
+            skladiste.postaviAktivniSlot(otvoreniSlot)
+        } else {
+            skladiste.sacuvajSmenu(SmenaStanje(stara, pocetak(stara)))
+        }
         return "Smena je vraćena. Vožnji ${skladiste.ucitaj(stara).size}."
     }
 
