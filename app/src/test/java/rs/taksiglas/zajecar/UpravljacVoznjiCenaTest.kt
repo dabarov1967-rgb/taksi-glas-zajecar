@@ -45,7 +45,10 @@ class UpravljacVoznjiCenaTest {
         assertEquals(450, u.voznje[0].cena)
         assertNull(u.voznje[1].cena)
         assertEquals(sada, u.voznje[0].vremeZavrsetka)
-        assertEquals("Vožnja 1, Durmitorska 62, 450 dinara", govor.izgovoreno.last())
+        assertEquals(
+            "Vožnja 1, Durmitorska 62, 450 dinara. Sledeća vožnja 2, Vardarska 3.",
+            govor.izgovoreno.last()
+        )
         assertEquals(450, skladiste.ucitaj(u.oznakaSmene!!)[0].cena)
     }
 
@@ -55,6 +58,7 @@ class UpravljacVoznjiCenaTest {
         reci("cena 450")
         reci("cena 300")
         assertEquals(300, u.voznje[1].cena)
+        // Nema više vožnji bez cene, pa nema najave.
         assertEquals("Vožnja 2, Vardarska 3, 300 dinara", govor.izgovoreno.last())
     }
 
@@ -102,7 +106,10 @@ class UpravljacVoznjiCenaTest {
         reci("vožnja dva cena 300")
         assertNull(u.voznje[0].cena)
         assertEquals(300, u.voznje[1].cena)
-        assertEquals("Vožnja 2, Vardarska 3, 300 dinara", govor.izgovoreno.last())
+        assertEquals(
+            "Vožnja 2, Vardarska 3, 300 dinara. Sledeća vožnja 1, Durmitorska 62.",
+            govor.izgovoreno.last()
+        )
     }
 
     @Test
