@@ -75,14 +75,26 @@ object IzvozPdf {
         val atributi = PrintAttributes.Builder()
             .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
             .build()
-        upravljac.print(imeDokumenta, IzvozAdapter(imeDokumenta, naslovPerioda, dani), atributi)
+        // Ko je započeo vožnju: "V" (vozač) ili "D" (dispečar). Vožnje bez zapisa nemaju oznaku.
+        val poreklo = HashMap<Long, String>()
+        for (dan in dani) {
+            for (v in dan.voznje) {
+                PorekloVoznji.poreklo(context, v.vremeUnosa)?.let { poreklo[v.vremeUnosa] = it }
+            }
+        }
+        upravljac.print(
+            imeDokumenta,
+            IzvozAdapter(imeDokumenta, naslovPerioda, dani, poreklo),
+            atributi
+        )
     }
 }
 
 private class IzvozAdapter(
     private val imeDokumenta: String,
     private val naslovPerioda: String,
-    private val dani: List<DanIzvoza>
+    private val dani: List<DanIzvoza>,
+    private val poreklo: Map<Long, String>
 ) : PrintDocumentAdapter() {
 
     private var dokument: PdfDocument? = null
@@ -108,11 +120,11 @@ private class IzvozAdapter(
             val visina = if (velicina != null) velicina.heightMils * 72 / 1000 else 842
 
             val probni = PdfDocument()
-            val brojStrana = Crtac(probni, sirina, visina, naslovPerioda, 0).nacrtaj(dani)
+            val brojStrana = Crtac(probni, sirina, visina, naslovPerioda, poreklo, 0).nacrtaj(dani)
             probni.close()
 
             val pravi = PdfDocument()
-            Crtac(pravi, sirina, visina, naslovPerioda, brojStrana).nacrtaj(dani)
+            Crtac(pravi, sirina, visina, naslovPerioda, poreklo, brojStrana).nacrtaj(dani)
             dokument = pravi
 
             val info = PrintDocumentInfo.Builder(imeDokumenta + ".pdf")
@@ -162,6 +174,7 @@ private class Crtac(
     private val sirina: Int,
     private val visina: Int,
     private val naslovPerioda: String,
+    private val poreklo: Map<Long, String>,
     private val ukupnoStrana: Int
 ) {
     private val zona: ZoneId = ZoneId.systemDefault()
@@ -211,6 +224,7 @@ private class Crtac(
     private val crvenaDesno = pisac(11f, crvena, true, Paint.Align.RIGHT)
     private val crvenaSvetla = pisac(10f, Color.rgb(255, 110, 110), true)
     private val sitan = pisac(9f, sivaTekst, false)
+    private val oznakaPoreklo = pisac(9f, Color.rgb(90, 90, 90), true)
     private val sitanDesno = pisac(9f, sivaTekst, false, Paint.Align.RIGHT)
     private val ukupnoLabela = pisac(12f, zlatna, true)
     private val ukupnoBelo = pisac(14f, bela, true)
@@ -400,12 +414,24 @@ private class Crtac(
         platno.drawText(if (kraj != null) vreme(kraj) else "—", margina + kolKraj, baza, obican)
         val dug = Dug.jeDug(v)
         val najvise = sirinaSadrzaja - kolAdresa - sirinaCene - (if (dug) 70f else 0f)
-        platno.drawText(
-            skrati(v.adresa, if (dug) crvenaLevo else obican, najvise),
-            margina + kolAdresa,
-            baza,
-            if (dug) crvenaLevo else obican
-        )
+        // Iza adrese stoji ko je započeo vožnju: vozač ili dispečar.
+        val oznaka = when (poreklo[v.vremeUnosa]) {
+            "V" -> "· vozač"
+            "D" -> "· dispečar"
+            else -> null
+        }
+        val sirinaOznake = if (oznaka != null) oznakaPoreklo.measureText(oznaka) + 6f else 0f
+        val adresaPaint = if (dug) crvenaLevo else obican
+        val adresaTekst = skrati(v.adresa, adresaPaint, najvise - sirinaOznake)
+        platno.drawText(adresaTekst, margina + kolAdresa, baza, adresaPaint)
+        if (oznaka != null) {
+            platno.drawText(
+                oznaka,
+                margina + kolAdresa + adresaPaint.measureText(adresaTekst) + 6f,
+                baza,
+                oznakaPoreklo
+            )
+        }
         val gpsRed = PrikazAdresa.red(v)
         if (gpsRed != null) {
             platno.drawText(skrati(gpsRed, sitan, najvise), margina + kolAdresa, baza + 11f, sitan)
