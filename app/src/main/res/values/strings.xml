@@ -13,7 +13,7 @@
     <string name="status_nedostupno">Prepoznavanje govora nije dostupno na ovom telefonu</string>
 
     <string name="dugme_dozvola">Dozvoli mikrofon</string>
-    <string name="dugme_voznja">VOŽNJA</string>
+    <string name="dugme_voznja">VOZAČ START</string>
     <string name="dugme_cena">CENA</string>
     <string name="dugme_cena_ceka">Čekam cenu…</string>
     <string name="label_stalno">Stalno slušanje (više pištanja)</string>
