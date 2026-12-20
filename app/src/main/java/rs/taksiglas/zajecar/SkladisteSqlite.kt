@@ -63,8 +63,22 @@ class SkladisteSqlite(context: Context) : Skladiste {
         } else {
             izmena.putString(kljucOznake(slot), smena.oznaka)
                 .putLong(kljucPocetka(slot), smena.pocetakMs)
+            // Trajno pamti da je ova smena radila kao smena 1 ili 2, i posle zatvaranja dana.
+            val kljuc = KLJUC_BROJ_SMENE + smena.oznaka
+            if (!postavke.contains(kljuc)) izmena.putInt(kljuc, slot)
         }
         izmena.commit()
+    }
+
+    /**
+     * Broj smene (1 ili 2) kojoj dan pripada. Za dane sačuvane pre ove izmene računa se po
+     * satu početka: pre 18:00 je smena 1, od 18:00 smena 2.
+     */
+    fun brojSmene(oznaka: String): Int {
+        val sacuvano = postavke.getInt(KLJUC_BROJ_SMENE + oznaka, 0)
+        if (sacuvano == 1 || sacuvano == 2) return sacuvano
+        val sat = oznaka.substringAfter(' ', "").substringBefore(':').toIntOrNull() ?: return 1
+        return if (sat >= 18) 2 else 1
     }
 
     /**
@@ -133,6 +147,7 @@ class SkladisteSqlite(context: Context) : Skladiste {
         private const val KLJUC_POCETAK = "pocetak"
         private const val KLJUC_OZNAKA_2 = "oznaka_2"
         private const val KLJUC_POCETAK_2 = "pocetak_2"
+        private const val KLJUC_BROJ_SMENE = "broj_smene_"
         private const val KLJUC_AKTIVNA = "aktivna_smena"
         private const val KLJUC_POSLEDNJA = "poslednja_smena"
         private const val PREFIKS_CENE = "stalna_cena_"
