@@ -31,7 +31,8 @@ object PopisPdf {
         imeDokumenta: String,
         datum: LocalDate,
         podaci: PopisPodaci,
-        obracun: PopisObracun
+        obracun: PopisObracun,
+        smena: Int? = null
     ) {
         val upravljac = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
         val atributi = PrintAttributes.Builder()
@@ -39,7 +40,7 @@ object PopisPdf {
             .build()
         upravljac.print(
             imeDokumenta,
-            PopisAdapter(imeDokumenta, datum, podaci, obracun),
+            PopisAdapter(imeDokumenta, datum, podaci, obracun, smena),
             atributi
         )
     }
@@ -49,7 +50,8 @@ private class PopisAdapter(
     private val imeDokumenta: String,
     private val datum: LocalDate,
     private val podaci: PopisPodaci,
-    private val obracun: PopisObracun
+    private val obracun: PopisObracun,
+    private val smena: Int?
 ) : PrintDocumentAdapter() {
 
     private var dokument: PdfDocument? = null
@@ -75,7 +77,7 @@ private class PopisAdapter(
             val visina = if (velicina != null) velicina.heightMils * 72 / 1000 else 842
 
             val doc = PdfDocument()
-            PopisCrtez(doc, sirina, visina, datum, podaci, obracun).nacrtaj()
+            PopisCrtez(doc, sirina, visina, datum, podaci, obracun, smena).nacrtaj()
             dokument = doc
 
             val info = PrintDocumentInfo.Builder(imeDokumenta + ".pdf")
@@ -126,7 +128,8 @@ private class PopisCrtez(
     private val visina: Int,
     private val datum: LocalDate,
     private val podaci: PopisPodaci,
-    private val obracun: PopisObracun
+    private val obracun: PopisObracun,
+    private val smena: Int?
 ) {
     private val zlatna = Color.rgb(255, 196, 0)
     private val tamna = Color.rgb(26, 26, 26)
@@ -198,10 +201,10 @@ private class PopisCrtez(
         var y = gore
         platno.drawRect(levo, y, desno, y + visinaNaslova, bojaZlatna)
         platno.drawText("TAKSI", levo + 16f, y + 30f, naslovVeliki)
-        platno.drawText("Popis smene", levo + 16f, y + 50f, podnaslov)
+        platno.drawText(if (smena != null) "Popis smene $smena" else "Popis smene", levo + 16f, y + 50f, podnaslov)
         y += visinaNaslova
 
-        red(platno, levo, desno, y, visinaReda, "Datum", IzvozPdf.datumTekst(datum), false)
+        red(platno, levo, desno, y, visinaReda, "Datum", IzvozPdf.datumTekst(datum) + (if (smena != null) "  ·  Smena $smena" else ""), false)
         y += visinaReda
 
         podeljenRed(
