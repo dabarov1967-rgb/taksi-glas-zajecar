@@ -1,6 +1,7 @@
 package rs.taksiglas.zajecar
 
 import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -13,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 
 /**
  * Neplaćene vožnje (putnik će platiti naknadno). Cena ostaje upisana, ali se ne ulazi u
@@ -42,6 +44,9 @@ object Dug {
     fun jeDugMs(vremeUnosa: Long): Boolean = stanja[vremeUnosa] == NEPLACENO
 
     fun jeDug(v: Voznja): Boolean = v.cena != null && stanja[v.vremeUnosa] == NEPLACENO
+
+    /** Vožnja nosi oznaku NEPLAĆENO, i pre nego što je upisana cena (nova vožnja uvek kreće tako). */
+    fun jeNeplaceno(v: Voznja): Boolean = stanja[v.vremeUnosa] == NEPLACENO
 
     /** Dug koji je posle plaćen: cena je u zbiru, a oznaka je zelena. */
     fun jePlacenoNaknadno(v: Voznja): Boolean = v.cena != null && stanja[v.vremeUnosa] == PLACENO
@@ -78,6 +83,7 @@ private val ZELENA_DUG = Color(0xFF4CAF50)
 
 /**
  * Oznaka i dugmad uz vožnju: NEPLAĆENO (crveno) -> PLAĆENO (zeleno).
+ * Nova vožnja kreće kao NEPLAĆENO. Dodir na oznaku (ili na dugme PLAĆENO) pita "Putnik je platio?".
  * Ispravka zelene oznake traži PIN.
  * Za vožnju bez oznake prikazuje dugme NEPLAĆENO samo ako je pokaziDugme tačno.
  */
@@ -85,7 +91,7 @@ private val ZELENA_DUG = Color(0xFF4CAF50)
 fun DugKontrole(v: Voznja, pokaziDugme: Boolean) {
     val kontekst = androidx.compose.ui.platform.LocalContext.current
     var faza by remember(v.vremeUnosa) { mutableStateOf(0) }
-    val dug = Dug.jeDug(v)
+    val dug = Dug.jeNeplaceno(v)
     val placeno = Dug.jePlacenoNaknadno(v)
 
     Column {
@@ -94,9 +100,10 @@ fun DugKontrole(v: Voznja, pokaziDugme: Boolean) {
                 text = "NEPLAĆENO",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = CRVENA_DUG
+                color = CRVENA_DUG,
+                modifier = Modifier.clickable { faza = if (v.cena == null) 4 else 1 }
             )
-            TextButton(onClick = { faza = 1 }) {
+            TextButton(onClick = { faza = if (v.cena == null) 4 else 1 }) {
                 Text("PLAĆENO", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ZELENA_DUG)
             }
         } else if (placeno) {
@@ -133,6 +140,21 @@ fun DugKontrole(v: Voznja, pokaziDugme: Boolean) {
             dismissButton = {
                 TextButton(onClick = { faza = 0 }) {
                     Text("NE", fontSize = 18.sp, color = Color(0xFFF3EFE4))
+                }
+            }
+        )
+    }
+    if (faza == 4) {
+        AlertDialog(
+            onDismissRequest = { faza = 0 },
+            containerColor = Color(0xFF1A1A1A),
+            titleContentColor = ZELENA_DUG,
+            textContentColor = Color(0xFFF3EFE4),
+            title = { Text("Nema cene") },
+            text = { Text("${v.adresa}: prvo upiši cenu vožnje.", fontSize = 18.sp) },
+            confirmButton = {
+                TextButton(onClick = { faza = 0 }) {
+                    Text("U REDU", fontSize = 18.sp, color = ZELENA_DUG)
                 }
             }
         )
