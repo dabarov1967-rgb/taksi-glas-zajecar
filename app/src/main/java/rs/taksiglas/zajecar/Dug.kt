@@ -1,8 +1,22 @@
 package rs.taksiglas.zajecar
 
 import android.content.Context
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -11,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -81,6 +96,43 @@ object Dug {
 private val CRVENA_DUG = Color(0xFFFF4D4D)
 private val ZELENA_DUG = Color(0xFF4CAF50)
 
+/** Uokvireno dugme iste visine i oblika kao OBRIŠI. Bez naPritisak je samo oznaka u okviru. */
+@Composable
+private fun OkvirDugme(tekst: String, boja: Color, modifier: Modifier, naPritisak: (() -> Unit)?) {
+    val oblik = RoundedCornerShape(12.dp)
+    if (naPritisak != null) {
+        Button(
+            onClick = naPritisak,
+            modifier = modifier.height(36.dp),
+            shape = oblik,
+            border = BorderStroke(1.dp, boja),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF151518),
+                contentColor = boja
+            ),
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+        ) {
+            Text(text = tekst, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    } else {
+        Box(
+            modifier = modifier
+                .height(36.dp)
+                .clip(oblik)
+                .border(1.dp, boja, oblik),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = tekst,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = boja,
+                maxLines = 1
+            )
+        }
+    }
+}
+
 /**
  * Oznaka i dugmad uz vožnju: NEPLAĆENO (crveno) -> PLAĆENO (zeleno).
  * Nova vožnja kreće kao NEPLAĆENO. Dodir na oznaku (ili na dugme PLAĆENO) pita "Putnik je platio?".
@@ -88,13 +140,37 @@ private val ZELENA_DUG = Color(0xFF4CAF50)
  * Za vožnju bez oznake prikazuje dugme NEPLAĆENO samo ako je pokaziDugme tačno.
  */
 @Composable
-fun DugKontrole(v: Voznja, pokaziDugme: Boolean) {
+fun DugKontrole(v: Voznja, pokaziDugme: Boolean, naObrisi: (() -> Unit)? = null) {
     val kontekst = androidx.compose.ui.platform.LocalContext.current
     var faza by remember(v.vremeUnosa) { mutableStateOf(0) }
     val dug = Dug.jeNeplaceno(v)
     val placeno = Dug.jePlacenoNaknadno(v)
 
-    Column {
+    if (naObrisi != null) {
+        // Tri uokvirena dugmeta u istom redu: oznaka, PLAĆENO / ISPRAVI, OBRIŠI.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val dodir = { faza = if (v.cena == null) 4 else 1 }
+            if (dug) {
+                OkvirDugme("NEPLAĆENO", CRVENA_DUG, Modifier.weight(1f), dodir)
+                OkvirDugme("PLAĆENO", ZELENA_DUG, Modifier.weight(1f), dodir)
+            } else if (placeno) {
+                OkvirDugme("PLAĆENO", ZELENA_DUG, Modifier.weight(1f), null)
+                OkvirDugme("ISPRAVI (PIN)", ZELENA_DUG, Modifier.weight(1f)) { faza = 2 }
+            } else if (pokaziDugme && v.cena != null) {
+                OkvirDugme("NEPLAĆENO", CRVENA_DUG, Modifier.weight(1f)) {
+                    Dug.postavi(kontekst, v, true)
+                }
+                Spacer(modifier = Modifier.weight(1f))
+            } else {
+                Spacer(modifier = Modifier.weight(2f))
+            }
+            OkvirDugme("OBRIŠI", CRVENA_DUG, Modifier.weight(1f), naObrisi)
+        }
+    } else Column {
         if (dug) {
             Text(
                 text = "NEPLAĆENO",
