@@ -1616,13 +1616,16 @@ private fun EkKarticaVoznje(
     val cena = v.cena?.let { "$it RSD" } ?: "cena: čeka"
     val kilometri = Merac.tekst(kontekst, v.vremeUnosa).replace(", ", "  ·  ")
     val oblik = RoundedCornerShape(18.dp)
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(oblik)
             .background(if (poslednja) EK_ZLATNA_POZ else EK_POVRSINA)
             .border(if (poslednja) 1.5.dp else 1.dp, if (poslednja) ZLATNA else EK_OKVIR, oblik)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -1676,28 +1679,6 @@ private fun EkKarticaVoznje(
                     )
                 }
             }
-            if (Dug.jeNeplaceno(v) || Dug.jePlacenoNaknadno(v)) {
-                DugKontrole(v, false)
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Button(
-                onClick = naObrisi,
-                modifier = Modifier.height(36.dp),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, Color(0xFFFF4D4D)),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = EK_POVRSINA,
-                    contentColor = Color(0xFFFF4D4D)
-                ),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-            ) {
-                Text(
-                    text = "OBRIŠI",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-            }
         }
         Spacer(modifier = Modifier.width(10.dp))
         Text(
@@ -1706,6 +1687,9 @@ private fun EkKarticaVoznje(
             fontWeight = FontWeight.Bold,
             color = if (dug) crvena else if (v.cena != null) Color(0xFF4CAF50) else EK_BLEDO
         )
+    }
+    Spacer(modifier = Modifier.height(10.dp))
+    DugKontrole(v, false, naObrisi)
     }
 }
 
