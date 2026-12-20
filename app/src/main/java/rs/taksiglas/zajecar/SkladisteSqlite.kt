@@ -71,10 +71,18 @@ class SkladisteSqlite(context: Context) : Skladiste {
     }
 
     /**
-     * Broj smene (1 ili 2) kojoj dan pripada. Za dane sačuvane pre ove izmene računa se po
-     * satu početka: pre 18:00 je smena 1, od 18:00 smena 2.
+     * Broj smene (1 ili 2) kojoj dan pripada. Prvo gleda koja smena trenutno drži taj dan
+     * (to je tačno i za dane otvorene pre ove izmene), pa sačuvanu oznaku. Tek za zatvorene
+     * stare dane računa po satu početka: pre 18:00 je smena 1, od 18:00 smena 2.
      */
     fun brojSmene(oznaka: String): Int {
+        for (slot in 1..2) {
+            if (slotSmene(slot)?.oznaka == oznaka) {
+                val kljuc = KLJUC_BROJ_SMENE + oznaka
+                if (postavke.getInt(kljuc, 0) != slot) postavke.edit().putInt(kljuc, slot).commit()
+                return slot
+            }
+        }
         val sacuvano = postavke.getInt(KLJUC_BROJ_SMENE + oznaka, 0)
         if (sacuvano == 1 || sacuvano == 2) return sacuvano
         val sat = oznaka.substringAfter(' ', "").substringBefore(':').toIntOrNull() ?: return 1
