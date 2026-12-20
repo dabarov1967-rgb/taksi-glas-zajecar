@@ -21,6 +21,10 @@ object PorekloVoznji {
         p.edit().putString(kljuc, if (dispecar) "D" else "V").apply()
     }
 
+    /** "D" ako je vožnja počela dugmetom DISPEČAR START, "V" ako VOZAČ START, inače null. */
+    fun poreklo(context: Context, vremeUnosa: Long): String? =
+        postavke(context).getString("p_$vremeUnosa", null)
+
     /** Par (dispečar, vozač): koliko vožnji iz liste je počelo kojim dugmetom. */
     fun brojevi(context: Context, voznje: List<Voznja>): Pair<Int, Int> {
         val p = postavke(context)
