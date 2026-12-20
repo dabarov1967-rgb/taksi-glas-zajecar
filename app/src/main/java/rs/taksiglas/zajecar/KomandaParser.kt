@@ -176,6 +176,9 @@ object KomandaParser {
                 }
             }
         }
-        return Komanda.NovaAdresa(izlaz.joinToString(" "))
+        // Adresa koja počinje tačnim nazivom sela dobija "Selo" ispred, osim kad je rečeno "ulica".
+        val rekaoUlicu = prvaBezDijakritika == "ulica" || prvaBezDijakritika == "ul"
+        val konacno = if (rekaoUlicu) izlaz else SelaZajecar.saSelom(izlaz)
+        return Komanda.NovaAdresa(konacno.joinToString(" "))
     }
 }
