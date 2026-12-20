@@ -44,6 +44,7 @@ fun PodesavanjeDijalog(
     naStalno: (Boolean) -> Unit,
     naGlas: () -> Unit,
     naKomande: () -> Unit,
+    naIzgled: () -> Unit,
     naVratiSmenu: () -> Unit,
     naUputstvo: () -> Unit,
     naZatvori: () -> Unit
@@ -61,6 +62,8 @@ fun PodesavanjeDijalog(
                 DugmePodesavanja("GLAS GOVORA", naGlas)
                 Spacer(modifier = Modifier.height(8.dp))
                 DugmePodesavanja("KOMANDE", naKomande)
+                Spacer(modifier = Modifier.height(8.dp))
+                DugmePodesavanja("IZGLED EKRANA", naIzgled)
                 Spacer(modifier = Modifier.height(8.dp))
                 DugmePodesavanja("VRATI PRETHODNU SMENU", naVratiSmenu)
                 Spacer(modifier = Modifier.height(8.dp))
