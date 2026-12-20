@@ -25,15 +25,15 @@ private class OdeljakUputstva(val naslov: String, val tekst: String)
 private val ODELJCI = listOf(
     OdeljakUputstva(
         "Ukratko: jedan običan dan",
-        "1. Pritisni VOŽNJA i reci adresu.\n2. Putnik uđe, voziš. Telefon sam meri kilometre.\n3. Kad stigneš, pritisni CENA i reci koliko košta.\n4. Kad završiš sve vožnje, uradi POPIS, pa pritisni ZAVRŠI DAN.\nSve ostalo u uputstvu je za posebne slučajeve."
+        "1. Pritisni VOZAČ START (putnik je već u kolima) ili DISPEČAR START (ideš po putnika) i reci adresu.\n2. Voziš. Telefon sam meri kilometre.\n3. Kad stigneš, pritisni CENA i reci koliko košta. Kad putnik plati, dodirni NEPLAĆENO i potvrdi.\n4. Kad završiš sve vožnje, uradi POPIS, pa pritisni ZAVRŠI DAN.\nSve ostalo u uputstvu je za posebne slučajeve."
     ),
     OdeljakUputstva(
         "Nova vožnja",
-        "Pritisni VOŽNJA i reci adresu, na primer „Durmitorska 62“.\nAko aplikacija nije sigurna da je dobro čula, pita „Da li je tačno?“. Reci „da“ ili „ne“.\nZa selo reci „selo Vrbica 12“."
+        "Pritisni VOZAČ START kad putnik uđe u kola na ulici, ili DISPEČAR START kad ideš po putnika koga je javio dispečar. Zatim reci adresu, na primer „Durmitorska 62“.\nAko aplikacija nije sigurna da je dobro čula, pita „Da li je tačno?“. Reci „da“ ili „ne“.\nZa selo reci „selo Vrbica 12“."
     ),
     OdeljakUputstva(
         "Cena",
-        "Pritisni CENA i reci iznos, na primer „petsto“.\nCena se upisuje najstarijoj vožnji koja je još nema.\nKad vožnji „selo ...“ upišeš cenu, aplikacija je zapamti i sledeći put je upiše sama.\nCena plaćene vožnje je zelena."
+        "Pritisni CENA i reci iznos, na primer „petsto“.\nCena se upisuje najstarijoj vožnji koja je još nema.\nKad vožnji „selo ...“ upišeš cenu, aplikacija je zapamti i sledeći put je upiše sama.\nCena plaćene vožnje je zelena, a neplaćene crvena."
     ),
     OdeljakUputstva(
         "Upiši ručno",
@@ -45,11 +45,11 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Kilometri (GPS)",
-        "Čim upišeš adresu, telefon počinje da broji kilometre. Lokacija (GPS) mora da bude uključena, a aplikaciji dozvoli Tačnu lokaciju.\nNa ekranu se vidi koliko si kilometara prešao.\nIdeš po putnika? Kad uđe u auto, pritisni PUTNIK UŠAO. Kilometri kreću od nule.\nKad upišeš cenu, merenje staje i pored cene piše kilometri, na primer „500 RSD, 5,0 km“.\nZa selo sa zapamćenom cenom cena je već tu, pa merenje staje kad pritisneš Završi merenje ili kad upišeš sledeću adresu.\nMeri i kad je ekran ugašen. Ako je GPS isključen, piše poruka da se kilometri ne mere, a sve ostalo radi kao i pre."
+        "Čim upišeš adresu, telefon počinje da broji kilometre. Lokacija (GPS) mora da bude uključena, a aplikaciji dozvoli Tačnu lokaciju.\nNa ekranu se vidi koliko si kilometara prešao.\nDispečar start (ideš po putnika): kad uđe u auto, pritisni PUTNIK UŠAO. Kilometri kreću od nule.\nKad upišeš cenu, merenje staje i pored cene piše kilometri, na primer „500 RSD, 5,0 km“.\nZa selo sa zapamćenom cenom cena je već tu, pa merenje staje kad pritisneš Završi merenje ili kad upišeš sledeću adresu.\nMeri i kad je ekran ugašen. Ako je GPS isključen, piše poruka da se kilometri ne mere, a sve ostalo radi kao i pre."
     ),
     OdeljakUputstva(
-        "Putnik nema para",
-        "Na kartici vožnje pritisni NEPLAĆENO. Vožnja postaje crvena i podebljana.\nCena ostaje upisana, ali ne ulazi u zbir, popis i statistiku. U popisu i u PDF-u piše crveno koliko je neplaćeno.\nKad putnik plati, pritisni PLAĆENO, pa DA, PLAĆENO. Tekst postaje zelen, a cena ulazi u zbir.\nPogrešio si? Na zelenoj vožnji pritisni ISPRAVI (traži PIN) i izaberi VRATI NA NEPLAĆENO ili SKINI OZNAKU.\nAko je vožnja iz starijeg dana, otvori taj dan u Istoriji, dodirni vožnju i tu su ista dugmad."
+        "Plaćeno i neplaćeno",
+        "Svaka nova vožnja kreće kao NEPLAĆENO (crveno). Cena ostaje upisana, ali ne ulazi u zbir, popis i statistiku dok ne označiš da je plaćeno. U popisu i u PDF-u piše crveno koliko je neplaćeno.\nKad putnik plati, dodirni oznaku NEPLAĆENO (ili dugme PLAĆENO), pa DA, PLAĆENO. Tekst postaje zelen, a cena ulazi u zbir.\nAko cena još nije upisana, prvo upiši cenu.\nPogrešio si? Na zelenoj vožnji pritisni ISPRAVI (traži PIN) i izaberi VRATI NA NEPLAĆENO ili SKINI OZNAKU.\nAko je vožnja iz starijeg dana, otvori taj dan u Istoriji, dodirni vožnju i tu su ista dugmad."
     ),
     OdeljakUputstva(
         "Poništi",
@@ -65,7 +65,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Završi dan",
-        "ZAVRŠI DAN traži PIN, pa pokazuje broj vožnji i ukupno. Vožnje bez cene i neplaćene nisu u zbiru.\nDan se zatvara tek kad pritisneš DA, ZAVRŠI.\nNova smena počinje prvom vožnjom posle završenog dana. Smena se nikad ne zatvara sama, samo kad pritisneš ZAVRŠI DAN."
+        "ZAVRŠI DAN traži PIN, pa pokazuje broj vožnji i ukupno. Vožnje bez cene i neplaćene nisu u zbiru, a crveno piše koliko vožnji nisi označio kao plaćene.\nDan se zatvara tek kad pritisneš DA, ZAVRŠI.\nNova smena počinje prvom vožnjom posle završenog dana. Smena se nikad ne zatvara sama, samo kad pritisneš ZAVRŠI DAN."
     ),
     OdeljakUputstva(
         "Slučajno završen dan",
@@ -105,7 +105,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Rezervna kopija (važno)",
-        "ISTORIJA, pa REZERVNA KOPIJA, pa SAČUVAJ I POŠALJI KOPIJU.\nKopija ima sve vožnje, popise smena i cene sela. Kilometri i oznake neplaćeno se ne čuvaju u kopiji.\nPravi je redovno, a obavezno pre brisanja aplikacije.\nVRATI IZ KOPIJE samo dodaje ono što fali, ništa ne briše i ne menja."
+        "ISTORIJA, pa REZERVNA KOPIJA, pa SAČUVAJ I POŠALJI KOPIJU.\nKopija ima sve vožnje, popise smena i cene sela. Oznake plaćeno i neplaćeno su u kopiji, a kilometri se ne čuvaju.\nPravi je redovno, a obavezno pre brisanja aplikacije.\nVRATI IZ KOPIJE samo dodaje ono što fali, ništa ne briše i ne menja."
     ),
     OdeljakUputstva(
         "Gde se traži PIN",
