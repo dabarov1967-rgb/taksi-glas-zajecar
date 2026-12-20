@@ -20,7 +20,13 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** Jedan dan u izveštaju: datum i vožnje tog dana. */
-data class DanIzvoza(val datum: LocalDate, val voznje: List<Voznja>)
+data class DanIzvoza(
+    val datum: LocalDate,
+    val voznje: List<Voznja>,
+    /** Oznaka smene; svaka smena je poseban deo izveštaja, čak i kad je isti datum. */
+    val oznaka: String = "",
+    val smena: Int? = null
+)
 
 /** Pravi PDF izveštaj vožnji i šalje ga u Androidov prozor za štampu (ili Sačuvaj kao PDF). */
 object IzvozPdf {
@@ -45,6 +51,12 @@ object IzvozPdf {
     }
 
     /** Npr. "Nedelja: 07.12.2026. – 13.12.2026." */
+    /** Naslov dana sa oznakom smene, npr. "Petak, 18.12.2026. · Smena 2". */
+    fun naslovSmene(dan: DanIzvoza): String {
+        val smena = dan.smena ?: return naslovDana(dan.datum)
+        return naslovDana(dan.datum) + " · Smena " + smena
+    }
+
     fun naslovNedelje(od: LocalDate, doDatuma: LocalDate): String {
         return "Nedelja: " + datumTekst(od) + " – " + datumTekst(doDatuma)
     }
@@ -285,7 +297,8 @@ private class Crtac(
 
     fun nacrtaj(dani: List<DanIzvoza>): Int {
         novaStrana()
-        val sortirani = dani.filter { it.voznje.isNotEmpty() }.sortedBy { it.datum }
+        val sortirani = dani.filter { it.voznje.isNotEmpty() }
+            .sortedWith(compareBy<DanIzvoza>({ it.datum }, { it.oznaka }))
         if (sortirani.isEmpty()) {
             platno.drawText("Nema vožnji u izabranom periodu.", margina, y + 20f, obican)
             y += 30f
@@ -358,13 +371,13 @@ private class Crtac(
         if (y + visinaDana + visinaZaglavljaTabele + 2 * visinaReda > donjaGranica) {
             novaStrana()
         }
-        crtajZaglavljeDana(dan.datum, voznje.size, false)
+        crtajZaglavljeDana(dan, voznje.size, false)
 
         var i = 0
         for (v in voznje) {
             if (y + visinaRedaZa(v) > donjaGranica) {
                 novaStrana()
-                crtajZaglavljeDana(dan.datum, voznje.size, true)
+                crtajZaglavljeDana(dan, voznje.size, true)
             }
             crtajRed(v, i % 2 == 1)
             i++
@@ -372,15 +385,15 @@ private class Crtac(
 
         if (y + 30f > donjaGranica) {
             novaStrana()
-            crtajZaglavljeDana(dan.datum, voznje.size, true)
+            crtajZaglavljeDana(dan, voznje.size, true)
         }
         crtajZbirDana(voznje)
         y += 16f
     }
 
-    private fun crtajZaglavljeDana(datum: LocalDate, broj: Int, nastavak: Boolean) {
+    private fun crtajZaglavljeDana(dan: DanIzvoza, broj: Int, nastavak: Boolean) {
         val desno = margina + sirinaSadrzaja
-        val naslov = IzvozPdf.naslovDana(datum) + if (nastavak) "  (nastavak)" else ""
+        val naslov = IzvozPdf.naslovSmene(dan) + if (nastavak) "  (nastavak)" else ""
         platno.drawRect(margina, y, desno, y + visinaDana, bojaBlaga)
         platno.drawRect(margina, y, margina + 5f, y + visinaDana, bojaZlatna)
         platno.drawText(naslov, margina + 16f, y + 19f, danNaslov)
@@ -514,7 +527,7 @@ private class Crtac(
 
         fun zaglavljePregleda() {
             platno.drawRect(margina, y, desno, y + visinaZaglavljaTabele, bojaTamna)
-            platno.drawText("PREGLED PO DANIMA", margina + kolBr, y + 15f, zaglavljeTabele)
+            platno.drawText("PREGLED PO SMENAMA", margina + kolBr, y + 15f, zaglavljeTabele)
             platno.drawText("Vožnji", desno - 130f, y + 15f, zaglavljeTabeleDesno)
             platno.drawText("Ukupno", desno - 8f, y + 15f, zaglavljeTabeleDesno)
             y += visinaZaglavljaTabele
@@ -531,7 +544,7 @@ private class Crtac(
             }
             if (i % 2 == 1) platno.drawRect(margina, y, desno, y + visinaReda, bojaSiva)
             platno.drawRect(margina, y + visinaReda - 0.5f, desno, y + visinaReda, bojaLinija)
-            platno.drawText(IzvozPdf.naslovDana(dan.datum), margina + kolBr, y + 14f, obican)
+            platno.drawText(IzvozPdf.naslovSmene(dan), margina + kolBr, y + 14f, obican)
             platno.drawText(dan.voznje.size.toString(), desno - 130f, y + 14f, obicanDesno)
             platno.drawText(
                 IzvozPdf.iznos(dan.voznje.sumOf { Dug.iznos(it) }),
