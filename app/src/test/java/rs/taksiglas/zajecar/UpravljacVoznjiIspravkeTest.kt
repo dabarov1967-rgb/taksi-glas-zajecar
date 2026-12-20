@@ -128,7 +128,10 @@ class UpravljacVoznjiIspravkeTest {
             govor.izgovoreno.last()
         )
         reci("da")
-        assertEquals(listOf(1, 3), u.voznje.map { it.broj })
+        // Brojevi se poravnavaju: bivša vožnja 3 postaje 2.
+        assertEquals(listOf(1, 2), u.voznje.map { it.broj })
+        assertEquals("Timočka 2", u.voznje[1].adresa)
+        assertEquals(listOf(1, 2), skladiste.ucitaj(u.oznakaSmene!!).map { it.broj })
     }
 
     @Test
