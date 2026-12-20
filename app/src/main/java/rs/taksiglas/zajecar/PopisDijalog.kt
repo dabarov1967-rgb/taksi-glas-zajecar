@@ -105,6 +105,7 @@ fun PopisDijalog(
     podaci: PopisPodaci,
     pazar: Int,
     neplaceno: Int = 0,
+    smena: Int? = null,
     naSacuvaj: (PopisPodaci) -> String?,
     naStampaj: (PopisPodaci) -> String?,
     naZatvori: () -> Unit
@@ -151,7 +152,7 @@ fun PopisDijalog(
         containerColor = DIJALOG_POPIS,
         titleContentColor = ZLATNA_POPIS,
         textContentColor = ZLATNA_POPIS,
-        title = { Text(text = "Popis") },
+        title = { Text(text = if (smena != null) "Popis · Smena $smena" else "Popis") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
