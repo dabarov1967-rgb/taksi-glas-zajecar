@@ -151,6 +151,7 @@ class MainActivity : ComponentActivity() {
     private var budjenjeIstice = 0L
     private var popisPodaci by mutableStateOf(PopisPodaci())
     private var popisOznaka: String? = null
+    private var popisSmena by mutableStateOf<Int?>(null)
     private var popisPazar by mutableStateOf(0)
     private var popisNeplaceno by mutableStateOf(0)
 
@@ -415,6 +416,7 @@ class MainActivity : ComponentActivity() {
                                 podaci = popisPodaci,
                                 pazar = popisPazar,
                                 neplaceno = popisNeplaceno,
+                                smena = popisSmena,
                                 naSacuvaj = { sacuvajPopis(it) },
                                 naStampaj = { stampajPopis(it) },
                                 naZatvori = { zatvoriPopis() }
@@ -785,6 +787,7 @@ class MainActivity : ComponentActivity() {
         kontroler.zaustavi()
         cekaCenu = false
         popisOznaka = izabrana
+        popisSmena = try { skladiste?.brojSmene(izabrana) } catch (e: Exception) { null }
         popisPazar = pazar
         popisNeplaceno = neplaceno
         popisPodaci = ps.ucitaj(izabrana)
@@ -817,7 +820,9 @@ class MainActivity : ComponentActivity() {
         val datum = datumOznake(oznaka) ?: return "Ne mogu da pročitam datum smene."
         val obracun = PopisPravilo.izracunaj(popisPazar, podaci).copy(neplaceno = popisNeplaceno)
         return try {
-            PopisPdf.stampaj(this, "Popis_" + datum.toString(), datum, podaci, obracun)
+            val smena = popisSmena
+            val ime = "Popis_" + datum.toString() + (if (smena != null) "_smena" + smena else "")
+            PopisPdf.stampaj(this, ime, datum, podaci, obracun, smena)
             null
         } catch (e: Exception) {
             "Ne mogu da otvorim štampu: ${e.message}"
@@ -1247,24 +1252,21 @@ class MainActivity : ComponentActivity() {
         val od = raspon.first
         val doDatuma = raspon.second
 
-        val poDatumu = LinkedHashMap<LocalDate, MutableList<Voznja>>()
+        // Svaka smena je poseban deo izveštaja, čak i kad imaju isti datum.
+        val dani = ArrayList<DanIzvoza>()
         for (dan in istorijaDani) {
             val datum = datumOznake(dan.oznaka) ?: continue
             if (datum.isBefore(od) || datum.isAfter(doDatuma)) continue
+            if (period == PeriodIzvoza.DAN && dan.oznaka != oznakaDana) continue
             val ucitane = try {
                 s.ucitaj(dan.oznaka)
             } catch (e: Exception) {
                 emptyList()
             }
-            poDatumu.getOrPut(datum) { ArrayList() }.addAll(ucitane)
-        }
-
-        val dani = ArrayList<DanIzvoza>()
-        for ((datum, lista) in poDatumu) {
-            val poredjane = lista
-                .sortedWith(compareBy<Voznja>({ it.vremeUnosa }, { it.broj }))
-                .mapIndexed { i, v -> v.copy(broj = i + 1) }
-            if (poredjane.isNotEmpty()) dani.add(DanIzvoza(datum, poredjane))
+            val poredjane = ucitane.sortedWith(compareBy<Voznja>({ it.vremeUnosa }, { it.broj }))
+            if (poredjane.isEmpty()) continue
+            val smena = try { s.brojSmene(dan.oznaka) } catch (e: Exception) { null }
+            dani.add(DanIzvoza(datum, poredjane, dan.oznaka, smena))
         }
         if (dani.isEmpty()) {
             poslednjaGreska = "Nema vožnji za izabrani period."
@@ -1272,13 +1274,14 @@ class MainActivity : ComponentActivity() {
         }
 
         val naslov = when (period) {
-            PeriodIzvoza.DAN -> IzvozPdf.naslovDana(sidro)
+            PeriodIzvoza.DAN -> dani.firstOrNull()?.let { IzvozPdf.naslovSmene(it) } ?: IzvozPdf.naslovDana(sidro)
             PeriodIzvoza.NEDELJA -> IzvozPdf.naslovNedelje(od, doDatuma)
             PeriodIzvoza.MESEC -> IzvozPdf.naslovMeseca(sidro)
         }
         val mesec = sidro.monthValue.toString().padStart(2, '0')
         val ime = when (period) {
-            PeriodIzvoza.DAN -> "Izvestaj_voznji_" + sidro.toString()
+            PeriodIzvoza.DAN -> "Izvestaj_voznji_" + sidro.toString() +
+                (dani.firstOrNull()?.smena?.let { "_smena$it" } ?: "")
             PeriodIzvoza.NEDELJA -> "Izvestaj_voznji_nedelja_" + od.toString()
             PeriodIzvoza.MESEC -> "Izvestaj_voznji_" + sidro.year + "-" + mesec
         }
