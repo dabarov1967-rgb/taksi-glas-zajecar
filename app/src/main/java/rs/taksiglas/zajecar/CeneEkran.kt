@@ -39,20 +39,14 @@ private val CRNA_CENE = Color(0xFF000000)
 private val CRVENA_CENE = Color(0xFFEF5350)
 private val LINIJA_CENE = Color(0xFF4E4000)
 private val DIJALOG_CENE = Color(0xFF1A1A1A)
-
-/** Ključ "selo vrbica" prikazuje kao "Selo Vrbica". */
-private fun lepoIme(kljuc: String): String {
-    return kljuc.split(" ")
-        .filter { it.isNotEmpty() }
-        .joinToString(" ") { rec -> rec.replaceFirstChar { c -> c.uppercaseChar() } }
-}
+private val BLEDA_CENE = Color(0xFF8A7000)
 
 /**
- * Zapamćene cene sela: spisak, izmena cene i brisanje.
+ * Sela grada Zaječara i sela sa zapamćenom cenom, sa pretragom po prvim slovima.
+ * Dodir na selo upisuje ili menja cenu, a OBRIŠI uklanja zapamćenu cenu.
  * naSacuvaj vraća poruku o grešci ili null ako je izmena uspela.
- * naDodaj ubacuje selo kao novu vožnju današnjeg dana (sledeći broj, sa zapamćenom cenom).
+ * naDodaj ubacuje selo kao novu vožnju današnjeg dana (sledeći broj, sa zapamćenom cenom ako je ima).
  * Vraća par: tačno ako je vožnja upisana i poruka za prikaz.
- * Dugme DODAJ stoji uz svako selo iz spiska, pa ga dobija i svako novo selo.
  */
 @Composable
 fun CeneEkran(
@@ -64,7 +58,9 @@ fun CeneEkran(
 ) {
     var izabrano by remember { mutableStateOf<String?>(null) }
     var poruka by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
-    val spisak = cene.toList().sortedBy { it.first }
+    var upit by remember { mutableStateOf("") }
+    val stavke = remember(cene) { SelaZajecar.stavke(cene) }
+    val prikazane = SelaZajecar.filtriraj(stavke, upit)
 
     Column(
         modifier = Modifier
@@ -87,54 +83,62 @@ fun CeneEkran(
         }
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (spisak.isEmpty()) {
+        OutlinedTextField(
+            value = upit,
+            onValueChange = { upit = it },
+            label = { Text("Traži selo (prva slova)") },
+            singleLine = true,
+            colors = poljeBojeCene(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(text = "Sela: ${prikazane.size}", fontSize = 18.sp, color = ZLATNA_CENE)
+        Text(
+            text = "Dodirni selo da upišeš ili promeniš cenu. " +
+                "DODAJ ubacuje selo u današnje vožnje.",
+            fontSize = 14.sp,
+            color = ZLATNA_CENE
+        )
+        val prikaz = poruka
+        if (prikaz != null) {
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Nema zapamćenih cena. Cena se pamti kad vožnji sa adresom " +
-                    "koja počinje rečju \"selo\" upišeš cenu.",
+                text = prikaz.second,
+                fontSize = 18.sp,
+                color = if (prikaz.first) ZLATNA_CENE else CRVENA_CENE
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        if (prikazane.isEmpty()) {
+            Text(
+                text = "Nema sela sa tim slovima.",
                 fontSize = 18.sp,
                 color = ZLATNA_CENE
             )
         } else {
-            Text(text = "Sela: ${spisak.size}", fontSize = 20.sp, color = ZLATNA_CENE)
-            Text(
-                text = "Dodirni selo da promeniš cenu ili ga obrišeš. " +
-                    "DODAJ ubacuje selo u današnje vožnje.",
-                fontSize = 14.sp,
-                color = ZLATNA_CENE
-            )
-            val prikaz = poruka
-            if (prikaz != null) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = prikaz.second,
-                    fontSize = 18.sp,
-                    color = if (prikaz.first) ZLATNA_CENE else CRVENA_CENE
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                items(spisak) { stavka ->
+                items(prikazane, key = { it.kljuc }) { stavka ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { izabrano = stavka.first }
+                            .clickable { izabrano = stavka.kljuc }
                             .padding(vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = lepoIme(stavka.first),
+                            text = stavka.naziv,
                             fontSize = 22.sp,
                             color = ZLATNA_CENE,
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = "${stavka.second} RSD",
-                            fontSize = 20.sp,
-                            color = ZLATNA_CENE
+                            text = if (stavka.cena != null) "${stavka.cena} RSD" else "bez cene",
+                            fontSize = if (stavka.cena != null) 20.sp else 15.sp,
+                            color = if (stavka.cena != null) ZLATNA_CENE else BLEDA_CENE
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Button(
-                            onClick = { poruka = naDodaj(lepoIme(stavka.first)) },
+                            onClick = { poruka = naDodaj(stavka.naziv) },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = ZLATNA_CENE,
@@ -155,12 +159,12 @@ fun CeneEkran(
         }
     }
 
-    val kljucIzabranog = izabrano
-    val cenaIzabranog = kljucIzabranog?.let { cene[it] }
-    if (kljucIzabranog != null && cenaIzabranog != null) {
+    val izabranaStavka = izabrano?.let { kljuc -> stavke.firstOrNull { it.kljuc == kljuc } }
+    if (izabranaStavka != null) {
         CenaDijalog(
-            kljuc = kljucIzabranog,
-            cena = cenaIzabranog,
+            kljuc = izabranaStavka.kljuc,
+            naziv = izabranaStavka.naziv,
+            cena = izabranaStavka.cena,
             naSacuvaj = naSacuvaj,
             naObrisi = {
                 naObrisi(it)
@@ -185,12 +189,13 @@ private fun poljeBojeCene() = OutlinedTextFieldDefaults.colors(
 @Composable
 private fun CenaDijalog(
     kljuc: String,
-    cena: Int,
+    naziv: String,
+    cena: Int?,
     naSacuvaj: (String, Int) -> String?,
     naObrisi: (String) -> Unit,
     naZatvori: () -> Unit
 ) {
-    var unos by remember(kljuc) { mutableStateOf(cena.toString()) }
+    var unos by remember(kljuc) { mutableStateOf(cena?.toString() ?: "") }
     var greska by remember(kljuc) { mutableStateOf("") }
     var potvrdaBrisanja by remember(kljuc) { mutableStateOf(false) }
 
@@ -199,7 +204,7 @@ private fun CenaDijalog(
         containerColor = DIJALOG_CENE,
         titleContentColor = ZLATNA_CENE,
         textContentColor = ZLATNA_CENE,
-        title = { Text(text = lepoIme(kljuc)) },
+        title = { Text(text = naziv) },
         text = {
             Column {
                 OutlinedTextField(
@@ -241,8 +246,10 @@ private fun CenaDijalog(
                 TextButton(onClick = naZatvori) {
                     Text(text = "OTKAŽI", fontSize = 16.sp, color = ZLATNA_CENE)
                 }
-                TextButton(onClick = { potvrdaBrisanja = true }) {
-                    Text(text = "OBRIŠI", fontSize = 16.sp, color = CRVENA_CENE)
+                if (cena != null) {
+                    TextButton(onClick = { potvrdaBrisanja = true }) {
+                        Text(text = "OBRIŠI", fontSize = 16.sp, color = CRVENA_CENE)
+                    }
                 }
             }
         }
@@ -254,7 +261,7 @@ private fun CenaDijalog(
             containerColor = DIJALOG_CENE,
             titleContentColor = ZLATNA_CENE,
             textContentColor = ZLATNA_CENE,
-            title = { Text(text = "Obriši cenu za ${lepoIme(kljuc)}?") },
+            title = { Text(text = "Obriši cenu za $naziv?") },
             text = { Text(text = "Zapamćena cena: $cena RSD") },
             confirmButton = {
                 Button(
