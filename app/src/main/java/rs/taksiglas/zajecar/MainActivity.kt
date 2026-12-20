@@ -81,6 +81,7 @@ import java.time.format.DateTimeFormatter
 
 /** Boje tamne teme: crna pozadina i zlatno žuta slova. */
 private val ZLATNA = Color(0xFFFFC400)
+private val ZELENA_START = Color(0xFF4CAF50)
 private val CRNA = Color(0xFF000000)
 
 private val TAMNA_SEMA = darkColorScheme(
@@ -1538,15 +1539,17 @@ private fun EkOkruglo(
     naslov: String,
     broj: Int,
     naKlik: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    aktivno: Boolean = false
 ) {
+    val boja = if (aktivno) ZELENA_START else ZLATNA
     Button(
         onClick = naKlik,
         modifier = modifier.aspectRatio(1f),
         shape = CircleShape,
-        border = BorderStroke(1.5.dp, ZLATNA),
+        border = BorderStroke(1.5.dp, boja),
         colors = ButtonDefaults.buttonColors(
-            containerColor = ZLATNA,
+            containerColor = boja,
             contentColor = CRNA
         ),
         contentPadding = PaddingValues(0.dp)
@@ -1762,6 +1765,12 @@ private fun Ekran(
     val brojPoslednje = voznje.maxByOrNull { it.broj }?.broj
     val kontekstEkrana = androidx.compose.ui.platform.LocalContext.current
     val (brojDispecar, brojVozac) = PorekloVoznji.brojevi(kontekstEkrana, voznje)
+    // Dugme kojim je počela vožnja koja se sada meri (ili čeka putnika) je zeleno.
+    val porekloAktivne = if (Merac.aktivan || Merac.ceka) {
+        PorekloVoznji.poreklo(kontekstEkrana, Merac.unos)
+    } else {
+        null
+    }
 
     Column(
         modifier = Modifier
@@ -1922,14 +1931,16 @@ private fun Ekran(
                         naslov = "VOZAČ\nSTART",
                         broj = brojVozac,
                         naKlik = naVoznju,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        aktivno = porekloAktivne == "V"
                     )
                     EkOkruglo(
                         ikona = EkIkonaTip.NAV,
                         naslov = "DISPEČAR\nSTART",
                         broj = brojDispecar,
                         naKlik = naPoPutnika,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        aktivno = porekloAktivne == "D"
                     )
                 }
             }
