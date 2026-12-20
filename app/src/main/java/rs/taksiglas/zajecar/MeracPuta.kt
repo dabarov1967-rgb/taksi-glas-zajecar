@@ -77,9 +77,13 @@ object Merac {
         val nova = voznje
             .filter { it.vremeUnosa > poslednjiUnos && sada - it.vremeUnosa < 60_000 }
             .maxByOrNull { it.vremeUnosa }
-        if (nova != null && sada < armiranoDo) {
-            poPutnika.add(nova.vremeUnosa)
-            armiranoDo = 0L
+        if (nova != null) {
+            val dispecarDugme = sada < armiranoDo
+            PorekloVoznji.zabelezi(context, nova.vremeUnosa, dispecarDugme)
+            if (dispecarDugme) {
+                poPutnika.add(nova.vremeUnosa)
+                armiranoDo = 0L
+            }
         }
 
         if (aktivan || ceka) {
