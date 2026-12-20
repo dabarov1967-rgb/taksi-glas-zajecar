@@ -31,6 +31,8 @@ fun ZavrsiDanDijalog(
     brojVoznji: Int,
     ukupno: Int,
     bezCene: Int,
+    neplaceno: Int = 0,
+    neplacenoIznos: Int = 0,
     naZavrsi: () -> Unit,
     naZatvori: () -> Unit
 ) {
@@ -59,6 +61,16 @@ fun ZavrsiDanDijalog(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "Bez cene: $bezCene (nisu u zbiru)",
+                        fontSize = 18.sp,
+                        color = CRVENA_DAN
+                    )
+                }
+                if (neplaceno > 0) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Nije označeno kao plaćeno: $neplaceno" +
+                            (if (neplacenoIznos > 0) " ($neplacenoIznos RSD)" else "") +
+                            ", nije u zbiru",
                         fontSize = 18.sp,
                         color = CRVENA_DAN
                     )
