@@ -40,7 +40,9 @@ object Merac {
     var aktivan by mutableStateOf(false)
     var ceka by mutableStateOf(false)
     var metri by mutableStateOf(0.0)
-    private var unos = 0L
+    /** Vreme unosa vožnje koja se trenutno meri ili čeka putnika (0 ako nijedna). */
+    var unos by mutableStateOf(0L)
+        private set
     private var imalaCenu = false
     private var poslednjiUnos = 0L
     private val poPutnika = HashSet<Long>()
