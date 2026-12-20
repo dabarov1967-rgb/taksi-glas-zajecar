@@ -115,6 +115,44 @@ class VoznjaBaza(context: Context) :
         return obrisano == 1
     }
 
+    /**
+     * Briše vožnju i spušta brojeve kasnijih za jedan, sve u jednoj transakciji:
+     * ako bilo šta ne uspe, ništa se ne menja.
+     */
+    fun obrisiIPoravnaj(radniDan: String, broj: Int): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (!obrisi(radniDan, broj)) return false
+            val kasnije = ArrayList<Int>()
+            db.query(
+                TABELA,
+                arrayOf("broj"),
+                "radni_dan = ? AND broj > ?",
+                arrayOf(radniDan, broj.toString()),
+                null,
+                null,
+                "broj ASC"
+            ).use { kursor ->
+                while (kursor.moveToNext()) kasnije.add(kursor.getInt(0))
+            }
+            for (b in kasnije) {
+                val vrednosti = ContentValues().apply { put("broj", b - 1) }
+                val n = db.update(
+                    TABELA,
+                    vrednosti,
+                    "radni_dan = ? AND broj = ?",
+                    arrayOf(radniDan, b.toString())
+                )
+                if (n != 1) return false
+            }
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     /** Vraća sve vožnje jedne smene, od najmanjeg broja. */
     fun ucitaj(radniDan: String): List<Voznja> {
         val rezultat = ArrayList<Voznja>()
