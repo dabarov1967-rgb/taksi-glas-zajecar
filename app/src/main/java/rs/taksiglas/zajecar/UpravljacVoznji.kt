@@ -14,6 +14,20 @@ interface Skladiste {
     fun dodaj(oznakaSmene: String, voznja: Voznja): Boolean
     fun azuriraj(oznakaSmene: String, voznja: Voznja): Boolean
     fun obrisi(oznakaSmene: String, broj: Int): Boolean
+
+    /** Briše vožnju i spušta brojeve kasnijih vožnji za jedan. */
+    fun obrisiIPoravnaj(oznakaSmene: String, broj: Int): Boolean {
+        if (!obrisi(oznakaSmene, broj)) return false
+        var uspeh = true
+        for (v in ucitaj(oznakaSmene).filter { it.broj > broj }.sortedBy { it.broj }) {
+            if (!obrisi(oznakaSmene, v.broj)) {
+                uspeh = false
+                continue
+            }
+            if (!dodaj(oznakaSmene, v.copy(broj = v.broj - 1))) uspeh = false
+        }
+        return uspeh
+    }
     fun ucitajSmenu(): SmenaStanje?
     fun sacuvajSmenu(smena: SmenaStanje?)
 
@@ -636,13 +650,13 @@ class UpravljacVoznji(
             return
         }
         val oznaka = smena?.oznaka
-        val obrisanoIzBaze = oznaka != null && skladiste.obrisi(oznaka, broj)
+        val obrisanoIzBaze = oznaka != null && skladiste.obrisiIPoravnaj(oznaka, broj)
         if (!obrisanoIzBaze) {
             govor.reci("Vožnja $broj nije obrisana. Proverite telefon.")
             return
         }
         val pre = red.sve()
-        red.obrisi(broj)
+        red.obrisiIPoravnaj(broj)
         zapamtiRadnju(pre, "Vožnja $broj, ${voznja.adresa} je vraćena.")
         govor.reci("Vožnja $broj, ${voznja.adresa} je obrisana.")
     }
