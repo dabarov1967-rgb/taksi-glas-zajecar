@@ -1853,12 +1853,12 @@ private fun Ekran(
             EkVelikoDugme(
                 ikona = EkIkonaTip.NAV,
                 tekst = "DISPEČAR START",
-                pozadina = EK_PLAVA_POZ,
-                bojaTeksta = EK_TEKST,
-                bojaIkone = EK_PLAVA,
-                bojaOkvira = EK_PLAVA,
-                visina = 56.dp,
-                slovo = 18.sp,
+                pozadina = ZLATNA,
+                bojaTeksta = CRNA,
+                bojaIkone = CRNA,
+                bojaOkvira = ZLATNA,
+                visina = 68.dp,
+                slovo = 21.sp,
                 naKlik = naPoPutnika,
                 modifier = Modifier.fillMaxWidth()
             )
