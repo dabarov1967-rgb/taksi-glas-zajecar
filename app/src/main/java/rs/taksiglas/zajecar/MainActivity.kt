@@ -1191,7 +1191,7 @@ class MainActivity : ComponentActivity() {
     private fun obrisiIzIstorije(voznja: Voznja) {
         val oznaka = istorijaDan ?: return
         val obrisano = try {
-            skladiste?.obrisi(oznaka, voznja.broj) == true
+            skladiste?.obrisiIPoravnaj(oznaka, voznja.broj) == true
         } catch (e: Exception) {
             false
         }
