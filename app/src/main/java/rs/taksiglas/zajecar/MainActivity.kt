@@ -289,10 +289,10 @@ class MainActivity : ComponentActivity() {
                         )
                         if (rucniUnos) {
                             RucniUnosDijalog(
-                                naUpisi = { adresa, cena, poPutnika ->
-                                    if (poPutnika) Merac.poPutnikaSledeca() else Merac.voznjaOdmah()
+                                naUpisi = { adresa, cena, dispecar, merenje ->
+                                    Merac.rucnaSledeca(dispecar, merenje)
                                     val poruka = upisiRucno(adresa, cena)
-                                    if (poruka != null) Merac.voznjaOdmah()
+                                    if (poruka != null) Merac.otkaziRucnu()
                                     poruka
                                 },
                                 naZatvori = { zatvoriRucniUnos() }
