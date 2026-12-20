@@ -43,7 +43,7 @@ private val KOP_CRNA = Color(0xFF000000)
 private val KOP_TAMNA = Color(0xFF4E4000)
 
 /**
- * Rezervna kopija: sve vožnje, popisi smena i cene sela u jednom fajlu.
+ * Rezervna kopija: sve vožnje, popisi smena, cene sela i oznake plaćanja u jednom fajlu.
  * Vraćanje samo dodaje ono što nedostaje, ništa ne briše i ne menja.
  */
 object KopijaPodataka {
@@ -51,6 +51,7 @@ object KopijaPodataka {
     private const val POSTAVKE_SMENA = "taksi_glas_smena"
     private const val PREFIKS_CENE = "stalna_cena_"
     private const val POSTAVKE_POPIS = "taksi_glas_popis"
+    private const val POSTAVKE_DUG = "taksi_glas_dug"
     private const val OZNAKA_APLIKACIJE = "taksi-swit"
     private const val VERZIJA = 1
 
@@ -106,6 +107,19 @@ object KopijaPodataka {
             if (vrednost is String) popis.put(kljuc, vrednost)
         }
         koren.put("popis", popis)
+
+        // Oznake plaćeno / neplaćeno: vreme unosa vožnje -> stanje (1 neplaćeno, 2 plaćeno).
+        val placanje = JSONObject()
+        val postavkeDug =
+            context.applicationContext.getSharedPreferences(POSTAVKE_DUG, Context.MODE_PRIVATE)
+        for ((kljuc, vrednost) in postavkeDug.all) {
+            if (vrednost is Int) {
+                placanje.put(kljuc, vrednost)
+            } else if (vrednost is Boolean && vrednost) {
+                placanje.put(kljuc, 1)
+            }
+        }
+        koren.put("placanje", placanje)
 
         return koren.toString(1)
     }
@@ -232,9 +246,28 @@ object KopijaPodataka {
                 izmena.commit()
             }
 
+            var placanjeDodato = 0
+            val placanje = koren.optJSONObject("placanje")
+            if (placanje != null) {
+                val postavke = context.applicationContext
+                    .getSharedPreferences(POSTAVKE_DUG, Context.MODE_PRIVATE)
+                val izmena = postavke.edit()
+                val kljucevi = placanje.keys()
+                while (kljucevi.hasNext()) {
+                    val kljuc = kljucevi.next()
+                    if (!postavke.contains(kljuc)) {
+                        izmena.putInt(kljuc, placanje.getInt(kljuc))
+                        placanjeDodato++
+                    }
+                }
+                izmena.commit()
+                Dug.ucitaj(context)
+            }
+
             return "Vraćeno vožnji: $voznjiDodato (već postojalo: $voznjiPostojalo)\n" +
                 "Cena sela: $ceneDodato\n" +
-                "Podataka iz popisa: $popisaDodato\n\n" +
+                "Podataka iz popisa: $popisaDodato\n" +
+                "Oznaka plaćanja: $placanjeDodato\n\n" +
                 "Pritisni NAZAD i ponovo otvori Istoriju da vidiš promene."
         } catch (e: Exception) {
             return "Greška pri vraćanju: ${e.message}"
