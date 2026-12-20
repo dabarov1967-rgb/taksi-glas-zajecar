@@ -716,10 +716,20 @@ class UpravljacVoznji(
                     if (rezultat.prethodnaCena == null && cena.brojVoznje == null && oznaka != null) {
                         zatraziGps(oznaka, voznja.broj, false)
                     }
-                    if (dodatak != null) {
-                        govor.reci(osnova.trimEnd('.') + ". " + dodatak)
+                    // Posle prve cene najavi sledeću vožnju u nizu (najstariju bez cene).
+                    val sledeca = if (rezultat.prethodnaCena == null) {
+                        red.sve().filter { it.cena == null }.minByOrNull { it.broj }
                     } else {
-                        govor.reci(osnova)
+                        null
+                    }
+                    val najava = sledeca?.let { "Sledeća vožnja ${it.broj}, ${it.adresa}." }
+                    if (dodatak != null) {
+                        govor.reci(
+                            osnova.trimEnd('.') + ". " + dodatak +
+                                (if (najava != null) " $najava" else "")
+                        )
+                    } else {
+                        govor.reci(if (najava != null) osnova.trimEnd('.') + ". " + najava else osnova)
                     }
                 }
             }
