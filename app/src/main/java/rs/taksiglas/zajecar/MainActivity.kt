@@ -335,6 +335,8 @@ class MainActivity : ComponentActivity() {
                                 brojVoznji = voznje.size,
                                 ukupno = voznje.sumOf { Dug.iznos(it) },
                                 bezCene = voznje.count { it.cena == null },
+                                neplaceno = voznje.count { Dug.jeNeplaceno(it) },
+                                neplacenoIznos = voznje.sumOf { Dug.dug(it) },
                                 naZavrsi = { potvrdiZavrsiDan() },
                                 naZatvori = { zatvoriZavrsiDan() }
                             )
@@ -452,7 +454,8 @@ class MainActivity : ComponentActivity() {
                 }
                 AutoKopija.zatrazi(applicationContext)
             },
-            otvoriNavigaciju = { adresa -> otvoriNavigaciju(adresa) }
+            otvoriNavigaciju = { adresa -> otvoriNavigaciju(adresa) },
+            naNovaVoznja = { nova -> Dug.postavi(applicationContext, nova, true) }
         )
     }
 
@@ -1456,7 +1459,7 @@ private fun EkNaslov3D(tekst: String) {
     }
 }
 
-/** Veliko dugme sa ikonom (VOŽNJA, CENA, NAVIGACIJA). */
+/** Veliko dugme sa ikonom (VOZAČ START, DISPEČAR START, CENA). */
 @Composable
 private fun EkVelikoDugme(
     ikona: EkIkonaTip,
@@ -1599,8 +1602,8 @@ private fun EkKarticaVoznje(
                     )
                 }
             }
-            if (poslednja || Dug.jeDug(v) || Dug.jePlacenoNaknadno(v)) {
-                DugKontrole(v, poslednja)
+            if (Dug.jeNeplaceno(v) || Dug.jePlacenoNaknadno(v)) {
+                DugKontrole(v, false)
             }
             Spacer(modifier = Modifier.height(8.dp))
             Button(
@@ -1835,9 +1838,6 @@ private fun Ekran(
                 Text(text = stringResource(R.string.dugme_dozvola), fontSize = 20.sp)
             }
         } else if (!stalnoSlusanje) {
-            // Broj vožnje koja traje stoji na dugmetu dok se ne upiše cena (naplata), onda nestaje.
-            // To je najstarija vožnja bez cene, ista kojoj dugme CENA upisuje iznos.
-            val brojTekuce = voznje.filter { it.cena == null }.minOfOrNull { it.broj }
             EkVelikoDugme(
                 ikona = EkIkonaTip.MIK,
                 tekst = stringResource(R.string.dugme_voznja),
@@ -1848,12 +1848,11 @@ private fun Ekran(
                 visina = 68.dp,
                 slovo = 21.sp,
                 naKlik = naVoznju,
-                modifier = Modifier.fillMaxWidth(),
-                broj = brojTekuce
+                modifier = Modifier.fillMaxWidth()
             )
             EkVelikoDugme(
                 ikona = EkIkonaTip.NAV,
-                tekst = "PO PUTNIKA",
+                tekst = "DISPEČAR START",
                 pozadina = EK_PLAVA_POZ,
                 bojaTeksta = EK_TEKST,
                 bojaIkone = EK_PLAVA,
