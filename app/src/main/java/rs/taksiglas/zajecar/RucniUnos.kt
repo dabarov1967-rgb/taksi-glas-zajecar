@@ -127,7 +127,7 @@ fun RucniUnosDijalog(
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Idem po putnika (kilometri kreću kad pritisneš PUTNIK UŠAO)",
+                        text = "Dispečar start: idem po putnika (kilometri kreću kad pritisneš PUTNIK UŠAO)",
                         fontSize = 14.sp,
                         color = ZLATNA_RUCNO,
                         modifier = Modifier.weight(1f)
