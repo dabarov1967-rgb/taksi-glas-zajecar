@@ -1,9 +1,13 @@
 package rs.taksiglas.zajecar
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,19 +49,43 @@ private fun poljeBojeRucno() = OutlinedTextFieldDefaults.colors(
     cursorColor = ZLATNA_RUCNO
 )
 
+/** Dugme za izbor jedne od ponuđenih mogućnosti; izabrano je zlatno, ostalo je tamno sa zlatnim okvirom. */
+@Composable
+private fun IzborRucno(
+    tekst: String,
+    izabrano: Boolean,
+    naKlik: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Button(
+        onClick = naKlik,
+        modifier = modifier,
+        border = BorderStroke(1.dp, ZLATNA_RUCNO),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (izabrano) ZLATNA_RUCNO else DIJALOG_RUCNO,
+            contentColor = if (izabrano) CRNA_RUCNO else ZLATNA_RUCNO
+        )
+    ) {
+        Text(text = tekst, fontSize = 13.sp, maxLines = 2)
+    }
+}
+
 /**
  * Ručni unos vožnje kad nema glasa ili interneta.
+ * Poreklo (vozač ili dispečar) i merenje kilometara biraju se posebno.
  * naUpisi vraća poruku o grešci ili null ako je vožnja upisana.
  */
 @Composable
 fun RucniUnosDijalog(
-    naUpisi: (String, String, Boolean) -> String?,
+    naUpisi: (String, String, Boolean, MerenjeRucno) -> String?,
     naZatvori: () -> Unit
 ) {
     var adresaPolje by remember { mutableStateOf(TextFieldValue("")) }
     val adresa = adresaPolje.text
     var cena by remember { mutableStateOf("") }
-    var poPutnika by remember { mutableStateOf(false) }
+    var dispecar by remember { mutableStateOf(false) }
+    var merenje by remember { mutableStateOf(MerenjeRucno.ODMAH) }
     var greska by remember { mutableStateOf("") }
 
     // Predlozi iz spiska ulica: traži se deo adrese bez kućnog broja na kraju.
@@ -122,21 +150,61 @@ fun RucniUnosDijalog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                androidx.compose.foundation.layout.Row(
+                Text(text = "Ko je započeo vožnju", fontSize = 14.sp, color = ZLATNA_RUCNO)
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "Dispečar start: idem po putnika (kilometri kreću kad pritisneš PUTNIK UŠAO)",
-                        fontSize = 14.sp,
-                        color = ZLATNA_RUCNO,
+                    IzborRucno(
+                        tekst = "VOZAČ",
+                        izabrano = !dispecar,
+                        naKlik = { dispecar = false },
                         modifier = Modifier.weight(1f)
                     )
-                    androidx.compose.material3.Switch(
-                        checked = poPutnika,
-                        onCheckedChange = { poPutnika = it }
+                    IzborRucno(
+                        tekst = "DISPEČAR",
+                        izabrano = dispecar,
+                        naKlik = { dispecar = true },
+                        modifier = Modifier.weight(1f)
                     )
                 }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(text = "Merenje kilometara", fontSize = 14.sp, color = ZLATNA_RUCNO)
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    IzborRucno(
+                        tekst = "ODMAH",
+                        izabrano = merenje == MerenjeRucno.ODMAH,
+                        naKlik = { merenje = MerenjeRucno.ODMAH },
+                        modifier = Modifier.weight(1f)
+                    )
+                    IzborRucno(
+                        tekst = "PO PUTNIKA",
+                        izabrano = merenje == MerenjeRucno.PO_PUTNIKA,
+                        naKlik = { merenje = MerenjeRucno.PO_PUTNIKA },
+                        modifier = Modifier.weight(1f)
+                    )
+                    IzborRucno(
+                        tekst = "BEZ MERENJA",
+                        izabrano = merenje == MerenjeRucno.BEZ,
+                        naKlik = { merenje = MerenjeRucno.BEZ },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = when (merenje) {
+                        MerenjeRucno.ODMAH -> "Kilometri kreću odmah."
+                        MerenjeRucno.PO_PUTNIKA -> "Kilometri kreću kad pritisneš PUTNIK UŠAO."
+                        MerenjeRucno.BEZ -> "Kilometri se ne mere."
+                    },
+                    fontSize = 12.sp,
+                    color = Color(0xFFB39200)
+                )
                 if (greska.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(text = greska, fontSize = 16.sp, color = CRVENA_RUCNO)
@@ -146,7 +214,7 @@ fun RucniUnosDijalog(
         confirmButton = {
             Button(
                 onClick = {
-                    val poruka = naUpisi(adresa, cena, poPutnika)
+                    val poruka = naUpisi(adresa, cena, dispecar, merenje)
                     if (poruka == null) naZatvori() else greska = poruka
                 },
                 colors = ButtonDefaults.buttonColors(
