@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -59,15 +61,22 @@ private fun IzborRucno(
 ) {
     Button(
         onClick = naKlik,
-        modifier = modifier,
+        modifier = modifier.height(42.dp),
+        shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, ZLATNA_RUCNO),
-        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (izabrano) ZLATNA_RUCNO else DIJALOG_RUCNO,
             contentColor = if (izabrano) CRNA_RUCNO else ZLATNA_RUCNO
         )
     ) {
-        Text(text = tekst, fontSize = 13.sp, maxLines = 2)
+        Text(
+            text = tekst,
+            fontSize = 12.sp,
+            lineHeight = 14.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 2
+        )
     }
 }
 
@@ -150,7 +159,7 @@ fun RucniUnosDijalog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(text = "Ko je započeo vožnju", fontSize = 14.sp, color = ZLATNA_RUCNO)
+                Text(text = "Ko je započeo vožnju", fontSize = 13.sp, color = ZLATNA_RUCNO)
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -170,7 +179,7 @@ fun RucniUnosDijalog(
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(text = "Merenje kilometara", fontSize = 14.sp, color = ZLATNA_RUCNO)
+                Text(text = "Merenje kilometara", fontSize = 13.sp, color = ZLATNA_RUCNO)
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -202,7 +211,7 @@ fun RucniUnosDijalog(
                         MerenjeRucno.PO_PUTNIKA -> "Kilometri kreću kad pritisneš PUTNIK UŠAO."
                         MerenjeRucno.BEZ -> "Kilometri se ne mere."
                     },
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     color = Color(0xFFB39200)
                 )
                 if (greska.isNotEmpty()) {
