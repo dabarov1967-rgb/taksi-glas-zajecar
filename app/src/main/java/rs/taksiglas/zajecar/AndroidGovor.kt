@@ -18,7 +18,8 @@ class GlasOpis(val ime: String, val naslov: String)
  * Pre prvog izgovorenog teksta poziva naPocetak (pauza mikrofona),
  * a kad je sve izgovoreno poziva naKraj (nastavak slušanja).
  * Zaštita: ako govor ne javi kraj u 20 sekundi, slušanje se ipak nastavlja.
- * Pre svakog govora podešava zvuk medija na telefonu na izabranu jačinu (podrazumevano 100%).
+ * Jačinu zvuka ne menja sama od sebe: važi jačina koju postavi korisnik tasterima telefona.
+ * Dugmad TIŠE i GLASNIJE u prozoru za glas postavljaju jačinu medija na telefonu samo kad se pritisnu.
  */
 class AndroidGovor(
     context: Context,
@@ -161,25 +162,33 @@ class AndroidGovor(
         naOpis(izaberiJezik(motor))
     }
 
-    /** Vraća sačuvanu jačinu glasa u procentima (10 do 100), podrazumevano 100. */
-    fun jacina(): Int = postavke.getInt(KLJUC_JACINA, 100).coerceIn(10, 100)
-
-    /**
-     * Postavlja i pamti jačinu glasa u procentima. Aplikacija zvuk medija na telefonu
-     * podešava na taj procenat najveće jačine, pre svakog govora.
-     */
-    fun postaviJacinu(procenat: Int) {
-        val nova = procenat.coerceIn(10, 100)
-        postavke.edit().putInt(KLJUC_JACINA, nova).apply()
-        primeniJacinu()
+    /** Vraća trenutnu jačinu zvuka medija na telefonu u procentima (10 do 100). */
+    fun jacina(): Int {
+        val audio = zvuk ?: return 100
+        return try {
+            val najvise = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            if (najvise <= 0) {
+                100
+            } else {
+                (audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100.0 / najvise)
+                    .roundToInt()
+                    .coerceIn(10, 100)
+            }
+        } catch (e: Exception) {
+            100
+        }
     }
 
-    /** Postavlja zvuk medija na sačuvanu jačinu. Ako telefon to odbije, ne radi ništa. */
-    private fun primeniJacinu() {
+    /**
+     * Jednom postavlja zvuk medija na telefonu na dati procenat najveće jačine (kad se pritisne
+     * TIŠE ili GLASNIJE). Posle toga jačinu menjaju samo tasteri telefona.
+     * Ako telefon to odbije, ne radi ništa.
+     */
+    fun postaviJacinu(procenat: Int) {
         val audio = zvuk ?: return
         try {
             val najvise = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            val cilj = (najvise * jacina() / 100.0).roundToInt().coerceIn(1, najvise)
+            val cilj = (najvise * procenat.coerceIn(10, 100) / 100.0).roundToInt().coerceIn(1, najvise)
             if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) != cilj) {
                 audio.setStreamVolume(AudioManager.STREAM_MUSIC, cilj, 0)
             }
@@ -237,7 +246,6 @@ class AndroidGovor(
     }
 
     private fun izgovori(tekst: String) {
-        primeniJacinu()
         brojac++
         // Tačka odmah posle broja ("Evropska 2.") glas čita kao redni broj ("drugi").
         // Zato se tačka posle cifre menja zarezom, pa glas kaže običan broj ("dva").
@@ -268,7 +276,6 @@ class AndroidGovor(
     private companion object {
         const val KLJUC_GLAS = "glas_govora"
         const val KLJUC_BRZINA = "brzina_govora"
-        const val KLJUC_JACINA = "jacina_govora"
         val TACKA_POSLE_BROJA = Regex("(\\d)\\.(?=\\s|\$)")
     }
 }
