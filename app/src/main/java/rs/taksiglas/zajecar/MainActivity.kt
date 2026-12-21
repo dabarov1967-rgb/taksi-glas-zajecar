@@ -152,6 +152,8 @@ class MainActivity : ComponentActivity() {
     private var popisPodaci by mutableStateOf(PopisPodaci())
     private var popisOznaka: String? = null
     private var popisSmena by mutableStateOf<Int?>(null)
+    private var popisKm by mutableStateOf(0.0)
+    private var istorijaKm by mutableStateOf<Map<String, Double>>(emptyMap())
     private var popisPazar by mutableStateOf(0)
     private var popisNeplaceno by mutableStateOf(0)
 
@@ -228,6 +230,7 @@ class MainActivity : ComponentActivity() {
                     if (ekran == EkranTip.ISTORIJA) {
                         IstorijaEkran(
                             dani = istorijaDani,
+                            kmPoDanu = istorijaKm,
                             izabraniDan = istorijaDan,
                             voznje = istorijaVoznje,
                             naNazad = { nazad() },
@@ -417,6 +420,7 @@ class MainActivity : ComponentActivity() {
                                 pazar = popisPazar,
                                 neplaceno = popisNeplaceno,
                                 smena = popisSmena,
+                                kmVoznje = popisKm,
                                 naSacuvaj = { sacuvajPopis(it) },
                                 naStampaj = { stampajPopis(it) },
                                 naZatvori = { zatvoriPopis() }
@@ -787,6 +791,7 @@ class MainActivity : ComponentActivity() {
         kontroler.zaustavi()
         cekaCenu = false
         popisOznaka = izabrana
+        popisKm = try { Merac.zbirMetara(this, skladiste?.ucitaj(izabrana) ?: emptyList()) } catch (e: Exception) { 0.0 }
         popisSmena = try { skladiste?.brojSmene(izabrana) } catch (e: Exception) { null }
         popisPazar = pazar
         popisNeplaceno = neplaceno
@@ -822,7 +827,7 @@ class MainActivity : ComponentActivity() {
         return try {
             val smena = popisSmena
             val ime = "Popis_" + datum.toString() + (if (smena != null) "_smena" + smena else "")
-            PopisPdf.stampaj(this, ime, datum, podaci, obracun, smena)
+            PopisPdf.stampaj(this, ime, datum, podaci, obracun, smena, popisKm)
             null
         } catch (e: Exception) {
             "Ne mogu da otvorim štampu: ${e.message}"
@@ -1109,6 +1114,18 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) {
             poslednjaGreska = "Ne mogu da učitam istoriju: ${e.message}"
             emptyList()
+        }
+        istorijaKm = try {
+            val s = skladiste
+            val mapa = HashMap<String, Double>()
+            if (s != null) {
+                for (dan in istorijaDani) {
+                    mapa[dan.oznaka] = Merac.zbirMetara(this, s.ucitaj(dan.oznaka))
+                }
+            }
+            mapa
+        } catch (e: Exception) {
+            emptyMap()
         }
     }
 
@@ -1752,6 +1769,9 @@ private fun Ekran(
     val brojPoslednje = voznje.maxByOrNull { it.broj }?.broj
     val kontekstEkrana = androidx.compose.ui.platform.LocalContext.current
     val (brojDispecar, brojVozac) = PorekloVoznji.brojevi(kontekstEkrana, voznje)
+    // Izmereni kilometri smene; vožnja koja se upravo meri se dodaje uživo.
+    val metriSmene = Merac.zbirMetara(kontekstEkrana, voznje) +
+        (if (Merac.aktivan && voznje.any { it.vremeUnosa == Merac.unos }) Merac.metri else 0.0)
     // Dugme kojim je počela vožnja koja se sada meri (ili čeka putnika) je zeleno.
     val porekloAktivne = if (Merac.aktivan || Merac.ceka) {
         PorekloVoznji.poreklo(kontekstEkrana, Merac.unos)
@@ -1885,6 +1905,35 @@ private fun Ekran(
                 }
                 Text(
                     text = if (bezCene > 0) "Ukupno · bez cene: $bezCene" else "Ukupno",
+                    fontSize = 12.sp,
+                    color = EK_BLEDO,
+                    maxLines = 1
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(52.dp)
+                    .background(EK_OKVIR)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    modifier = Modifier.height(42.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Text(
+                        text = Merac.kilometri(metriSmene),
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ZLATNA,
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    text = "km u smeni",
                     fontSize = 12.sp,
                     color = EK_BLEDO,
                     maxLines = 1
