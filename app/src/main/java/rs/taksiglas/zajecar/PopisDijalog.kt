@@ -106,6 +106,7 @@ fun PopisDijalog(
     pazar: Int,
     neplaceno: Int = 0,
     smena: Int? = null,
+    kmVoznje: Double = 0.0,
     naSacuvaj: (PopisPodaci) -> String?,
     naStampaj: (PopisPodaci) -> String?,
     naZatvori: () -> Unit
@@ -248,6 +249,13 @@ fun PopisDijalog(
                     fontSize = 16.sp,
                     color = ZLATNA_POPIS
                 )
+                if (kmVoznje > 0.0) {
+                    Text(
+                        text = "Po vožnjama (izmereno): " + Merac.kilometri(kmVoznje) + " km",
+                        fontSize = 16.sp,
+                        color = ZLATNA_POPIS
+                    )
+                }
                 Text(
                     text = "Dnevnica (${pregled.oznaka}): " + IzvozPdf.iznos(pregled.dnevnica),
                     fontSize = 16.sp,
