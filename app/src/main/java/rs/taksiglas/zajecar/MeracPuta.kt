@@ -133,7 +133,7 @@ object Merac {
             val dispecarDugme = if (rucno) rucnoDispecar else cekaPutnika
             PorekloVoznji.zabelezi(context, nova.vremeUnosa, dispecarDugme)
             if (cekaPutnika) {
-                poPutnika.add(nova.vremeUnosa)
+                // Merenje kreće odmah i kad idem po putnika; PUTNIK UŠAO samo vraća brojač na nulu.
                 armiranoDo = 0L
             }
             if (rucno) {
