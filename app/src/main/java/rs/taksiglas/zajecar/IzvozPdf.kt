@@ -94,9 +94,16 @@ object IzvozPdf {
                 PorekloVoznji.poreklo(context, v.vremeUnosa)?.let { poreklo[v.vremeUnosa] = it }
             }
         }
+        // Izmereni metri po vožnji (samo vožnje koje su merene).
+        val km = HashMap<Long, Float>()
+        for (dan in dani) {
+            for (v in dan.voznje) {
+                Merac.metriVoznje(context, v.vremeUnosa)?.let { km[v.vremeUnosa] = it }
+            }
+        }
         upravljac.print(
             imeDokumenta,
-            IzvozAdapter(imeDokumenta, naslovPerioda, dani, poreklo),
+            IzvozAdapter(imeDokumenta, naslovPerioda, dani, poreklo, km),
             atributi
         )
     }
@@ -106,7 +113,8 @@ private class IzvozAdapter(
     private val imeDokumenta: String,
     private val naslovPerioda: String,
     private val dani: List<DanIzvoza>,
-    private val poreklo: Map<Long, String>
+    private val poreklo: Map<Long, String>,
+    private val km: Map<Long, Float>
 ) : PrintDocumentAdapter() {
 
     private var dokument: PdfDocument? = null
@@ -132,11 +140,11 @@ private class IzvozAdapter(
             val visina = if (velicina != null) velicina.heightMils * 72 / 1000 else 842
 
             val probni = PdfDocument()
-            val brojStrana = Crtac(probni, sirina, visina, naslovPerioda, poreklo, 0).nacrtaj(dani)
+            val brojStrana = Crtac(probni, sirina, visina, naslovPerioda, poreklo, km, 0).nacrtaj(dani)
             probni.close()
 
             val pravi = PdfDocument()
-            Crtac(pravi, sirina, visina, naslovPerioda, poreklo, brojStrana).nacrtaj(dani)
+            Crtac(pravi, sirina, visina, naslovPerioda, poreklo, km, brojStrana).nacrtaj(dani)
             dokument = pravi
 
             val info = PrintDocumentInfo.Builder(imeDokumenta + ".pdf")
@@ -187,6 +195,7 @@ private class Crtac(
     private val visina: Int,
     private val naslovPerioda: String,
     private val poreklo: Map<Long, String>,
+    private val km: Map<Long, Float>,
     private val ukupnoStrana: Int
 ) {
     private val zona: ZoneId = ZoneId.systemDefault()
@@ -201,7 +210,8 @@ private class Crtac(
     private val kolBr = 8f
     private val kolPocetak = 44f
     private val kolKraj = 104f
-    private val kolAdresa = 164f
+    private val kolKm = 164f
+    private val kolAdresa = 206f
     private val sirinaCene = 90f
 
     private val zlatna = Color.rgb(255, 196, 0)
@@ -256,6 +266,15 @@ private class Crtac(
         izradjeno = IzvozPdf.datumTekst(Instant.ofEpochMilli(sada).atZone(zona).toLocalDate()) +
             " " + vreme(sada)
     }
+
+    /** Zbir izmerenih metara; null ako nijedna vožnja nije merena. */
+    private fun metriZbir(voznje: List<Voznja>): Double? {
+        val izmerene = voznje.mapNotNull { km[it.vremeUnosa] }
+        return if (izmerene.isEmpty()) null else izmerene.sumOf { it.toDouble() }
+    }
+
+    private fun kmTekst(metri: Double): String =
+        String.format(java.util.Locale.GERMANY, "%.1f", metri / 1000.0)
 
     private fun ispuna(boja: Int): Paint {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -404,6 +423,7 @@ private class Crtac(
         platno.drawText("Br.", margina + kolBr, y + 15f, zaglavljeTabele)
         platno.drawText("Početak", margina + kolPocetak, y + 15f, zaglavljeTabele)
         platno.drawText("Kraj", margina + kolKraj, y + 15f, zaglavljeTabele)
+        platno.drawText("Km", margina + kolKm, y + 15f, zaglavljeTabele)
         platno.drawText("Adresa", margina + kolAdresa, y + 15f, zaglavljeTabele)
         platno.drawText("Cena", desno - 8f, y + 15f, zaglavljeTabeleDesno)
         y += visinaZaglavljaTabele
@@ -425,6 +445,13 @@ private class Crtac(
         platno.drawText(vreme(v.vremeUnosa), margina + kolPocetak, baza, obican)
         val kraj = v.vremeZavrsetka
         platno.drawText(if (kraj != null) vreme(kraj) else "—", margina + kolKraj, baza, obican)
+        val izmereno = km[v.vremeUnosa]
+        platno.drawText(
+            if (izmereno != null) kmTekst(izmereno.toDouble()) else "—",
+            margina + kolKm,
+            baza,
+            obican
+        )
         val dug = Dug.jeDug(v)
         val najvise = sirinaSadrzaja - kolAdresa - sirinaCene - (if (dug) 70f else 0f)
         // Iza adrese stoji ko je započeo vožnju: vozač ili dispečar.
@@ -471,6 +498,9 @@ private class Crtac(
         val oznaka = if (bezCene > 0) "ZBIR DANA  (bez cene: $bezCene)" else "ZBIR DANA"
         platno.drawText(oznaka, margina + kolPocetak, y + 19f, podebljan)
         platno.drawText(IzvozPdf.iznos(zbir), desno - 8f, y + 19f, podebljanDesno)
+        metriZbir(voznje)?.let {
+            platno.drawText("Km: " + kmTekst(it), desno - 110f, y + 19f, podebljanDesno)
+        }
         y += 26f
         val neplaceno = voznje.sumOf { Dug.dug(it) }
         if (neplaceno > 0) {
@@ -500,6 +530,9 @@ private class Crtac(
         platno.drawRoundRect(margina, y, desno, y + visinaKutije, 8f, 8f, bojaTamna)
         platno.drawText("UKUPNO", margina + 16f, y + 24f, ukupnoLabela)
         platno.drawText("Vožnji: ${sve.size}", margina + 16f, y + 44f, ukupnoBelo)
+        metriZbir(sve)?.let {
+            platno.drawText("Kilometri: " + kmTekst(it) + " km", margina + 170f, y + 44f, ukupnoBelo)
+        }
         platno.drawText(IzvozPdf.iznos(ukupno), desno - 16f, y + 38f, ukupnoIznos)
         var linija = 0
         if (bezCene > 0) {
@@ -528,7 +561,8 @@ private class Crtac(
         fun zaglavljePregleda() {
             platno.drawRect(margina, y, desno, y + visinaZaglavljaTabele, bojaTamna)
             platno.drawText("PREGLED PO SMENAMA", margina + kolBr, y + 15f, zaglavljeTabele)
-            platno.drawText("Vožnji", desno - 130f, y + 15f, zaglavljeTabeleDesno)
+            platno.drawText("Vožnji", desno - 150f, y + 15f, zaglavljeTabeleDesno)
+            platno.drawText("Km", desno - 95f, y + 15f, zaglavljeTabeleDesno)
             platno.drawText("Ukupno", desno - 8f, y + 15f, zaglavljeTabeleDesno)
             y += visinaZaglavljaTabele
         }
@@ -545,7 +579,13 @@ private class Crtac(
             if (i % 2 == 1) platno.drawRect(margina, y, desno, y + visinaReda, bojaSiva)
             platno.drawRect(margina, y + visinaReda - 0.5f, desno, y + visinaReda, bojaLinija)
             platno.drawText(IzvozPdf.naslovSmene(dan), margina + kolBr, y + 14f, obican)
-            platno.drawText(dan.voznje.size.toString(), desno - 130f, y + 14f, obicanDesno)
+            platno.drawText(dan.voznje.size.toString(), desno - 150f, y + 14f, obicanDesno)
+            platno.drawText(
+                metriZbir(dan.voznje)?.let { kmTekst(it) } ?: "—",
+                desno - 95f,
+                y + 14f,
+                obicanDesno
+            )
             platno.drawText(
                 IzvozPdf.iznos(dan.voznje.sumOf { Dug.iznos(it) }),
                 desno - 8f,
