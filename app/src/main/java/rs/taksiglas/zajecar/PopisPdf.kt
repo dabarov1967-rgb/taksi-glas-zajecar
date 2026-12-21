@@ -32,7 +32,8 @@ object PopisPdf {
         datum: LocalDate,
         podaci: PopisPodaci,
         obracun: PopisObracun,
-        smena: Int? = null
+        smena: Int? = null,
+        kmVoznje: Double = 0.0
     ) {
         val upravljac = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
         val atributi = PrintAttributes.Builder()
@@ -40,7 +41,7 @@ object PopisPdf {
             .build()
         upravljac.print(
             imeDokumenta,
-            PopisAdapter(imeDokumenta, datum, podaci, obracun, smena),
+            PopisAdapter(imeDokumenta, datum, podaci, obracun, smena, kmVoznje),
             atributi
         )
     }
@@ -51,7 +52,8 @@ private class PopisAdapter(
     private val datum: LocalDate,
     private val podaci: PopisPodaci,
     private val obracun: PopisObracun,
-    private val smena: Int?
+    private val smena: Int?,
+    private val kmVoznje: Double
 ) : PrintDocumentAdapter() {
 
     private var dokument: PdfDocument? = null
@@ -77,7 +79,7 @@ private class PopisAdapter(
             val visina = if (velicina != null) velicina.heightMils * 72 / 1000 else 842
 
             val doc = PdfDocument()
-            PopisCrtez(doc, sirina, visina, datum, podaci, obracun, smena).nacrtaj()
+            PopisCrtez(doc, sirina, visina, datum, podaci, obracun, smena, kmVoznje).nacrtaj()
             dokument = doc
 
             val info = PrintDocumentInfo.Builder(imeDokumenta + ".pdf")
@@ -129,7 +131,8 @@ private class PopisCrtez(
     private val datum: LocalDate,
     private val podaci: PopisPodaci,
     private val obracun: PopisObracun,
-    private val smena: Int?
+    private val smena: Int?,
+    private val kmVoznje: Double
 ) {
     private val zlatna = Color.rgb(255, 196, 0)
     private val tamna = Color.rgb(26, 26, 26)
@@ -228,7 +231,10 @@ private class PopisCrtez(
 
         red(
             platno, levo, desno, y, visinaReda,
-            "Pređeno kilometara", obracun.predjeno?.toString() ?: "", false
+            "Pređeno kilometara",
+            (obracun.predjeno?.toString() ?: "") +
+                (if (kmVoznje > 0.0) "   (po vožnjama: " + Merac.kilometri(kmVoznje) + ")" else ""),
+            false
         )
         y += visinaReda
 
