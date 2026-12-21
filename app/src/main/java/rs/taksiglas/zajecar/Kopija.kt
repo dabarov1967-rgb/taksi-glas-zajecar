@@ -121,6 +121,15 @@ object KopijaPodataka {
         }
         koren.put("placanje", placanje)
 
+        // Izmereni kilometri: vreme unosa vožnje -> metri.
+        val kilometri = JSONObject()
+        val postavkeKm =
+            context.applicationContext.getSharedPreferences("taksi_glas_km", Context.MODE_PRIVATE)
+        for ((kljuc, vrednost) in postavkeKm.all) {
+            if (vrednost is Float) kilometri.put(kljuc, vrednost.toDouble())
+        }
+        koren.put("kilometri", kilometri)
+
         return koren.toString(1)
     }
 
@@ -241,6 +250,21 @@ object KopijaPodataka {
                     if (!postavke.contains(kljuc)) {
                         izmena.putString(kljuc, popis.getString(kljuc))
                         popisaDodato++
+                    }
+                }
+                izmena.commit()
+            }
+
+            val kilometri = koren.optJSONObject("kilometri")
+            if (kilometri != null) {
+                val postavke = context.applicationContext
+                    .getSharedPreferences("taksi_glas_km", Context.MODE_PRIVATE)
+                val izmena = postavke.edit()
+                val kljucevi = kilometri.keys()
+                while (kljucevi.hasNext()) {
+                    val kljuc = kljucevi.next()
+                    if (!postavke.contains(kljuc)) {
+                        izmena.putFloat(kljuc, kilometri.getDouble(kljuc).toFloat())
                     }
                 }
                 izmena.commit()
