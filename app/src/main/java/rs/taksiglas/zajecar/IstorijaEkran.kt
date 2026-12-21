@@ -59,6 +59,7 @@ private enum class PodEkran { NISTA, STATISTIKA, KOPIJA }
 @Composable
 fun IstorijaEkran(
     dani: List<SmenaPregled>,
+    kmPoDanu: Map<String, Double> = emptyMap(),
     izabraniDan: String?,
     voznje: List<Voznja>,
     naNazad: () -> Unit,
@@ -208,6 +209,14 @@ private fun IstorijaSadrzaj(
                                     fontSize = 18.sp,
                                     color = ZLATNA_BOJA
                                 )
+                                val kmDana = kmPoDanu[dan.oznaka]
+                                if (kmDana != null && kmDana > 0.0) {
+                                    Text(
+                                        text = "Pređeno: ${Merac.kilometri(kmDana)} km",
+                                        fontSize = 18.sp,
+                                        color = ZLATNA_BOJA
+                                    )
+                                }
                             }
                             // Katanac na kraju reda: zaključan dan se otključava PIN-om,
                             // otključan dan se zaključava dodirom, dan u toku nema zaključavanje.
@@ -249,6 +258,14 @@ private fun IstorijaSadrzaj(
                 fontSize = 20.sp,
                 color = ZLATNA_BOJA
             )
+            val kmDana = Merac.zbirMetara(androidx.compose.ui.platform.LocalContext.current, voznje)
+            if (kmDana > 0.0) {
+                Text(
+                    text = "Pređeno: ${Merac.kilometri(kmDana)} km",
+                    fontSize = 20.sp,
+                    color = ZLATNA_BOJA
+                )
+            }
             val neplacenoDana = voznje.sumOf { Dug.dug(it) }
             if (neplacenoDana > 0) {
                 Text(
