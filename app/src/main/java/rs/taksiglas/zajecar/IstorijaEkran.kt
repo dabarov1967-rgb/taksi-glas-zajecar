@@ -86,6 +86,7 @@ fun IstorijaEkran(
     } else {
         IstorijaSadrzaj(
             dani = dani,
+            kmPoDanu = kmPoDanu,
             izabraniDan = izabraniDan,
             voznje = voznje,
             naNazad = naNazad,
@@ -106,6 +107,7 @@ fun IstorijaEkran(
 @Composable
 private fun IstorijaSadrzaj(
     dani: List<SmenaPregled>,
+    kmPoDanu: Map<String, Double>,
     izabraniDan: String?,
     voznje: List<Voznja>,
     naNazad: () -> Unit,
