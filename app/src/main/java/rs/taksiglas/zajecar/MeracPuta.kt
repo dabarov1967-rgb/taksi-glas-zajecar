@@ -99,6 +99,23 @@ object Merac {
     private fun postavke(context: Context) =
         context.applicationContext.getSharedPreferences("taksi_glas_km", Context.MODE_PRIVATE)
 
+    /** Izmereni metri jedne vožnje, ili null ako vožnja nije merena. */
+    fun metriVoznje(context: Context, vremeUnosa: Long): Float? {
+        val m = postavke(context).getFloat("km_$vremeUnosa", -1f)
+        return if (m < 0f) null else m
+    }
+
+    /** Zbir izmerenih metara; vožnje bez merenja se ne računaju. */
+    fun zbirMetara(context: Context, voznje: List<Voznja>): Double {
+        val p = postavke(context)
+        var zbir = 0.0
+        for (v in voznje) {
+            val m = p.getFloat("km_${v.vremeUnosa}", -1f)
+            if (m >= 0f) zbir += m
+        }
+        return zbir
+    }
+
     /**
      * Poziva se posle svake promene vožnji: nova adresa pokreće merenje (ili čekanje putnika),
      * a upisana cena ga zaustavlja i čuva kilometre.
