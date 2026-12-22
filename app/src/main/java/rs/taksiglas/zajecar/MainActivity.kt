@@ -2153,7 +2153,7 @@ private fun Ekran(
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 20.dp)
+                .padding(end = 16.dp, bottom = 84.dp)
                 .size(52.dp)
                 .clip(CircleShape)
                 .background(ZLATNA.copy(alpha = 0.92f))
