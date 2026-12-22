@@ -1971,6 +1971,9 @@ private fun Ekran(
             )
         }
 
+        // Ulica u kojoj se trenutno nalaziš (iz GPS-a), ispod slike, iznad smena i mikrofona.
+        UlicaBoks()
+
         // Status: prsten u boji stanja sa mikrofonom, levo smena 1, desno smena 2.
         Row(
             modifier = Modifier
