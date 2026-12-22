@@ -69,6 +69,7 @@ class SpeechController(
         if (!aktivan) return
         aktivan = false
         izDugmetaSledeca = false
+        slusaPoDugmetu = false
         handler.removeCallbacksAndMessages(null)
         zaustaviZvuk()
         recognizer?.destroy()
@@ -123,6 +124,7 @@ class SpeechController(
     fun pauziraj() {
         pauzirano = true
         izDugmetaSledeca = false
+        slusaPoDugmetu = false
         handler.removeCallbacksAndMessages(null)
         zaustaviZvuk()
         try {
@@ -191,6 +193,7 @@ class SpeechController(
     private fun slusaj() {
         if (!aktivan || pauzirano) return
         sesijaIzDugmeta = izDugmetaSledeca
+        slusaPoDugmetu = sesijaIzDugmeta
         izDugmetaSledeca = false
         try {
             zaustaviZvuk()
@@ -235,6 +238,7 @@ class SpeechController(
     }
 
     private fun zaustaviZbogGreske(novoStanje: Stanje) {
+        slusaPoDugmetu = false
         handler.post {
             aktivan = false
             handler.removeCallbacksAndMessages(null)
@@ -278,6 +282,7 @@ class SpeechController(
 
     override fun onError(error: Int) {
         zaustaviZvuk()
+        slusaPoDugmetu = false
         if (!aktivan || pauzirano) return
         if (!stalno && error == SpeechRecognizer.ERROR_CLIENT) {
             naStanje(Stanje.MIRUJE)
@@ -313,6 +318,7 @@ class SpeechController(
 
     override fun onResults(results: Bundle?) {
         zaustaviZvuk()
+        slusaPoDugmetu = false
         if (!aktivan) return
         val lista = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
         val pouzdanosti = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
@@ -341,6 +347,13 @@ class SpeechController(
     override fun onEvent(eventType: Int, params: Bundle?) {}
 
     companion object {
+        /**
+         * Tačno dok traje slušanje pokrenuto dugmetom (VOZAČ START, DISPEČAR START, CENA).
+         * Tada se ulica ne izgovara, da ne prekine vozača dok govori adresu.
+         */
+        @Volatile
+        var slusaPoDugmetu = false
+
         fun offlineServisPostoji(context: Context): Boolean {
             return try {
                 SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
