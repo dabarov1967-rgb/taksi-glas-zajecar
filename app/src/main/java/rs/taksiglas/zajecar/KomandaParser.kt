@@ -14,6 +14,11 @@ object KomandaParser {
     private val CIFRE_I_SLOVO = Regex("^\\d+[a-z]$")
     private val SLOVO_I_CIFRE = Regex("^[a-z]-?\\d+$")
     private val JEDNO_SLOVO = Regex("^[a-z]$")
+    /** Kućni broj sa kosom crtom, npr. 56/3 ili 25/2a. */
+    private val BROJ_SA_KOSOM = Regex("^\\d+/\\d+[a-z]?$")
+    /** Izgovorena kosa crta između dva broja: "56 kroz 3", "25 kosa crta 2", "12 slash 4". */
+    private val IZGOVORENA_KOSA =
+        Regex("(?<=\\d)\\s+(?:kroz|kosa\\s+crta|kosu\\s+crtu|slash)\\s+(?=\\d)", RegexOption.IGNORE_CASE)
 
     /** Prva reč komande za novu vožnju: "nova adresa ..." ili "nova vožnja ...". */
     private val PRVE_RECI_NOVE_VOZNJE = setOf("nova", "novu")
@@ -33,7 +38,8 @@ object KomandaParser {
     fun pripremi(tekst: String): String {
         val latinica = TekstLatinica.izCirilice(tekst)
         val ociscen = TekstLatinica.ocisti(latinica)
-        return BrojeviRecima.zameniBrojeveRecima(ociscen)
+        val brojevi = BrojeviRecima.zameniBrojeveRecima(ociscen)
+        return brojevi.replace(IZGOVORENA_KOSA, "/")
     }
 
     fun razumi(tekst: String): Komanda {
@@ -100,6 +106,7 @@ object KomandaParser {
         val prethodna = mala[mala.size - 2]
         val krajJeKucniBroj =
             SAMO_CIFRE.matches(poslednja) ||
+                BROJ_SA_KOSOM.matches(poslednja) ||
                 CIFRE_I_SLOVO.matches(poslednja) ||
                 SLOVO_I_CIFRE.matches(poslednja) ||
                 poslednja == "bb" ||
@@ -125,7 +132,8 @@ object KomandaParser {
         // Reč "broj" ispred kućnog broja se izbacuje.
         val bezBroj = bezUlice.filterIndexed { i, rec ->
             val jeBroj = TekstLatinica.bezDijakritika(rec) == "broj"
-            val slediCifra = i + 1 < bezUlice.size && SAMO_CIFRE.matches(bezUlice[i + 1])
+            val slediCifra = i + 1 < bezUlice.size &&
+                (SAMO_CIFRE.matches(bezUlice[i + 1]) || BROJ_SA_KOSOM.matches(bezUlice[i + 1].lowercase()))
             !(jeBroj && slediCifra)
         }
 
@@ -164,6 +172,10 @@ object KomandaParser {
                 }
                 mala == "bb" && poslednja -> {
                     izlaz.add("BB")
+                    i++
+                }
+                BROJ_SA_KOSOM.matches(mala) -> {
+                    izlaz.add(mala.uppercase())
                     i++
                 }
                 SAMO_CIFRE.matches(rec) -> {
