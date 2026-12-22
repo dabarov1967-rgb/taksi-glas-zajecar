@@ -1681,24 +1681,28 @@ private fun SweetVrh(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    SweetKrug(
-                        ikona = EkIkonaTip.MIK,
-                        naslov = "VOZAČ\nSTART",
-                        broj = brojVozac,
-                        plava = false,
-                        aktivno = porekloAktivne == "V",
-                        naKlik = naVoznju,
-                        modifier = Modifier.weight(1f)
-                    )
-                    SweetKrug(
-                        ikona = EkIkonaTip.NAV,
-                        naslov = "DISPEČAR\nSTART",
-                        broj = brojDispecar,
-                        plava = true,
-                        aktivno = porekloAktivne == "D",
-                        naKlik = naPoPutnika,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        SweetKrug(
+                            ikona = EkIkonaTip.MIK,
+                            naslov = "VOZAČ\nSTART",
+                            broj = brojVozac,
+                            plava = false,
+                            aktivno = porekloAktivne == "V",
+                            naKlik = naVoznju,
+                            modifier = Modifier.fillMaxWidth(0.75f)
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        SweetKrug(
+                            ikona = EkIkonaTip.NAV,
+                            naslov = "DISPEČAR\nSTART",
+                            broj = brojDispecar,
+                            plava = true,
+                            aktivno = porekloAktivne == "D",
+                            naKlik = naPoPutnika,
+                            modifier = Modifier.fillMaxWidth(0.75f)
+                        )
+                    }
                 }
             }
         }
@@ -1740,7 +1744,7 @@ private fun SweetKrug(
     Box(
         modifier = modifier
             .aspectRatio(1f)
-            .shadow(22.dp, CircleShape, ambientColor = srednja, spotColor = srednja)
+            .shadow(16.dp, CircleShape, ambientColor = srednja, spotColor = srednja)
             .clip(CircleShape)
             .background(Brush.linearGradient(listOf(svetla, srednja, tamna)))
             .border(3.dp, rub, CircleShape)
@@ -1748,18 +1752,18 @@ private fun SweetKrug(
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            EkIkona(ikona, tekst, 30.dp)
+            EkIkona(ikona, tekst, 22.dp)
             Text(
                 text = broj.toString(),
-                fontSize = 38.sp,
+                fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = tekst,
                 maxLines = 1
             )
             Text(
                 text = naslov,
-                fontSize = 16.sp,
-                lineHeight = 17.sp,
+                fontSize = 12.sp,
+                lineHeight = 13.sp,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
                 color = tekst,
