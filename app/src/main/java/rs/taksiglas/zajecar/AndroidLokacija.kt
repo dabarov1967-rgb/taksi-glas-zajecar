@@ -62,6 +62,14 @@ class AndroidLokacija(context: Context) : LokacijaIzvor {
         }
     }
 
+    /**
+     * Naziv ulice (sa kućnim brojem ako ga ima) za već poznatu lokaciju.
+     * Vraća null kad adresa ne može da se odredi. Odgovor stiže na glavnoj niti.
+     */
+    fun ulicaZa(lokacija: Location, povratno: (String?) -> Unit) {
+        adresaZa(lokacija) { mesto -> glavna.post { povratno(mesto.adresa) } }
+    }
+
     private fun imaTacnuDozvolu(): Boolean =
         ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
@@ -114,7 +122,7 @@ class AndroidLokacija(context: Context) : LokacijaIzvor {
             try {
                 upravnik.getLastKnownLocation(dobavljac)?.let { kandidati.add(it) }
             } catch (e: Exception) {
-                // Nema dozvole za taj dobavljač ili nije dostupan.
+                // Nema dozvole za tog dobavljača ili nije dostupan.
             }
         }
         val sada = SystemClock.elapsedRealtimeNanos()
