@@ -49,6 +49,7 @@ class AndroidGovor(
         tts = TextToSpeech(context.applicationContext) { status ->
             glavna.post { naInicijalizaciju(status) }
         }
+        TrenutnaUlica.govor = this
     }
 
     override fun reci(tekst: String) {
@@ -64,6 +65,7 @@ class AndroidGovor(
     }
 
     fun ugasi() {
+        if (TrenutnaUlica.govor === this) TrenutnaUlica.govor = null
         glavna.removeCallbacksAndMessages(null)
         tts?.stop()
         tts?.shutdown()
