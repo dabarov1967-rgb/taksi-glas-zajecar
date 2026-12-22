@@ -24,8 +24,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Izgledi glavnog ekrana. Za sada postoji jedan; novi se dodaju u ovaj spisak. */
+/** Izgledi glavnog ekrana. Novi se dodaju u ovaj spisak. */
 enum class IzgledEkrana(val kljuc: String, val naziv: String, val opis: String) {
+    SWEET(
+        "sweet",
+        "Taksi Sweet",
+        "Slika taksija i grada, logo i sjajni krugovi VOZAČ START i DISPEČAR START."
+    ),
     KLASICAN(
         "klasican",
         "Klasičan",
@@ -39,7 +44,7 @@ object IzgledPostavka {
 
     fun ucitaj(postavke: SharedPreferences): IzgledEkrana {
         val sacuvan = postavke.getString(KLJUC, null)
-        return IzgledEkrana.values().firstOrNull { it.kljuc == sacuvan } ?: IzgledEkrana.KLASICAN
+        return IzgledEkrana.values().firstOrNull { it.kljuc == sacuvan } ?: IzgledEkrana.SWEET
     }
 
     fun sacuvaj(postavke: SharedPreferences, izgled: IzgledEkrana) {
