@@ -249,7 +249,8 @@ class AndroidGovor(
         brojac++
         // Tačka odmah posle broja ("Evropska 2.") glas čita kao redni broj ("drugi").
         // Zato se tačka posle cifre menja zarezom, pa glas kaže običan broj ("dva").
-        val zaGovor = TACKA_POSLE_BROJA.replace(tekst, "\$1,")
+        // Kosa crta u kućnom broju (34/12, 25/2a) se izgovara kao "kroz", ne kao razlomak.
+        val zaGovor = KOSA_U_BROJU.replace(TACKA_POSLE_BROJA.replace(tekst, "\$1,"), " kroz ")
         val rezultat = tts?.speak(zaGovor, TextToSpeech.QUEUE_ADD, null, "g$brojac")
             ?: TextToSpeech.ERROR
         if (rezultat == TextToSpeech.ERROR) zavrsena()
@@ -277,5 +278,7 @@ class AndroidGovor(
         const val KLJUC_GLAS = "glas_govora"
         const val KLJUC_BRZINA = "brzina_govora"
         val TACKA_POSLE_BROJA = Regex("(\\d)\\.(?=\\s|\$)")
+        /** Kosa crta posle cifre, ispred cifre ili slova: 34/12, 25/2a, 25/a. */
+        val KOSA_U_BROJU = Regex("(?<=\\d)/(?=[\\p{L}\\p{N}])")
     }
 }
