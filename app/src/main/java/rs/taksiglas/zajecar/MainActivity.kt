@@ -63,6 +63,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1779,11 +1781,14 @@ private fun Ekran(
         null
     }
 
+    val skrol = rememberScrollState()
+    val korutina = rememberCoroutineScope()
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(CRNA)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(skrol)
             .padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -2142,6 +2147,27 @@ private fun Ekran(
             tekst = "Aplikaciju napravili Zoran Marić & Claude",
             modifier = Modifier.padding(top = 10.dp, bottom = 8.dp)
         )
+    }
+    // Malo dugme "na vrh": pojavi se kad se spusti niže i odmah vraća na početak, ništa ne briše.
+    if (skrol.value > 800) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = 20.dp)
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(ZLATNA.copy(alpha = 0.92f))
+                .clickable { korutina.launch { skrol.scrollTo(0) } },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "▲",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = CRNA
+            )
+        }
+    }
     }
 }
 
