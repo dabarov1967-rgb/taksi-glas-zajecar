@@ -1,8 +1,15 @@
 package rs.taksiglas.zajecar
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,19 +31,27 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 
 /**
- * Naziv ulice u kojoj se vozač trenutno nalazi. Uzima se iz GPS-a svakih pet sekundi,
- * samo dok je glavni ekran na vidiku. Kućni broj se ne prikazuje.
- * Ulica se izgovara naglas čim se prvi put sazna i svaki put kad se promeni.
+ * Naziv ulice u kojoj se vozač trenutno nalazi. Dok je glavni ekran na vidiku, GPS šalje
+ * položaj na svake sekunde, a ulica se traži tek kad se vozač pomeri više od 15 metara.
+ * Kućni broj se ne prikazuje. Ulica se izgovara naglas čim se prvi put sazna i svaki put
+ * kad se promeni.
  */
 object TrenutnaUlica {
-    private const val RAZMAK_MS = 5_000L
-
-    // Ulica se briše sa ekrana tek posle minut bez očitavanja (12 puta po pet sekundi).
-    private const val NEUSPEHA_DO_BRISANJA = 12
+    private const val RAZMAK_GPS_MS = 1_000L
+    private const val RAZMAK_MREZA_MS = 5_000L
+    private const val MIN_POMERAJ_M = 15f
+    private const val MAX_GRESKA_M = 100f
+    private const val PONOVO_POSLE_NEUSPEHA_MS = 5_000L
+    private const val MREZA_POSLE_BEZ_GPS_MS = 20_000L
+    private const val GPS_IMA_PREDNOST_MS = 10_000L
+    private const val BEZ_SIGNALA_DO_BRISANJA_MS = 60_000L
+    private const val PROVERA_MS = 5_000L
+    private const val MAX_STAROST_POZNATE_NS = 60_000_000_000L
 
     var naziv by mutableStateOf("")
         private set
@@ -48,60 +63,201 @@ object TrenutnaUlica {
     private var poslednjaIzgovorena = ""
 
     private val glavna = Handler(Looper.getMainLooper())
-    private var izvor: LokacijaIzvor? = null
+    private var aplikacija: Context? = null
+    private var upravnik: LocationManager? = null
+    private var izvor: AndroidLokacija? = null
     private var radi = false
-    private var upit = false
-    private var neuspeha = 0
+    private var registrovan = false
+    private var mrezaDodata = false
+    private var geokodiranjeUToku = false
+    private var poslednjaGeokodirana: Location? = null
+    private var poslednjiPokusajMs = 0L
+    private var poslednjiPokusajNeuspeo = false
+    private var poslednjiFixMs = 0L
+    private var poslednjiGpsMs = 0L
 
-    private val petlja = object : Runnable {
+    private val slusalac = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+            naLokaciji(location)
+        }
+
+        override fun onProviderEnabled(provider: String) {}
+
+        override fun onProviderDisabled(provider: String) {}
+
+        @Deprecated("Deprecated in Java")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+    }
+
+    /** Na svakih pet sekundi: briše staru ulicu bez signala i dopunjuje praćenje ako treba. */
+    private val provera = object : Runnable {
         override fun run() {
             if (!radi) return
-            osvezi()
-            glavna.postDelayed(this, RAZMAK_MS)
+            val sada = SystemClock.elapsedRealtime()
+            if (!registrovan) {
+                registruj()
+            } else if (!mrezaDodata && sada - poslednjiFixMs > MREZA_POSLE_BEZ_GPS_MS) {
+                dodajMrezu()
+            }
+            if (naziv.isNotEmpty() && sada - poslednjiFixMs > BEZ_SIGNALA_DO_BRISANJA_MS) {
+                naziv = ""
+            }
+            glavna.postDelayed(this, PROVERA_MS)
         }
     }
 
     fun pocni(context: Context) {
         if (radi) return
-        izvor = AndroidLokacija(context.applicationContext)
+        val app = context.applicationContext
+        val u = app.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
+        aplikacija = app
+        upravnik = u
+        izvor = AndroidLokacija(app)
         radi = true
-        glavna.post(petlja)
+        registrovan = false
+        mrezaDodata = false
+        geokodiranjeUToku = false
+        poslednjaGeokodirana = null
+        poslednjiPokusajNeuspeo = false
+        poslednjiFixMs = SystemClock.elapsedRealtime()
+        poslednjiGpsMs = 0L
+        registruj()
+        glavna.postDelayed(provera, PROVERA_MS)
     }
 
     fun stani() {
         radi = false
-        glavna.removeCallbacks(petlja)
+        glavna.removeCallbacks(provera)
+        try {
+            upravnik?.removeUpdates(slusalac)
+        } catch (e: Exception) {
+            // Nema šta da se ukloni.
+        }
+        registrovan = false
+        mrezaDodata = false
+        geokodiranjeUToku = false
     }
 
-    private fun osvezi() {
-        if (upit) return
-        val i = izvor ?: return
-        upit = true
+    private fun imaTacnuDozvolu(app: Context): Boolean =
+        ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun imaGrubuDozvolu(app: Context): Boolean =
+        ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /** Uključuje praćenje: GPS ako može, inače mrežna lokacija. Odmah koristi svež poznat položaj. */
+    private fun registruj() {
+        if (registrovan) return
+        val u = upravnik ?: return
+        val app = aplikacija ?: return
+        val tacna = imaTacnuDozvolu(app)
+        val gruba = imaGrubuDozvolu(app)
         try {
-            i.zatrazi { mesto ->
-                upit = false
-                val ulica = mesto?.adresa?.let { bezKucnogBroja(it) }
-                if (!ulica.isNullOrEmpty()) {
-                    naziv = ulica
-                    neuspeha = 0
-                    izgovoriAkoSeMenja(ulica)
-                } else {
-                    neuspeha++
-                    if (neuspeha >= NEUSPEHA_DO_BRISANJA) naziv = ""
+            if (tacna && u.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                u.requestLocationUpdates(
+                    LocationManager.GPS_PROVIDER, RAZMAK_GPS_MS, 0f, slusalac, Looper.getMainLooper()
+                )
+                registrovan = true
+            } else if ((tacna || gruba) && u.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                u.requestLocationUpdates(
+                    LocationManager.NETWORK_PROVIDER, RAZMAK_MREZA_MS, 0f, slusalac, Looper.getMainLooper()
+                )
+                registrovan = true
+                mrezaDodata = true
+            }
+            if (registrovan) poznataLokacija(u)?.let { naLokaciji(it) }
+        } catch (e: Exception) {
+            registrovan = false
+        }
+    }
+
+    /** Kad GPS dugo nema signal (na primer u zgradi), uključuje i mrežnu lokaciju. */
+    private fun dodajMrezu() {
+        val u = upravnik ?: return
+        val app = aplikacija ?: return
+        mrezaDodata = true
+        try {
+            if ((imaTacnuDozvolu(app) || imaGrubuDozvolu(app)) &&
+                u.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+            ) {
+                u.requestLocationUpdates(
+                    LocationManager.NETWORK_PROVIDER, RAZMAK_MREZA_MS, 0f, slusalac, Looper.getMainLooper()
+                )
+            }
+        } catch (e: Exception) {
+            // Mrežna lokacija nije dostupna, ostaje samo GPS.
+        }
+    }
+
+    /** Najpreciznija poznata lokacija mlađa od minut, ili null. */
+    private fun poznataLokacija(u: LocationManager): Location? {
+        val sada = SystemClock.elapsedRealtimeNanos()
+        val kandidati = ArrayList<Location>()
+        for (dobavljac in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+            try {
+                u.getLastKnownLocation(dobavljac)?.let { kandidati.add(it) }
+            } catch (e: Exception) {
+                // Nema dozvole za tog dobavljača ili nije dostupan.
+            }
+        }
+        return kandidati
+            .filter { sada - it.elapsedRealtimeNanos <= MAX_STAROST_POZNATE_NS }
+            .minByOrNull { if (it.hasAccuracy()) it.accuracy else Float.MAX_VALUE }
+    }
+
+    /** Svaki novi položaj: ulica se traži samo ako se vozač pomerio dovoljno (ili prethodno nije uspelo). */
+    private fun naLokaciji(location: Location) {
+        if (!radi) return
+        val sada = SystemClock.elapsedRealtime()
+        if (location.provider == LocationManager.GPS_PROVIDER) {
+            poslednjiGpsMs = sada
+        } else if (sada - poslednjiGpsMs < GPS_IMA_PREDNOST_MS) {
+            return
+        }
+        if (!location.hasAccuracy() || location.accuracy > MAX_GRESKA_M) return
+        poslednjiFixMs = sada
+        if (geokodiranjeUToku) return
+
+        val pre = poslednjaGeokodirana
+        val pomereno = pre == null || pre.distanceTo(location) >= MIN_POMERAJ_M
+        val ponovo = poslednjiPokusajNeuspeo && sada - poslednjiPokusajMs >= PONOVO_POSLE_NEUSPEHA_MS
+        if (!pomereno && !ponovo) return
+
+        val i = izvor ?: return
+        geokodiranjeUToku = true
+        poslednjiPokusajMs = sada
+        try {
+            i.ulicaZa(location) { adresa ->
+                geokodiranjeUToku = false
+                if (radi) {
+                    val ulica = adresa?.let { bezKucnogBroja(it) }
+                    if (!ulica.isNullOrEmpty()) {
+                        poslednjaGeokodirana = location
+                        poslednjiPokusajNeuspeo = false
+                        naziv = ulica
+                        izgovoriAkoSeMenja(ulica)
+                    } else {
+                        poslednjiPokusajNeuspeo = true
+                    }
                 }
             }
         } catch (e: Exception) {
-            upit = false
+            geokodiranjeUToku = false
         }
     }
 
     /**
      * Izgovara ulicu ako nije ista kao poslednja izgovorena. Dok vozač govori adresu posle
-     * pritiska na dugme, izgovaranje se odlaže i pokušava ponovo pri sledećem očitavanju.
+     * pritiska na dugme, izgovaranje se odlaže i pokušava ponovo pri sledećem pomeranju.
      */
     private fun izgovoriAkoSeMenja(ulica: String) {
         if (ulica == poslednjaIzgovorena) return
-        if (SpeechController.slusaPoDugmetu) return
+        if (SpeechController.slusaPoDugmetu) {
+            // Pokušaće ponovo čim se vozač pomeri ili posle sledeće provere.
+            poslednjaGeokodirana = null
+            return
+        }
         val g = govor ?: return
         poslednjaIzgovorena = ulica
         g.reci(ulica)
