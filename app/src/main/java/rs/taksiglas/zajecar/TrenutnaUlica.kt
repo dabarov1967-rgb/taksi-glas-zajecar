@@ -28,15 +28,24 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 
 /**
- * Naziv ulice u kojoj se vozač trenutno nalazi. Uzima se iz GPS-a svakih desetak sekundi,
+ * Naziv ulice u kojoj se vozač trenutno nalazi. Uzima se iz GPS-a svakih pet sekundi,
  * samo dok je glavni ekran na vidiku. Kućni broj se ne prikazuje.
+ * Ulica se izgovara naglas čim se prvi put sazna i svaki put kad se promeni.
  */
 object TrenutnaUlica {
-    private const val RAZMAK_MS = 10_000L
-    private const val NEUSPEHA_DO_BRISANJA = 6
+    private const val RAZMAK_MS = 5_000L
+
+    // Ulica se briše sa ekrana tek posle minut bez očitavanja (12 puta po pet sekundi).
+    private const val NEUSPEHA_DO_BRISANJA = 12
 
     var naziv by mutableStateOf("")
         private set
+
+    /** Govor kojim se ulica izgovara. Postavlja ga AndroidGovor kad se napravi. */
+    @Volatile
+    var govor: Govor? = null
+
+    private var poslednjaIzgovorena = ""
 
     private val glavna = Handler(Looper.getMainLooper())
     private var izvor: LokacijaIzvor? = null
@@ -75,6 +84,7 @@ object TrenutnaUlica {
                 if (!ulica.isNullOrEmpty()) {
                     naziv = ulica
                     neuspeha = 0
+                    izgovoriAkoSeMenja(ulica)
                 } else {
                     neuspeha++
                     if (neuspeha >= NEUSPEHA_DO_BRISANJA) naziv = ""
@@ -83,6 +93,18 @@ object TrenutnaUlica {
         } catch (e: Exception) {
             upit = false
         }
+    }
+
+    /**
+     * Izgovara ulicu ako nije ista kao poslednja izgovorena. Dok vozač govori adresu posle
+     * pritiska na dugme, izgovaranje se odlaže i pokušava ponovo pri sledećem očitavanju.
+     */
+    private fun izgovoriAkoSeMenja(ulica: String) {
+        if (ulica == poslednjaIzgovorena) return
+        if (SpeechController.slusaPoDugmetu) return
+        val g = govor ?: return
+        poslednjaIzgovorena = ulica
+        g.reci(ulica)
     }
 
     private fun bezKucnogBroja(adresa: String): String =
