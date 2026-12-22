@@ -12,8 +12,10 @@ object TekstLatinica {
     )
 
     private val TACKA_HILJADA = Regex("(?<=\\d)\\.(?=\\d{3}(?!\\d))")
-    private val SVE_OSIM_SLOVA_I_BROJEVA = Regex("[^\\p{L}\\p{N}\\s-]")
+    private val SVE_OSIM_SLOVA_I_BROJEVA = Regex("[^\\p{L}\\p{N}\\s\\u0001-]")
     private val VISE_RAZMAKA = Regex("\\s+")
+    private val KOSA_IZMEDJU_BROJEVA = Regex("(?<=\\d)\\s*/\\s*(?=\\d)")
+    private const val KOSA_OZNAKA = "\u0001"
 
     /** Pretvara ćirilicu u latinicu. Latinica i cifre ostaju iste. */
     fun izCirilice(tekst: String): String {
@@ -33,9 +35,12 @@ object TekstLatinica {
 
     /** Uklanja interpunkciju i višak razmaka. Tačka u broju poput 1.500 postaje 1500. */
     fun ocisti(tekst: String): String {
+        // Kosa crta između dva broja (npr. 56/3) je deo kućnog broja i ostaje.
         return tekst
             .replace(TACKA_HILJADA, "")
+            .replace(KOSA_IZMEDJU_BROJEVA, KOSA_OZNAKA)
             .replace(SVE_OSIM_SLOVA_I_BROJEVA, " ")
+            .replace(KOSA_OZNAKA, "/")
             .replace(VISE_RAZMAKA, " ")
             .trim()
     }
