@@ -23,6 +23,19 @@ class KomandaParserTest {
     }
 
     @Test
+    fun novaAdresa_kucniBrojSaKosomCrtom() {
+        assertEquals("Kralja Petra 56/3", adresa("nova adresa kralja petra 56/3"))
+        assertEquals("Kralja Petra 25/2", adresa("kralja petra 25/2"))
+    }
+
+    @Test
+    fun novaAdresa_izgovoreniKroz() {
+        assertEquals("Kralja Petra 56/3", adresa("kralja petra pedeset šest kroz tri"))
+        assertEquals("Kralja Petra 25/2", adresa("nova adresa kralja petra 25 kroz 2"))
+        assertEquals("Kralja Petra 12/4", adresa("kralja petra dvanaest kosa crta četiri"))
+    }
+
+    @Test
     fun novaAdresa_brojCifrom() {
         assertEquals("Kralja Petra 15", adresa("nova adresa kralja petra 15"))
     }
