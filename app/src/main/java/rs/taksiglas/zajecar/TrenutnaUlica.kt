@@ -38,8 +38,8 @@ import androidx.lifecycle.LifecycleOwner
 /**
  * Naziv ulice u kojoj se vozač trenutno nalazi. Dok je glavni ekran na vidiku, GPS šalje
  * položaj na svake sekunde, a ulica se traži tek kad se vozač pomeri više od 15 metara.
- * Kućni broj se ne prikazuje. Ulica se izgovara naglas čim se prvi put sazna i svaki put
- * kad se promeni.
+ * Kućni broj se ne prikazuje. Ulica se izgovara naglas tek kad se ista ulica očita dva puta
+ * zaredom, da ne skače na raskrsnicama. Naziv u boksu se menja odmah, bez čekanja.
  */
 object TrenutnaUlica {
     private const val RAZMAK_GPS_MS = 1_000L
@@ -47,6 +47,7 @@ object TrenutnaUlica {
     private const val MIN_POMERAJ_M = 15f
     private const val MAX_GRESKA_M = 100f
     private const val PONOVO_POSLE_NEUSPEHA_MS = 5_000L
+    private const val PONOVO_RADI_POTVRDE_MS = 3_000L
     private const val MREZA_POSLE_BEZ_GPS_MS = 20_000L
     private const val GPS_IMA_PREDNOST_MS = 10_000L
     private const val BEZ_SIGNALA_DO_BRISANJA_MS = 60_000L
@@ -61,6 +62,10 @@ object TrenutnaUlica {
     var govor: Govor? = null
 
     private var poslednjaIzgovorena = ""
+
+    /** Nova ulica koja je očitana jednom i čeka još jedno isto očitavanje. */
+    private var kandidat = ""
+    private var cekaPotvrdu = false
 
     private val glavna = Handler(Looper.getMainLooper())
     private var aplikacija: Context? = null
@@ -119,6 +124,8 @@ object TrenutnaUlica {
         geokodiranjeUToku = false
         poslednjaGeokodirana = null
         poslednjiPokusajNeuspeo = false
+        kandidat = ""
+        cekaPotvrdu = false
         poslednjiFixMs = SystemClock.elapsedRealtime()
         poslednjiGpsMs = 0L
         registruj()
@@ -221,7 +228,9 @@ object TrenutnaUlica {
 
         val pre = poslednjaGeokodirana
         val pomereno = pre == null || pre.distanceTo(location) >= MIN_POMERAJ_M
-        val ponovo = poslednjiPokusajNeuspeo && sada - poslednjiPokusajMs >= PONOVO_POSLE_NEUSPEHA_MS
+        val ponovoNeuspeh = poslednjiPokusajNeuspeo && sada - poslednjiPokusajMs >= PONOVO_POSLE_NEUSPEHA_MS
+        val ponovoPotvrda = cekaPotvrdu && sada - poslednjiPokusajMs >= PONOVO_RADI_POTVRDE_MS
+        val ponovo = ponovoNeuspeh || ponovoPotvrda
         if (!pomereno && !ponovo) return
 
         val i = izvor ?: return
@@ -248,11 +257,22 @@ object TrenutnaUlica {
     }
 
     /**
-     * Izgovara ulicu ako nije ista kao poslednja izgovorena. Dok vozač govori adresu posle
-     * pritiska na dugme, izgovaranje se odlaže i pokušava ponovo pri sledećem pomeranju.
+     * Izgovara ulicu tek kad je ista ulica očitana dva puta zaredom i nije ista kao poslednja
+     * izgovorena. Prvo očitavanje nove ulice samo je pamti. Ako se vrati prethodna ulica ili
+     * stigne treća, pamćenje se menja. Dok vozač govori adresu posle pritiska na dugme,
+     * izgovaranje se odlaže i pokušava ponovo pri sledećem pomeranju.
      */
     private fun izgovoriAkoSeMenja(ulica: String) {
-        if (ulica == poslednjaIzgovorena) return
+        if (ulica == poslednjaIzgovorena) {
+            kandidat = ""
+            cekaPotvrdu = false
+            return
+        }
+        if (ulica != kandidat) {
+            kandidat = ulica
+            cekaPotvrdu = true
+            return
+        }
         if (SpeechController.slusaPoDugmetu) {
             // Pokušaće ponovo čim se vozač pomeri ili posle sledeće provere.
             poslednjaGeokodirana = null
@@ -260,6 +280,8 @@ object TrenutnaUlica {
         }
         val g = govor ?: return
         poslednjaIzgovorena = ulica
+        kandidat = ""
+        cekaPotvrdu = false
         g.reci(ulica)
     }
 
