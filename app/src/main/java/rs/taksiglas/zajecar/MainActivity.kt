@@ -71,6 +71,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -143,7 +150,7 @@ class MainActivity : ComponentActivity() {
     private var uputstvoProzor by mutableStateOf(false)
     private var podesavanjeProzor by mutableStateOf(false)
     private var izgledProzor by mutableStateOf(false)
-    private var izgled by mutableStateOf(IzgledEkrana.KLASICAN)
+    private var izgled by mutableStateOf(IzgledEkrana.SWEET)
     private var glasLista by mutableStateOf<List<GlasOpis>>(emptyList())
     private var komandeProzor by mutableStateOf(false)
     private var komandaRezim = false
@@ -1597,19 +1604,188 @@ private fun EkOkruglo(
     }
 }
 
+/** Izgled "Taksi Sweet": razmera slike pozadine (širina / visina) i boja zlatnog okvira. */
+private const val SWEET_ODNOS = 841f / 1870f
+private val SWEET_OKVIR = Color(0xFFD9A400)
+
+/** Slika iz res/drawable po imenu; ako je nema u aplikaciji vraća null pa ekran radi i bez nje. */
+@Composable
+private fun slikaIzResursa(ime: String): Painter? {
+    val kontekst = androidx.compose.ui.platform.LocalContext.current
+    val id = remember(ime) { kontekst.resources.getIdentifier(ime, "drawable", kontekst.packageName) }
+    return if (id != 0) painterResource(id) else null
+}
+
+/**
+ * Gornji deo izgleda "Taksi Sweet": slika taksija i grada preko cele širine, logo i dva velika
+ * kruga VOZAČ START i DISPEČAR START. Slika se pomera zajedno sa ekranom i na dnu se utapa u crno.
+ */
+@Composable
+private fun SweetVrh(
+    imaStart: Boolean,
+    brojVozac: Int,
+    brojDispecar: Int,
+    porekloAktivne: String?,
+    naVoznju: () -> Unit,
+    naPoPutnika: () -> Unit
+) {
+    val sirina = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val visina = (sirina / SWEET_ODNOS * 0.66f).dp
+    val pozadina = slikaIzResursa("pozadina_taksi")
+    val logo = slikaIzResursa("logo_taksi")
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(visina)
+    ) {
+        if (pozadina != null) {
+            Image(
+                painter = pozadina,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color(0x59000000),
+                        0.22f to Color.Transparent,
+                        0.62f to Color.Transparent,
+                        1f to CRNA
+                    )
+                )
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 14.dp, top = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (logo != null) {
+                Image(
+                    painter = logo,
+                    contentDescription = "Taksi Sweet",
+                    contentScale = ContentScale.FillWidth,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                EkNaslov3D(stringResource(R.string.ekran_naslov))
+            }
+            if (imaStart) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    SweetKrug(
+                        ikona = EkIkonaTip.MIK,
+                        naslov = "VOZAČ\nSTART",
+                        broj = brojVozac,
+                        plava = false,
+                        aktivno = porekloAktivne == "V",
+                        naKlik = naVoznju,
+                        modifier = Modifier.weight(1f)
+                    )
+                    SweetKrug(
+                        ikona = EkIkonaTip.NAV,
+                        naslov = "DISPEČAR\nSTART",
+                        broj = brojDispecar,
+                        plava = true,
+                        aktivno = porekloAktivne == "D",
+                        naKlik = naPoPutnika,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Veliki sjajni krug: žut (vozač) ili plav (dispečar); kad vožnja traje postaje zelen. */
+@Composable
+private fun SweetKrug(
+    ikona: EkIkonaTip,
+    naslov: String,
+    broj: Int,
+    plava: Boolean,
+    aktivno: Boolean,
+    naKlik: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val svetla = when {
+        aktivno -> Color(0xFF8CF0A8)
+        plava -> Color(0xFF6FB1FF)
+        else -> Color(0xFFFFE680)
+    }
+    val srednja = when {
+        aktivno -> Color(0xFF2FBF5B)
+        plava -> Color(0xFF1E6BFF)
+        else -> Color(0xFFFFC400)
+    }
+    val tamna = when {
+        aktivno -> Color(0xFF14833A)
+        plava -> Color(0xFF1247B8)
+        else -> Color(0xFFDE9E00)
+    }
+    val rub = when {
+        aktivno -> Color(0xFFB9F6CB)
+        plava -> Color(0xFF7DB8FF)
+        else -> Color(0xFFFFD54A)
+    }
+    val tekst = if (plava && !aktivno) Color.White else CRNA
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            .shadow(22.dp, CircleShape, ambientColor = srednja, spotColor = srednja)
+            .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(svetla, srednja, tamna)))
+            .border(3.dp, rub, CircleShape)
+            .clickable(onClick = naKlik),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            EkIkona(ikona, tekst, 30.dp)
+            Text(
+                text = broj.toString(),
+                fontSize = 38.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = tekst,
+                maxLines = 1
+            )
+            Text(
+                text = naslov,
+                fontSize = 16.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                color = tekst,
+                maxLines = 2
+            )
+        }
+    }
+}
+
 /** Manja pločica sa ikonom (UPIŠI RUČNO, CENE SELA, POPIS, ISTORIJA, KOMANDE, GLAS GOVORA). */
 @Composable
 private fun EkPlocica(
     ikona: EkIkonaTip,
     tekst: String,
     naKlik: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    zlatniOkvir: Boolean = false
 ) {
     Button(
         onClick = naKlik,
         modifier = modifier.height(60.dp),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, EK_OKVIR),
+        shape = RoundedCornerShape(if (zlatniOkvir) 30.dp else 16.dp),
+        border = BorderStroke(
+            if (zlatniOkvir) 2.dp else 1.dp,
+            if (zlatniOkvir) SWEET_OKVIR else EK_OKVIR
+        ),
         colors = ButtonDefaults.buttonColors(
             containerColor = EK_POVRSINA,
             contentColor = EK_TEKST
@@ -1783,23 +1959,17 @@ private fun Ekran(
 
     val skrol = rememberScrollState()
     val korutina = rememberCoroutineScope()
-    Box(modifier = Modifier.fillMaxSize()) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(CRNA)
-            .verticalScroll(skrol)
-            .padding(horizontal = 20.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        EkNaslov3D(stringResource(R.string.ekran_naslov))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(ZLATNA)
-        )
+    val sweet = izgled == IzgledEkrana.SWEET
+    val sadrzaj: @Composable ColumnScope.() -> Unit = {
+        if (!sweet) {
+            EkNaslov3D(stringResource(R.string.ekran_naslov))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(ZLATNA)
+            )
+        }
 
         // Status: prsten u boji stanja sa mikrofonom, levo smena 1, desno smena 2.
         Row(
@@ -1852,9 +2022,13 @@ private fun Ekran(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(if (sweet) 28.dp else 20.dp))
                 .background(EK_POVRSINA)
-                .border(1.dp, EK_OKVIR, RoundedCornerShape(20.dp))
+                .border(
+                    if (sweet) 2.dp else 1.dp,
+                    if (sweet) SWEET_OKVIR else EK_OKVIR,
+                    RoundedCornerShape(if (sweet) 28.dp else 20.dp)
+                )
                 .padding(horizontal = 8.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1963,6 +2137,7 @@ private fun Ekran(
             }
         } else if (!stalnoSlusanje) {
             when (izgled) {
+                IzgledEkrana.SWEET -> {}
                 IzgledEkrana.KLASICAN -> Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -2044,17 +2219,17 @@ private fun Ekran(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            EkPlocica(EkIkonaTip.OLOVKA, "Upiši ručno", naRucno, Modifier.weight(1f))
-            EkPlocica(EkIkonaTip.PIN, "Cene sela", naCeneSela, Modifier.weight(1f))
+            EkPlocica(EkIkonaTip.OLOVKA, "Upiši ručno", naRucno, Modifier.weight(1f), zlatniOkvir = sweet)
+            EkPlocica(EkIkonaTip.PIN, "Cene sela", naCeneSela, Modifier.weight(1f), zlatniOkvir = sweet)
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            EkPlocica(EkIkonaTip.ISPIS, "Popis", naPopis, Modifier.weight(1f))
-            EkPlocica(EkIkonaTip.SAT, "Istorija", naIstoriju, Modifier.weight(1f))
+            EkPlocica(EkIkonaTip.ISPIS, "Popis", naPopis, Modifier.weight(1f), zlatniOkvir = sweet)
+            EkPlocica(EkIkonaTip.SAT, "Istorija", naIstoriju, Modifier.weight(1f), zlatniOkvir = sweet)
         }
-        EkPlocica(EkIkonaTip.LISTA, "Podešavanje", naPodesavanje, Modifier.fillMaxWidth())
+        EkPlocica(EkIkonaTip.LISTA, "Podešavanje", naPodesavanje, Modifier.fillMaxWidth(), zlatniOkvir = sweet)
 
         MeracKartica(naUsao, naKraj)
 
@@ -2146,6 +2321,43 @@ private fun Ekran(
         PotpisJedanRed(
             tekst = "Aplikaciju napravili Zoran Marić & Claude",
             modifier = Modifier.padding(top = 10.dp, bottom = 8.dp)
+        )
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
+    if (sweet) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(CRNA)
+                .verticalScroll(skrol)
+        ) {
+            SweetVrh(
+                imaStart = imaDozvolu && !stalnoSlusanje,
+                brojVozac = brojVozac,
+                brojDispecar = brojDispecar,
+                porekloAktivne = porekloAktivne,
+                naVoznju = naVoznju,
+                naPoPutnika = naPoPutnika
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                content = sadrzaj
+            )
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(CRNA)
+                .verticalScroll(skrol)
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            content = sadrzaj
         )
     }
     // Malo dugme "na vrh": pojavi se kad se spusti niže i odmah vraća na početak, ništa ne briše.
