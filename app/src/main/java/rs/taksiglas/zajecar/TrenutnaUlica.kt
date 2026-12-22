@@ -11,10 +11,15 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -34,12 +39,15 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import kotlin.math.abs
 
 /**
  * Naziv ulice u kojoj se vozač trenutno nalazi. Dok je glavni ekran na vidiku, GPS šalje
  * položaj na svake sekunde, a ulica se traži tek kad se vozač pomeri više od 15 metara.
  * Kućni broj se ne prikazuje. Ulica se izgovara naglas tek kad se ista ulica očita dva puta
- * zaredom, da ne skače na raskrsnicama. Naziv u boksu se menja odmah, bez čekanja.
+ * zaredom, i to samo kad si skrenuo u nju (smer se promenio) ili kad već voziš pravo
+ * dovoljno dugo. Bočne ulice na raskrsnici pri vožnji pravo se ne izgovaraju. Naziv u boksu
+ * se menja odmah, bez čekanja. Dugme zvučnika gasi i pali samo izgovor ulica.
  */
 object TrenutnaUlica {
     private const val RAZMAK_GPS_MS = 1_000L
@@ -53,6 +61,11 @@ object TrenutnaUlica {
     private const val BEZ_SIGNALA_DO_BRISANJA_MS = 60_000L
     private const val PROVERA_MS = 5_000L
     private const val MAX_STAROST_POZNATE_NS = 60_000_000_000L
+    private const val PRAG_SKRETANJA_STEPENI = 35f
+    private const val PRAVO_NASTAVAK_M = 40f
+    private const val MIN_BRZINA_ZA_SMER_MS = 2f
+    private const val PODESAVANJA = "ulica_podesavanja"
+    private const val KLJUC_ZVUK = "zvuk_ulice"
 
     var naziv by mutableStateOf("")
         private set
@@ -61,11 +74,20 @@ object TrenutnaUlica {
     @Volatile
     var govor: Govor? = null
 
+    /** Tačno dok je izgovor ulica uključen (dugme zvučnika). Ne utiče na ostali govor. */
+    var zvukUkljucen by mutableStateOf(true)
+        private set
+
     private var poslednjaIzgovorena = ""
 
     /** Nova ulica koja je očitana jednom i čeka još jedno isto očitavanje. */
     private var kandidat = ""
+    private var kandidatPocetak: Location? = null
     private var cekaPotvrdu = false
+
+    /** Poslednji poznat smer kretanja (stepeni) i smer na ulici koja je poslednja izgovorena. */
+    private var trenutniSmer: Float? = null
+    private var smerUlice: Float? = null
 
     private val glavna = Handler(Looper.getMainLooper())
     private var aplikacija: Context? = null
@@ -125,7 +147,15 @@ object TrenutnaUlica {
         poslednjaGeokodirana = null
         poslednjiPokusajNeuspeo = false
         kandidat = ""
+        kandidatPocetak = null
         cekaPotvrdu = false
+        trenutniSmer = null
+        smerUlice = null
+        zvukUkljucen = try {
+            app.getSharedPreferences(PODESAVANJA, Context.MODE_PRIVATE).getBoolean(KLJUC_ZVUK, true)
+        } catch (e: Exception) {
+            true
+        }
         poslednjiFixMs = SystemClock.elapsedRealtime()
         poslednjiGpsMs = 0L
         registruj()
@@ -143,6 +173,20 @@ object TrenutnaUlica {
         registrovan = false
         mrezaDodata = false
         geokodiranjeUToku = false
+    }
+
+    /** Dugme zvučnika: uključuje ili isključuje izgovor ulica i pamti izbor. */
+    fun promeniZvuk(context: Context) {
+        zvukUkljucen = !zvukUkljucen
+        try {
+            context.applicationContext
+                .getSharedPreferences(PODESAVANJA, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KLJUC_ZVUK, zvukUkljucen)
+                .apply()
+        } catch (e: Exception) {
+            // Izbor važi dok je aplikacija otvorena, ali se ne pamti.
+        }
     }
 
     private fun imaTacnuDozvolu(app: Context): Boolean =
@@ -223,6 +267,9 @@ object TrenutnaUlica {
             return
         }
         if (!location.hasAccuracy() || location.accuracy > MAX_GRESKA_M) return
+        if (location.hasBearing() && location.hasSpeed() && location.speed >= MIN_BRZINA_ZA_SMER_MS) {
+            trenutniSmer = location.bearing
+        }
         poslednjiFixMs = sada
         if (geokodiranjeUToku) return
 
@@ -245,7 +292,7 @@ object TrenutnaUlica {
                         poslednjaGeokodirana = location
                         poslednjiPokusajNeuspeo = false
                         naziv = ulica
-                        izgovoriAkoSeMenja(ulica)
+                        izgovoriAkoSeMenja(ulica, location)
                     } else {
                         poslednjiPokusajNeuspeo = true
                     }
@@ -256,21 +303,51 @@ object TrenutnaUlica {
         }
     }
 
+    /** Razlika dva smera u stepenima, od 0 do 180. */
+    private fun razlikaSmera(a: Float, b: Float): Float {
+        val d = abs(a - b) % 360f
+        return if (d > 180f) 360f - d else d
+    }
+
+    /** Tačno ako se smer kretanja promenio dovoljno (skretanje) ili se smer ne zna. */
+    private fun skrenuo(): Boolean {
+        val a = trenutniSmer
+        val b = smerUlice
+        return a == null || b == null || razlikaSmera(a, b) >= PRAG_SKRETANJA_STEPENI
+    }
+
     /**
-     * Izgovara ulicu tek kad je ista ulica očitana dva puta zaredom i nije ista kao poslednja
-     * izgovorena. Prvo očitavanje nove ulice samo je pamti. Ako se vrati prethodna ulica ili
-     * stigne treća, pamćenje se menja. Dok vozač govori adresu posle pritiska na dugme,
-     * izgovaranje se odlaže i pokušava ponovo pri sledećem pomeranju.
+     * Izgovara ulicu tek kad je ista ulica očitana dva puta zaredom, nije ista kao poslednja
+     * izgovorena i ispunjen je jedan od uslova: skrenuo si u nju (smer se promenio) ili već
+     * voziš pravo nekoliko desetina metara po njoj. Bočne ulice pri vožnji pravo ostaju
+     * neizgovorene. Dok vozač govori adresu posle pritiska na dugme, izgovaranje se odlaže.
      */
-    private fun izgovoriAkoSeMenja(ulica: String) {
+    private fun izgovoriAkoSeMenja(ulica: String, location: Location) {
         if (ulica == poslednjaIzgovorena) {
             kandidat = ""
+            kandidatPocetak = null
             cekaPotvrdu = false
+            trenutniSmer?.let { smerUlice = it }
             return
         }
         if (ulica != kandidat) {
             kandidat = ulica
+            kandidatPocetak = location
             cekaPotvrdu = true
+            return
+        }
+        // Ista ulica očitana dva puta zaredom.
+        cekaPotvrdu = false
+        val pocetak = kandidatPocetak
+        val predjeno = if (pocetak == null) Float.MAX_VALUE else pocetak.distanceTo(location)
+        if (!skrenuo() && predjeno < PRAVO_NASTAVAK_M) return
+
+        if (!zvukUkljucen) {
+            // Bez zvuka: ulica se samo upisuje kao izgovorena, da se ne izgovori kad se zvuk upali.
+            poslednjaIzgovorena = ulica
+            smerUlice = trenutniSmer
+            kandidat = ""
+            kandidatPocetak = null
             return
         }
         if (SpeechController.slusaPoDugmetu) {
@@ -280,8 +357,9 @@ object TrenutnaUlica {
         }
         val g = govor ?: return
         poslednjaIzgovorena = ulica
+        smerUlice = trenutniSmer
         kandidat = ""
-        cekaPotvrdu = false
+        kandidatPocetak = null
         g.reci(ulica)
     }
 
@@ -289,7 +367,10 @@ object TrenutnaUlica {
         adresa.trim().replace(Regex("\\s+\\d+\\S*$"), "")
 }
 
-/** Zlatno uokvireni boks (oko 6 cm sa 6 mm) sa nazivom ulice u kojoj se nalaziš, belim slovima. */
+/**
+ * Zlatno uokvireni boks (oko 50 mm) sa nazivom ulice u kojoj se nalaziš, belim slovima, a iza
+ * njega malo dugme zvučnika koje gasi i pali samo izgovor ulica.
+ */
 @Composable
 fun UlicaBoks() {
     val context = LocalContext.current
@@ -321,23 +402,48 @@ fun UlicaBoks() {
             .padding(top = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .widthIn(max = 378.dp)
+                .widthIn(max = 359.dp)
                 .fillMaxWidth()
-                .height(38.dp)
-                .border(2.dp, Color(0xFFFFC400), RoundedCornerShape(8.dp))
-                .padding(horizontal = 8.dp),
-            contentAlignment = Alignment.Center
+                .height(38.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = TrenutnaUlica.naziv,
-                fontSize = 16.sp,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .border(2.dp, Color(0xFFFFC400), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = TrenutnaUlica.naziv,
+                    fontSize = 16.sp,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .width(38.dp)
+                    .fillMaxHeight()
+                    .border(
+                        2.dp,
+                        if (TrenutnaUlica.zvukUkljucen) Color(0xFFFFC400) else Color(0xFF888888),
+                        RoundedCornerShape(8.dp)
+                    )
+                    .clickable { TrenutnaUlica.promeniZvuk(context) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (TrenutnaUlica.zvukUkljucen) "\uD83D\uDD0A" else "\uD83D\uDD07",
+                    fontSize = 18.sp
+                )
+            }
         }
     }
 }
