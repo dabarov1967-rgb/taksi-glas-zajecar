@@ -226,6 +226,7 @@ class MainActivity : ComponentActivity() {
             upravljac = napraviUpravljac()
             voznje = upravljac?.voznje ?: emptyList()
             aktivnaSmena = upravljac?.aktivnaSmena()
+            uskladiMerenjeSmene()
         } catch (e: Exception) {
             poslednjaGreska = "Ne mogu da otvorim bazu vožnji: ${e.message}"
         }
@@ -473,6 +474,19 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    /**
+     * Merenje cele smene: teče dok je smena otvorena (i posle ponovnog pokretanja aplikacije),
+     * a staje kad se dan završi. Svaka smena ima svoje kilometre.
+     */
+    private fun uskladiMerenjeSmene() {
+        val oznaka = upravljac?.oznakaSmene
+        if (oznaka == null) {
+            if (Merac.smenaAktivna) Merac.zavrsiSmenu(applicationContext)
+        } else {
+            Merac.pocniSmenu(applicationContext, oznaka)?.let { poslednjaGreska = it }
+        }
+    }
+
     private fun napraviUpravljac(): UpravljacVoznji? {
         val s = skladiste ?: return null
         return UpravljacVoznji(
@@ -486,6 +500,7 @@ class MainActivity : ComponentActivity() {
                     cekaCenu = it.cekaCenu
                     moguPonistiti = it.mozePonistiti
                     Merac.uskladi(applicationContext, it.voznje)?.let { p -> poslednjaGreska = p }
+                    uskladiMerenjeSmene()
                 }
                 AutoKopija.zatrazi(applicationContext)
             },
@@ -1816,7 +1831,12 @@ private fun EkKarticaVoznje(
     val dug = Dug.jeDug(v)
     val crvena = Color(0xFFFF4D4D)
     val cena = v.cena?.let { "$it RSD" } ?: "cena: čeka"
-    val kilometri = Merac.tekst(kontekst, v.vremeUnosa).replace(", ", "  ·  ")
+    // Kilometri vožnje od prijave do upisa cene; dok se vožnja meri, prikazuju se uživo.
+    val metriVoznje: Double? = if (Merac.aktivan && Merac.unos == v.vremeUnosa) {
+        Merac.metri
+    } else {
+        Merac.metriVoznje(kontekst, v.vremeUnosa)?.toDouble()
+    }
     val oblik = RoundedCornerShape(18.dp)
     Column(
         modifier = Modifier
@@ -1859,7 +1879,15 @@ private fun EkKarticaVoznje(
                 fontWeight = FontWeight.Bold,
                 color = if (dug) crvena else EK_TEKST
             )
-            Text(text = "$pocetak – $kraj" + kilometri, fontSize = 13.sp, color = EK_BLEDO)
+            Text(text = "$pocetak – $kraj", fontSize = 13.sp, color = EK_BLEDO)
+            if (metriVoznje != null) {
+                Text(
+                    text = "Pređeno: ${Merac.kilometri(metriVoznje)} km" +
+                        (if (Merac.aktivan && Merac.unos == v.vremeUnosa) " (meri se)" else ""),
+                    fontSize = 13.sp,
+                    color = EK_BLEDO
+                )
+            }
             if (v.cena == null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
@@ -1951,9 +1979,13 @@ private fun Ekran(
     val brojPoslednje = voznje.maxByOrNull { it.broj }?.broj
     val kontekstEkrana = androidx.compose.ui.platform.LocalContext.current
     val (brojDispecar, brojVozac) = PorekloVoznji.brojevi(kontekstEkrana, voznje)
-    // Izmereni kilometri smene; vožnja koja se upravo meri se dodaje uživo.
-    val metriSmene = Merac.zbirMetara(kontekstEkrana, voznje) +
-        (if (Merac.aktivan && voznje.any { it.vremeUnosa == Merac.unos }) Merac.metri else 0.0)
+    // Kilometri cele smene (non-stop merenje); bez merenja smene zbir izmerenih vožnji.
+    val metriSmene = if (Merac.smenaAktivna) {
+        Merac.smenaMetri
+    } else {
+        Merac.zbirMetara(kontekstEkrana, voznje) +
+            (if (Merac.aktivan && voznje.any { it.vremeUnosa == Merac.unos }) Merac.metri else 0.0)
+    }
     // Dugme kojim je počela vožnja koja se sada meri (ili čeka putnika) je zeleno.
     val porekloAktivne = if (Merac.aktivan || Merac.ceka) {
         PorekloVoznji.poreklo(kontekstEkrana, Merac.unos)
