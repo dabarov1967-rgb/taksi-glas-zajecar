@@ -46,27 +46,43 @@ private class OdeljakUputstva(val naslov: String, val tekst: String)
 private val ODELJCI = listOf(
     OdeljakUputstva(
         "Ukratko: jedan običan dan",
-        "1. Pritisni [VOZAČ START] (putnik je već u kolima) ili [DISPEČAR START] (ideš po putnika) i reci adresu.\n2. Voziš. Telefon sam meri kilometre.\n3. Kad stigneš, pritisni [CENA] i reci koliko košta. Kad putnik plati, dodirni [NEPLAĆENO] i potvrdi.\n4. Kad završiš sve vožnje, uradi [POPIS], pa pritisni [ZAVRŠI DAN].\nSve ostalo u uputstvu je za posebne slučajeve."
+        "1. Uđi u smenu: pritisni krug sa brojem 1 ili 2 (piše „smena“). Zelen krug znači da smena radi. Smena počne i sama kad upišeš prvu vožnju.\n2. Pritisni [VOZAČ START] (putnik je već u kolima) ili [DISPEČAR START] (ideš po putnika) i reci adresu.\n3. Voziš. Telefon sam meri kilometre cele smene i svake vožnje.\n4. Kad stigneš, pritisni [CENA] i reci koliko košta. Kad putnik plati, dodirni [NEPLAĆENO] i potvrdi.\n5. Kad završiš sve vožnje, uradi [POPIS], pa pritisni [ZAVRŠI DAN].\nSve ostalo u uputstvu je za posebne slučajeve."
+    ),
+    OdeljakUputstva(
+        "Šta se vidi na početnom ekranu",
+        "Krugovi [VOZAČ START] i [DISPEČAR START]. Na svakom je broj vožnji u smeni koje su počele na tom dugmetu.\nDva manja kruga smene 1 i 2: zelen radi, crven ne radi.\nZlatni boks sa ulicom u kojoj si i dugme zvučnika (odeljak „Ulica na ekranu“).\nBrojevi „Vožnji u smeni“ i „km u smeni“.\nSpisak vožnji, svaka na svojoj kartici.\nDugmad [ZAVRŠI DAN], [NAVIGACIJA], [PONIŠTI] (vidi se samo kad ima šta da se poništi), [Upiši ručno], [Cene sela], [Popis], [Istorija] i [Podešavanje]."
+    ),
+    OdeljakUputstva(
+        "Smena 1 i smena 2",
+        "Krugovi 1 i 2 su dve smene. Zelen krug je smena koja radi, crven je ona koja ne radi.\nKad nijedna smena ne radi, pritisak na krug odmah ulazi u tu smenu. Ako druga smena radi, traži se PIN, pa se prelazi u izabranu.\nSvaka smena ima svoje vožnje, svoj popis i svoje kilometre. Kad se vratiš u smenu, nastavlja se tamo gde je stala.\nDok se vožnja meri ne može da se menja smena: aplikacija kaže „Prvo završi merenje vožnje.“\nSmena se zatvara samo kad pritisneš [ZAVRŠI DAN]."
     ),
     OdeljakUputstva(
         "Nova vožnja",
-        "Pritisni [VOZAČ START] kad putnik uđe u kola na ulici, ili [DISPEČAR START] kad ideš po putnika koga je javio dispečar. Zatim reci adresu, na primer [Durmitorska 62].\nAko aplikacija nije sigurna da je dobro čula, pita „Da li je tačno?“. Reci [da] ili [ne].\nZa selo reci [selo Vrbica 12]."
+        "Pritisni [VOZAČ START] kad putnik uđe u kola na ulici, ili [DISPEČAR START] kad ideš po putnika koga je javio dispečar. Zatim reci adresu, na primer [Durmitorska 62].\nOba dugmeta mere kilometre od trenutka kad upišeš adresu. Razlika je samo u tome na kom krugu se vožnja broji.\nAko aplikacija nije sigurna da je dobro čula, pita „Da li je tačno?“. Reci [da] ili [ne].\nZa selo reci [selo Vrbica 12]."
     ),
     OdeljakUputstva(
         "Cena",
         "Pritisni [CENA] i reci iznos, na primer [petsto].\nCena se upisuje najstarijoj vožnji koja je još nema.\nKad vožnji [selo ...] upišeš cenu, aplikacija je zapamti i sledeći put je upiše sama.\nCena plaćene vožnje je zelena, a neplaćene crvena."
     ),
     OdeljakUputstva(
+        "Kraj vožnje",
+        "Uz svaku vožnju piše vreme početka i kraja. Kraj se obično upiše sam kad upišeš cenu.\nAko vožnja ima cenu a nema kraj (selo sa zapamćenom cenom), reci [gotovo] kad stigneš i upisuje se trenutno vreme.\nVreme kraja možeš da ispraviš glasom, na primer [promeni kraj vožnje 3 na 14:30]. Vožnja ne može da traje duže od 12 sati."
+    ),
+    OdeljakUputstva(
         "Upiši ručno",
-        "Kad ne želiš glasom, pritisni [Upiši ručno]. Počni da kucaš adresu i ispod polja se pojave ulice.\nDodirni ulicu, dopiši broj kuće, pa pritisni [UPIŠI].\nAko ne izabereš ulicu sa spiska, upisaće se baš ono što si ukucao. Spisak ulica se zbog toga ne menja.\nCena nije obavezna, možeš je dodati kasnije."
+        "Kad ne želiš glasom, pritisni [Upiši ručno]. Počni da kucaš adresu i ispod polja se pojave ulice.\nDodirni ulicu, dopiši broj kuće, pa pritisni [UPIŠI].\nAko ne izabereš ulicu sa spiska, upisaće se baš ono što si ukucao. Spisak ulica se zbog toga ne menja.\nCena nije obavezna, možeš je dodati kasnije.\nIzaberi ko je započeo vožnju: [VOZAČ] ili [DISPEČAR]. To određuje na kom krugu se vožnja broji.\nMerenje kilometara: [ODMAH] meri od unosa, a [BEZ MERENJA] ne meri kilometre te vožnje. Izbor [PO PUTNIKA] sada radi isto kao [ODMAH]."
     ),
     OdeljakUputstva(
         "Kartica vožnje",
-        "Svaka vožnja u spisku ima svoju karticu. Na njoj su dugmad:\n[UPIŠI CENU]: piše se samo ako vožnja još nema cenu. Ukucaš iznos i pritisneš [UPIŠI].\n[NEPLAĆENO] i [PLAĆENO]: pogledaj odeljak „Plaćeno i neplaćeno“.\n[OBRIŠI]: briše celu vožnju. Traži PIN. Ako pogrešiš, pritisni [PONIŠTI]."
+        "Svaka vožnja u spisku ima svoju karticu: broj, adresa, cena, vreme od–do i ispod toga „Pređeno: 5,0 km“. Dok se vožnja još meri piše „(meri se)“.\nNa dnu kartice je red od tri uokvirena dugmeta, jedno pored drugog:\n[NEPLAĆENO] i [PLAĆENO]: pogledaj odeljak „Plaćeno i neplaćeno“. Na vožnji koja je plaćena stoje oznaka [PLAĆENO] i dugme [ISPRAVI].\n[OBRIŠI]: briše celu vožnju. Traži PIN. Ako pogrešiš, pritisni [PONIŠTI].\n[UPIŠI CENU]: piše se samo ako vožnja još nema cenu. Ukucaš iznos i pritisneš [UPIŠI]."
     ),
     OdeljakUputstva(
         "Kilometri (GPS)",
-        "Čim upišeš adresu, telefon počinje da broji kilometre. Lokacija (GPS) mora da bude uključena, a aplikaciji dozvoli Tačnu lokaciju.\nNa ekranu se vidi koliko si kilometara prešao.\nDispečar start (ideš po putnika): kad uđe u auto, pritisni [PUTNIK UŠAO]. Kilometri kreću od nule.\nKad upišeš cenu, merenje staje i pored cene piše kilometri, na primer „500 RSD, 5,0 km“.\nZa selo sa zapamćenom cenom cena je već tu, pa merenje staje kad pritisneš [Završi merenje] ili kad upišeš sledeću adresu.\nMeri i kad je ekran ugašen. Ako je GPS isključen, piše poruka da se kilometri ne mere, a sve ostalo radi kao i pre."
+        "Telefon meri kilometre na dva načina odjednom. Lokacija (GPS) mora da bude uključena, a aplikaciji dozvoli Tačnu lokaciju.\nKilometri smene: broj „km u smeni“ na početnom ekranu. Teče non-stop od ulaska u smenu do [ZAVRŠI DAN], i između vožnji, kad voziš prazan.\nKilometri vožnje: mere se od prijave, čim upišeš adresu, do upisa cene. Upisani su na kartici vožnje u redu „Pređeno“. Dugme PUTNIK UŠAO više ne postoji i ne treba ti.\nZa selo sa zapamćenom cenom cena je već tu, pa merenje staje kad pritisneš [Završi merenje] ili kad upišeš sledeću adresu.\nMeri i kad je ekran ugašen. Dok meri, u traci telefona piše „Merenje kilometara je uključeno“.\nGPS koji radi celu smenu dosta troši bateriju, zato je najbolje da je telefon na punjaču.\nAko Android ugasi aplikaciju, samo je ponovo otvori: smena nastavlja od sačuvanih kilometara.\nKilometri su procena iz GPS-a i obično su malo manji od kilometar-sata u kolima. U popis kilometraže upisuješ sa kilometar-sata.\nAko je GPS isključen, piše poruka da se kilometri ne mere, a sve ostalo radi kao i pre."
+    ),
+    OdeljakUputstva(
+        "Ulica na ekranu",
+        "Zlatni boks pokazuje ulicu u kojoj se nalaziš, bez kućnog broja. Menja se kako se krećeš, a ako dugo nema GPS signala, boks se isprazni. Radi dok je aplikacija otvorena na glavnom ekranu.\nAplikacija ulicu i izgovara, ali ne na svakoj raskrsnici. Izgovara je tek kad se ista ulica očita dva puta zaredom i kad si skrenuo u nju. Dok voziš pravo, bočne ulice se ne čitaju. Ako put na kome voziš pravo promeni ime, nova ulica se čita posle oko 40 metara.\nDugme zvučnika desno od boksa gasi i pali samo čitanje ulica. Kad je ugašeno, zvučnik je precrtan. Ostali govor aplikacije ostaje isti. Izbor se pamti."
     ),
     OdeljakUputstva(
         "Plaćeno i neplaćeno",
@@ -86,7 +102,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Završi dan",
-        "[ZAVRŠI DAN] traži PIN, pa pokazuje broj vožnji i ukupno. Vožnje bez cene i neplaćene nisu u zbiru, a crveno piše koliko vožnji nisi označio kao plaćene.\nDan se zatvara tek kad pritisneš [DA, ZAVRŠI].\nNova smena počinje prvom vožnjom posle završenog dana. Smena se nikad ne zatvara sama, samo kad pritisneš [ZAVRŠI DAN]."
+        "[ZAVRŠI DAN] traži PIN, pa pokazuje broj vožnji i ukupno. Vožnje bez cene i neplaćene nisu u zbiru, a crveno piše koliko vožnji nisi označio kao plaćene.\nDan se zatvara tek kad pritisneš [DA, ZAVRŠI]. Tada staje i merenje kilometara smene.\nNova smena počinje prvom vožnjom posle završenog dana ili pritiskom na krug smene. Smena se nikad ne zatvara sama, samo kad pritisneš [ZAVRŠI DAN]."
     ),
     OdeljakUputstva(
         "Slučajno završen dan",
@@ -94,7 +110,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Popis",
-        "Obrazac smene: pređeno, plin i benzin, ostali troškovi (ulje, pranje...), pazar, dnevnica i ostalo. Ostali troškovi se na kraju odbijaju od pazara, kao i gorivo, i pišu se na štampanom popisu. Plin, benzin i ostali troškovi mogu kao zbir, na primer 2650+1000.\n[SAČUVAJ] čuva popis, [ŠTAMPAJ] otvara štampu.\nSvaka smena ima svoj popis. Nova smena ima prazan popis, samo se imena prenose iz prethodnog.\nUradi popis pre [ZAVRŠI DAN] ili odmah posle, a ne sutradan.\nPazar je bez neplaćenih vožnji, a ispod njega crveno piše koliko je neplaćeno."
+        "Obrazac smene. Upisuješ vozača, dispičarku, početnu i završnu kilometražu (sa kilometar-sata), plin, benzin i ostale troškove (ulje, pranje...). Plin, benzin i ostali troškovi mogu kao zbir, na primer 2650+1000.\nAplikacija računa pređeno (završna minus početna), pazar, dnevnicu i OSTALO. Ispod pređenog piše i koliko su izmerile same vožnje.\nDnevnica je 30% pazara, ali nikad manje od 2.500 dinara. OSTALO je pazar minus dnevnica, plin, benzin i ostali troškovi.\n[SAČUVAJ] čuva popis, [ŠTAMPAJ] otvara štampu.\nSvaka smena ima svoj popis. Nova smena ima prazan popis, samo se imena prenose iz prethodnog.\nUradi popis pre [ZAVRŠI DAN] ili odmah posle, a ne sutradan.\nPazar je bez neplaćenih vožnji, a ispod njega crveno piše koliko je neplaćeno."
     ),
     OdeljakUputstva(
         "Istorija",
@@ -113,8 +129,12 @@ private val ODELJCI = listOf(
         "Spisak zapamćenih cena sela. Dodirni selo da promeniš cenu ili ga obrišeš."
     ),
     OdeljakUputstva(
+        "Podešavanje",
+        "Pritisni [Podešavanje]. Tu su [GLAS GOVORA], [KOMANDE], [IZGLED EKRANA], [VRATI PRETHODNU SMENU] i [UPUTSTVO] (ovaj prozor).\n[IZGLED EKRANA] bira izgled glavnog ekrana: Taksi Sweet (slika taksija i grada, logo i sjajni krugovi) ili Klasičan (crno i zlatno, okrugli dugmići sa brojem vožnji). Izbor se odmah primenjuje i pamti."
+    ),
+    OdeljakUputstva(
         "Komande",
-        "Pritisni [Komande], pa [SLUŠAJ KOMANDU] i reci komandu: ukupno za dan, broj vožnji, ispravke, brisanje, poništavanje, navigaciju.\nIspod dugmeta je spisak svih komandi sa objašnjenjem."
+        "Pritisni [Komande], pa [SLUŠAJ KOMANDU] i reci komandu: ukupno za dan, broj vožnji, ispravke, brisanje, poništavanje, kraj vožnje, navigaciju.\nIspod dugmeta je spisak svih komandi sa objašnjenjem."
     ),
     OdeljakUputstva(
         "Glas govora",
@@ -126,15 +146,15 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Rezervna kopija (važno)",
-        "[ISTORIJA], pa [REZERVNA KOPIJA], pa [SAČUVAJ I POŠALJI KOPIJU].\nKopija ima sve vožnje, popise smena i cene sela. Oznake plaćeno i neplaćeno su u kopiji, a kilometri se ne čuvaju.\nPravi je redovno, a obavezno pre brisanja aplikacije.\n[VRATI IZ KOPIJE] samo dodaje ono što fali, ništa ne briše i ne menja."
+        "Automatski: posle svake promene vožnji aplikacija sama pravi kopiju u Preuzimanja, u folderu Kopije. Fajlovi su dva i smenjuju se (TaksiSwit_auto_kopija_1 i 2), da uvek postoji bar jedan ceo.\nRučno: [ISTORIJA], pa [REZERVNA KOPIJA], pa [SAČUVAJ I POŠALJI KOPIJU]. Fajl se zove Sweet i datum poslednje smene, na primer „Sweet 23.12.2026“. To je isti datum kao na izveštaju, a ne dan slanja.\nKopija ima sve vožnje, popise smena, cene sela, oznake plaćeno i neplaćeno i izmerene kilometre.\nPravi je redovno, a obavezno pre brisanja aplikacije.\n[VRATI IZ KOPIJE] samo dodaje ono što fali, ništa ne briše i ne menja."
     ),
     OdeljakUputstva(
         "Gde se traži PIN",
-        "[ZAVRŠI DAN], [PONIŠTI], [OBRIŠI] na kartici, [VRATI PRETHODNU SMENU], otvaranje zaključanog dana, [ISPRAVI] na zelenoj vožnji i [PROMENI DATUM SMENE]."
+        "[ZAVRŠI DAN], [PONIŠTI], [OBRIŠI] na kartici, prelazak u drugu smenu dok jedna radi, [VRATI PRETHODNU SMENU], otvaranje zaključanog dana, [ISPRAVI] na zelenoj vožnji i [PROMENI DATUM SMENE]."
     ),
     OdeljakUputstva(
         "Ako piše greška",
-        "„Greška 7: govor nije prepoznat“ znači da aplikacija nije razumela. Reci ponovo, malo bliže telefonu.\n„Greška 12: jezik nije podržan“: u podešavanjima telefona proveri da je za prepoznavanje govora dostupan srpski jezik."
+        "„Greška 7: govor nije prepoznat“ znači da aplikacija nije razumela. Reci ponovo, malo bliže telefonu.\n„Greška 12: jezik nije podržan“: u podešavanjima telefona proveri da je za prepoznavanje govora dostupan srpski jezik.\n„Kilometri se ne mere“: uključi Lokaciju u telefonu i aplikaciji dozvoli Tačnu lokaciju, pa ponovo uđi u smenu."
     )
 )
 
