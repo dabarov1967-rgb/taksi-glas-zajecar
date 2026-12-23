@@ -141,6 +141,8 @@ class MainActivity : ComponentActivity() {
     private var ceneSela by mutableStateOf<Map<String, Int>>(emptyMap())
     private var rucniUnos by mutableStateOf(false)
     private var cenaVoznjaBroj by mutableStateOf<Int?>(null)
+    private var ispravkaCeneBroj by mutableStateOf<Int?>(null)
+    private var ispravkaCeneOdobrena by mutableStateOf(false)
     private var pinPonisti by mutableStateOf(false)
     private var obrisiVoznjaBroj by mutableStateOf<Int?>(null)
     private var zavrsiDanProzor by mutableStateOf(false)
@@ -183,7 +185,7 @@ class MainActivity : ComponentActivity() {
         imaDozvolu = odobreno
         if (odobreno) {
             trajnoOdbijeno = false
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && obrisiVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !podesavanjeProzor && !izgledProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && ispravkaCeneBroj == null && obrisiVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !podesavanjeProzor && !izgledProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -299,7 +301,8 @@ class MainActivity : ComponentActivity() {
                             naUsao = { Merac.putnikUsao(this)?.let { poruka -> poslednjaGreska = poruka } },
                             naKraj = { Merac.zavrsi(this) },
                             naCenuVoznje = { otvoriCenuVoznje(it) },
-                            naObrisiVoznju = { otvoriBrisanje(it) }
+                            naObrisiVoznju = { otvoriBrisanje(it) },
+                            naIspraviCenu = { otvoriIspravkuCene(it) }
                         )
                         if (rucniUnos) {
                             RucniUnosDijalog(
@@ -321,6 +324,25 @@ class MainActivity : ComponentActivity() {
                                     naUpisi = { cena -> upisiCenuVoznje(brojVoznje, cena) },
                                     naZatvori = { zatvoriCenuVoznje() }
                                 )
+                            }
+                        }
+                        ispravkaCeneBroj?.let { brojVoznje ->
+                            if (!ispravkaCeneOdobrena) {
+                                PinDijalog(
+                                    nazivDana = "Ispravka cene ",
+                                    naPotvrdi = { ispravkaCeneOdobrena = true },
+                                    naZatvori = { zatvoriIspravkuCene() }
+                                )
+                            } else {
+                                val izabrana = voznje.firstOrNull { it.broj == brojVoznje }
+                                if (izabrana != null) {
+                                    CenaVoznjeDijalog(
+                                        broj = brojVoznje,
+                                        adresa = izabrana.adresa,
+                                        naUpisi = { cena -> ispraviCenuVoznje(brojVoznje, cena) },
+                                        naZatvori = { zatvoriIspravkuCene() }
+                                    )
+                                }
                             }
                         }
                         obrisiVoznjaBroj?.let { brojVoznje ->
@@ -449,7 +471,7 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (imaDozvolu) {
-            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && obrisiVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !podesavanjeProzor && !izgledProzor) {
+            if (ekran == EkranTip.GLAVNI && !rucniUnos && cenaVoznjaBroj == null && ispravkaCeneBroj == null && obrisiVoznjaBroj == null && !pinPonisti && !zavrsiDanProzor && !popisProzor && !glasProzor && !uputstvoProzor && !podesavanjeProzor && !izgledProzor) {
                 kontroler.pocni()
             }
         } else {
@@ -1036,6 +1058,31 @@ class MainActivity : ComponentActivity() {
         val u = upravljac ?: return "Baza nije otvorena."
         return try {
             u.upisiCenuVoznji(broj, cena)
+        } catch (e: Exception) {
+            "Greška: ${e.message}"
+        }
+    }
+
+    // ---- ispravka cene vožnje (dodir na cenu, uz PIN) ----
+
+    private fun otvoriIspravkuCene(v: Voznja) {
+        kontroler.zaustavi()
+        cekaCenu = false
+        ispravkaCeneOdobrena = false
+        ispravkaCeneBroj = v.broj
+    }
+
+    private fun zatvoriIspravkuCene() {
+        ispravkaCeneBroj = null
+        ispravkaCeneOdobrena = false
+        if (imaDozvolu && ekran == EkranTip.GLAVNI) kontroler.pocni()
+    }
+
+    /** Vraća poruku o grešci ili null ako je cena promenjena. */
+    private fun ispraviCenuVoznje(broj: Int, cena: String): String? {
+        val u = upravljac ?: return "Baza nije otvorena."
+        return try {
+            u.ispraviCenuVoznji(broj, cena)
         } catch (e: Exception) {
             "Greška: ${e.message}"
         }
@@ -1823,7 +1870,8 @@ private fun EkKarticaVoznje(
     v: Voznja,
     poslednja: Boolean,
     naUpisiCenu: () -> Unit,
-    naObrisi: () -> Unit
+    naObrisi: () -> Unit,
+    naIspraviCenu: () -> Unit
 ) {
     val pocetak = vremeTekst(v.vremeUnosa)
     val kraj = v.vremeZavrsetka?.let { vremeTekst(it) } ?: "..."
@@ -1911,11 +1959,20 @@ private fun EkKarticaVoznje(
             }
         }
         Spacer(modifier = Modifier.width(10.dp))
+        // Dodir na cenu vožnje koja je već ima otvara ispravku (traži PIN).
         Text(
             text = cena,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
-            color = if (dug) crvena else if (v.cena != null) Color(0xFF4CAF50) else EK_BLEDO
+            color = if (dug) crvena else if (v.cena != null) Color(0xFF4CAF50) else EK_BLEDO,
+            modifier = if (v.cena != null) {
+                Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { naIspraviCenu() }
+                    .padding(horizontal = 6.dp, vertical = 8.dp)
+            } else {
+                Modifier
+            }
         )
     }
     Spacer(modifier = Modifier.height(10.dp))
@@ -1950,6 +2007,7 @@ private fun Ekran(
     naKraj: () -> Unit,
     naCenuVoznje: (Voznja) -> Unit,
     naObrisiVoznju: (Voznja) -> Unit,
+    naIspraviCenu: (Voznja) -> Unit,
     naPoPutnika: () -> Unit,
     aktivnaSmena: Int?,
     naSmenu: (Int) -> Unit,
@@ -2293,7 +2351,8 @@ private fun Ekran(
                     v,
                     v.broj == brojPoslednje,
                     naUpisiCenu = { naCenuVoznje(v) },
-                    naObrisi = { naObrisiVoznju(v) }
+                    naObrisi = { naObrisiVoznju(v) },
+                    naIspraviCenu = { naIspraviCenu(v) }
                 )
             }
             Button(
