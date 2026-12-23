@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -363,13 +364,25 @@ object TrenutnaUlica {
         g.reci(ulica)
     }
 
+    /**
+     * Dodir na boks: izgovara naziv ulice naglas, na zahtev. Radi i kad je dugme zvučnika
+     * ugašeno (to gasi samo automatsko čitanje). Ne radi dok vozač govori adresu.
+     */
+    fun izgovoriSada() {
+        val ulica = naziv
+        if (ulica.isEmpty()) return
+        if (SpeechController.slusaPoDugmetu) return
+        govor?.reci(ulica)
+    }
+
     private fun bezKucnogBroja(adresa: String): String =
         adresa.trim().replace(Regex("\\s+\\d+\\S*$"), "")
 }
 
 /**
- * Zlatno uokvireni boks (oko 50 mm) sa nazivom ulice u kojoj se nalaziš, belim slovima, a iza
- * njega malo dugme zvučnika koje gasi i pali samo izgovor ulica.
+ * Zlatno uokvireni boks (oko 50 mm) sa nazivom ulice u kojoj se nalaziš, belim slovima. Dodir na
+ * boks izgovara ulicu naglas. Iza njega je malo dugme zvučnika koje gasi i pali samo automatsko
+ * izgovaranje ulica.
  */
 @Composable
 fun UlicaBoks() {
@@ -413,7 +426,9 @@ fun UlicaBoks() {
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .clip(RoundedCornerShape(8.dp))
                     .border(2.dp, Color(0xFFFFC400), RoundedCornerShape(8.dp))
+                    .clickable { TrenutnaUlica.izgovoriSada() }
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
