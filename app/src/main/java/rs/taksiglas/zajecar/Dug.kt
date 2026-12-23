@@ -155,7 +155,7 @@ fun DugKontrole(v: Voznja, pokaziDugme: Boolean, naObrisi: (() -> Unit)? = null)
         ) {
             val dodir = { faza = if (v.cena == null) 4 else 1 }
             if (dug) {
-                OkvirDugme("NEPLAĆENO", CRVENA_DUG, Modifier.weight(1f), dodir)
+                OkvirDugme("NEPLAĆENO", CRVENA_DUG, Modifier.weight(1.25f), dodir)
                 OkvirDugme("PLAĆENO", ZELENA_DUG, Modifier.weight(1f), dodir)
             } else if (placeno) {
                 OkvirDugme("PLAĆENO", ZELENA_DUG, Modifier.weight(1f), null)
@@ -168,7 +168,7 @@ fun DugKontrole(v: Voznja, pokaziDugme: Boolean, naObrisi: (() -> Unit)? = null)
             } else {
                 Spacer(modifier = Modifier.weight(2f))
             }
-            OkvirDugme("OBRIŠI", CRVENA_DUG, Modifier.weight(1f), naObrisi)
+            OkvirDugme("OBRIŠI", CRVENA_DUG, Modifier.weight(if (dug) 0.75f else 1f), naObrisi)
         }
     } else Column {
         if (dug) {
