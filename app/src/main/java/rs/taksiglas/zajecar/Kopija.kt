@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import org.json.JSONArray
 import org.json.JSONObject
@@ -133,12 +134,8 @@ object KopijaPodataka {
         return koren.toString(1)
     }
 
-    /**
-     * Ime fajla kopije: reč "Sweet" i datum sa izveštaja, na primer "Sweet 23.12.2026.json".
-     * Datum je datum početka poslednje (najnovije) smene, isti kao u Istoriji i na izveštaju,
-     * a ne dan slanja. Bez ijedne smene koristi se današnji datum.
-     */
-    fun imeKopije(context: Context): String {
+    /** Datum sa izveštaja (dd.MM.yyyy): početak poslednje smene, a ne dan slanja. */
+    private fun datumSaIzvestaja(context: Context): String {
         val izlaz = DateTimeFormatter.ofPattern("dd.MM.yyyy")
         val oznaka: String? = try {
             val baza = VoznjaBaza(context)
@@ -150,12 +147,40 @@ object KopijaPodataka {
         } catch (e: Exception) {
             null
         }
-        val datum: String = try {
+        return try {
             if (oznaka != null) LocalDate.parse(oznaka.substring(0, 10)).format(izlaz) else null
         } catch (e: Exception) {
             null
         } ?: LocalDate.now().format(izlaz)
-        return "Sweet $datum.json"
+    }
+
+    /** Tačno ako u Preuzimanja/Kopije već postoji fajl sa tim imenom. */
+    private fun postojiFajl(context: Context, ime: String): Boolean {
+        return try {
+            context.contentResolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Downloads._ID),
+                "${MediaStore.Downloads.DISPLAY_NAME} = ? AND ${MediaStore.Downloads.RELATIVE_PATH} = ?",
+                arrayOf(ime, Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER + "/"),
+                null
+            )?.use { it.moveToFirst() } ?: false
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Ime fajla kopije: reč "Sweet" i datum sa izveštaja, na primer "Sweet 23.12.2026.json".
+     * Datum je početak poslednje smene (kao u Istoriji), a ne dan slanja. Vreme se dodaje na
+     * kraj ("Sweet 23.12.2026 14-30.json") kad je [saVremenom] tačno (automatske kopije), ili
+     * kad fajl sa imenom bez vremena već postoji, da se zna koja je poslednja.
+     */
+    fun imeKopije(context: Context, saVremenom: Boolean = false): String {
+        val osnova = "Sweet " + datumSaIzvestaja(context)
+        val vreme = LocalTime.now().format(DateTimeFormatter.ofPattern("HH-mm"))
+        if (saVremenom) return "$osnova $vreme.json"
+        val ime = "$osnova.json"
+        return if (postojiFajl(context, ime)) "$osnova $vreme.json" else ime
     }
 
     /** Upisuje fajl u Preuzimanja/Kopije i vraća njegov Uri, ili null ako upis nije uspeo. */
@@ -365,9 +390,10 @@ fun KopijaEkran(naNazad: () -> Unit) {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Posle svake promene vožnji aplikacija sama pravi kopiju u Preuzimanjima, u folderu Kopije, " +
-                "u dva fajla koja se smenjuju: TaksiSwit_auto_kopija_1.json i " +
-                "TaksiSwit_auto_kopija_2.json. Vraćaju se dugmetom VRATI IZ KOPIJE.\n" +
+            text = "Posle svake promene vožnji aplikacija sama pravi kopiju u Preuzimanjima, u folderu Kopije. " +
+                "Ime je Sweet, datum smene i vreme kopije, na primer Sweet 23.12.2026 14-30. " +
+                "Za svaki datum ostaju dve najnovije, a poslednja je ona sa kasnijim vremenom. " +
+                "Vraćaju se dugmetom VRATI IZ KOPIJE.\n" +
                 AutoKopija.opisStanja(context),
             fontSize = 14.sp,
             color = KOP_ZLATNA
