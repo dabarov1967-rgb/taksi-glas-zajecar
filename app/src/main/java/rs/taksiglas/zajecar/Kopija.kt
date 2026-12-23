@@ -33,7 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.time.LocalDateTime
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import org.json.JSONArray
 import org.json.JSONObject
@@ -131,6 +131,31 @@ object KopijaPodataka {
         koren.put("kilometri", kilometri)
 
         return koren.toString(1)
+    }
+
+    /**
+     * Ime fajla kopije: reč "Sweet" i datum sa izveštaja, na primer "Sweet 23.12.2026.json".
+     * Datum je datum početka poslednje (najnovije) smene, isti kao u Istoriji i na izveštaju,
+     * a ne dan slanja. Bez ijedne smene koristi se današnji datum.
+     */
+    fun imeKopije(context: Context): String {
+        val izlaz = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+        val oznaka: String? = try {
+            val baza = VoznjaBaza(context)
+            try {
+                baza.smene().firstOrNull()?.oznaka
+            } finally {
+                baza.close()
+            }
+        } catch (e: Exception) {
+            null
+        }
+        val datum: String = try {
+            if (oznaka != null) LocalDate.parse(oznaka.substring(0, 10)).format(izlaz) else null
+        } catch (e: Exception) {
+            null
+        } ?: LocalDate.now().format(izlaz)
+        return "Sweet $datum.json"
     }
 
     /** Upisuje fajl u Preuzimanja/Kopije i vraća njegov Uri, ili null ako upis nije uspeo. */
@@ -353,9 +378,7 @@ fun KopijaEkran(naNazad: () -> Unit) {
             onClick = {
                 poruka = try {
                     val tekst = KopijaPodataka.napraviJson(context)
-                    val ime = "TaksiSwit_kopija_" +
-                        LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm")) +
-                        ".json"
+                    val ime = KopijaPodataka.imeKopije(context)
                     val uri = KopijaPodataka.sacuvajUPreuzimanja(context, tekst, ime)
                     if (uri == null) {
                         "Ne mogu da sačuvam fajl."
