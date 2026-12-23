@@ -424,6 +424,25 @@ class UpravljacVoznji(
         return null
     }
 
+    /**
+     * Ispravka cene vožnje iz spiska koja već ima cenu (dodir na cenu, posle PIN-a). Isti put kao
+     * kad se cena menja glasom: cena se čuva, aplikacija izgovori promenu, a [poništi] je vraća.
+     * Vraća poruku o grešci ili null ako je cena promenjena.
+     */
+    fun ispraviCenuVoznji(broj: Int, cenaTekst: String): String? {
+        val voznja = red.voznja(broj) ?: return "Vožnja $broj ne postoji."
+        val stara = voznja.cena ?: return "Vožnja $broj još nema cenu."
+        val iznos = cenaTekst.trim().toIntOrNull()
+        if (iznos == null || iznos < CenaParser.MIN_CENA || iznos > CenaParser.MAX_CENA) {
+            return "Cena mora biti od ${CenaParser.MIN_CENA} do ${CenaParser.MAX_CENA} RSD."
+        }
+        if (iznos == stara) return null
+        cekanje = null
+        postaviCenu(Cena(iznos, broj))
+        naPromena()
+        return null
+    }
+
     /** Upisuje cenu izmerenu preko GPS-a. Cenu koja je već upisana ne menja. */
     fun upisiIzmerenuCenu(oznaka: String, broj: Int, iznos: Int) {
         val voznja = red.voznja(broj)
