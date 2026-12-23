@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,13 +37,21 @@ enum class MerenjeRucno { ODMAH, PO_PUTNIKA, BEZ }
 
 /**
  * Stanje merenja kilometara. Vožnja se prepoznaje po vremenu unosa (ne menja se s brojem).
- * Dve varijante: putnik je već u kolima (kilometri kreću odmah) ili idem po putnika
- * (kilometri kreću tek kad se pritisne PUTNIK UŠAO).
+ * Kilometri vožnje se mere od prijave vožnje do upisa cene. Pored toga, od ulaska u smenu do
+ * kraja dana teče i brojač cele smene (i kad nema vožnje), koji se čuva na telefonu.
  */
 object Merac {
     var aktivan by mutableStateOf(false)
     var ceka by mutableStateOf(false)
     var metri by mutableStateOf(0.0)
+
+    /** Brojač cele smene: teče od ulaska u smenu do kraja dana, i između vožnji. */
+    var smenaAktivna by mutableStateOf(false)
+        private set
+    var smenaMetri by mutableStateOf(0.0)
+        private set
+    private var smenaOznaka = ""
+
     /** Vreme unosa vožnje koja se trenutno meri ili čeka putnika (0 ako nijedna). */
     var unos by mutableStateOf(0L)
         private set
@@ -58,7 +67,59 @@ object Merac {
 
     fun kilometri(m: Double): String = String.format(java.util.Locale.GERMANY, "%.1f", m / 1000.0)
 
-    /** Sledeća vožnja je po putnika: kilometri ne kreću dok se ne pritisne PUTNIK UŠAO. */
+    /**
+     * Počinje merenje cele smene. Ako je ista smena već merena (aplikacija je bila ugašena),
+     * nastavlja od sačuvanih kilometara. Vraća poruku ako merenje nije moglo da krene.
+     */
+    fun pocniSmenu(context: Context, oznaka: String): String? {
+        if (smenaAktivna && smenaOznaka == oznaka) return null
+        val p = postavke(context)
+        val ista = p.getString("smena_oznaka", null) == oznaka
+        smenaMetri = if (ista) p.getFloat("smena_metri", 0f).toDouble() else 0.0
+        smenaOznaka = oznaka
+        p.edit()
+            .putString("smena_oznaka", oznaka)
+            .putFloat("smena_metri", smenaMetri.toFloat())
+            .apply()
+        val poruka = proveriGps(context)
+        if (poruka != null) {
+            smenaAktivna = false
+            return poruka
+        }
+        smenaAktivna = true
+        if (!pokreniServis(context)) {
+            smenaAktivna = false
+            return "Kilometri smene se ne mere: servis za merenje nije mogao da se pokrene."
+        }
+        return null
+    }
+
+    /** Kraj dana: čuva kilometre smene i zaustavlja merenje ako se ne meri ni vožnja. */
+    fun zavrsiSmenu(context: Context) {
+        sacuvajSmenu(context)
+        smenaAktivna = false
+        zaustaviServisAkoTreba(context)
+    }
+
+    /** Poziva servis kad ne može da meri (nema dozvole): gasi oba merenja. */
+    fun stopiraj() {
+        aktivan = false
+        smenaAktivna = false
+    }
+
+    /** Upisuje trenutne kilometre smene na telefon. */
+    fun sacuvajSmenu(context: Context) {
+        if (smenaOznaka.isEmpty()) return
+        postavke(context).edit().putFloat("smena_metri", smenaMetri.toFloat()).apply()
+    }
+
+    /** Poziva servis za svaki prelazni put: dodaje ga vožnji koja se meri i smeni. */
+    fun dodajMetre(put: Double) {
+        if (aktivan) metri += put
+        if (smenaAktivna) smenaMetri += put
+    }
+
+    /** Sledeća vožnja je po putnika (dispečer): kilometri se ipak mere od prijave vožnje. */
     fun poPutnikaSledeca() {
         armiranoDo = System.currentTimeMillis() + 3 * 60_000L
     }
@@ -133,7 +194,7 @@ object Merac {
             val dispecarDugme = if (rucno) rucnoDispecar else cekaPutnika
             PorekloVoznji.zabelezi(context, nova.vremeUnosa, dispecarDugme)
             if (cekaPutnika) {
-                // Merenje kreće odmah i kad idem po putnika; PUTNIK UŠAO samo vraća brojač na nulu.
+                // Merenje kreće odmah i kad idem po putnika.
                 armiranoDo = 0L
             }
             if (rucno) {
@@ -179,15 +240,24 @@ object Merac {
         return pocniMerenje(context)
     }
 
-    private fun pocniMerenje(context: Context): String? {
+    /** Poruka ako GPS ne može da se koristi (nema dozvole ili je lokacija isključena), inače null. */
+    private fun proveriGps(context: Context): String? {
         val dozvola = context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
         val upravnik = context.getSystemService(LocationManager::class.java)
         if (dozvola != android.content.pm.PackageManager.PERMISSION_GRANTED ||
             !upravnik.isProviderEnabled(LocationManager.GPS_PROVIDER)
         ) {
+            return "Kilometri se ne mere: uključi lokaciju i dozvoli preciznu lokaciju."
+        }
+        return null
+    }
+
+    private fun pocniMerenje(context: Context): String? {
+        val poruka = proveriGps(context)
+        if (poruka != null) {
             ceka = false
             aktivan = false
-            return "Kilometri se ne mere: uključi lokaciju i dozvoli preciznu lokaciju."
+            return poruka
         }
         metri = 0.0
         ceka = false
@@ -197,26 +267,33 @@ object Merac {
     }
 
     /**
-     * Putnik je ušao. Ako se čekao putnik, merenje kreće od nule.
-     * Ako se već meri, kilometri se vraćaju na nulu. Vraća poruku ako merenje nije moglo da krene.
+     * Putnik je ušao. Ako se čekao putnik, merenje kreće. Ako se već meri, ništa se ne menja:
+     * kilometri vožnje se mere od prijave do upisa cene i ne vraćaju se na nulu.
+     * Vraća poruku ako merenje nije moglo da krene.
      */
     fun putnikUsao(context: Context): String? {
         if (ceka) {
             poPutnika.remove(unos)
             return pocniMerenje(context)
         }
-        if (aktivan) {
-            metri = 0.0
-            pokreniServis(context)
-        }
         return null
     }
 
-    private fun pokreniServis(context: Context) {
-        try {
+    /** Pokreće servis za merenje. Vraća false ako Android nije dozvolio pokretanje. */
+    private fun pokreniServis(context: Context): Boolean {
+        return try {
             context.startForegroundService(Intent(context, MeracServis::class.java))
+            true
         } catch (e: Exception) {
             aktivan = false
+            false
+        }
+    }
+
+    /** Servis radi dok se meri vožnja ili smena; kad se ne meri ništa, gasi se. */
+    private fun zaustaviServisAkoTreba(context: Context) {
+        if (!aktivan && !smenaAktivna) {
+            context.stopService(Intent(context, MeracServis::class.java))
         }
     }
 
@@ -225,7 +302,7 @@ object Merac {
         if (aktivan) {
             postavke(context).edit().putFloat("km_$unos", metri.toFloat()).apply()
             aktivan = false
-            context.stopService(Intent(context, MeracServis::class.java))
+            zaustaviServisAkoTreba(context)
         }
         if (ceka) {
             ceka = false
@@ -239,6 +316,8 @@ class MeracServis : Service(), LocationListener {
 
     private var prethodna: Location? = null
     private var budnost: PowerManager.WakeLock? = null
+    private var registrovan = false
+    private var poslednjiUpisMs = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -247,25 +326,28 @@ class MeracServis : Service(), LocationListener {
             val kanal = NotificationChannel(KANAL, "Merenje vožnje", NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(kanal)
             val obavestenje = Notification.Builder(this, KANAL)
-                .setContentTitle("Merenje vožnje je uključeno")
+                .setContentTitle("Merenje kilometara je uključeno")
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setOngoing(true)
                 .build()
             startForeground(1, obavestenje, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
 
-            val upravnik = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            upravnik.removeUpdates(this)
-            prethodna = null
-            upravnik.requestLocationUpdates(
-                LocationManager.GPS_PROVIDER, 2000L, 0f, this, Looper.getMainLooper()
-            )
+            // GPS se uključuje samo jednom; novo pokretanje usluge ne briše pređeni put.
+            if (!registrovan) {
+                val upravnik = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                prethodna = null
+                upravnik.requestLocationUpdates(
+                    LocationManager.GPS_PROVIDER, 2000L, 0f, this, Looper.getMainLooper()
+                )
+                registrovan = true
+            }
             if (budnost == null) {
                 budnost = (getSystemService(Context.POWER_SERVICE) as PowerManager)
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "taksiglas:merac")
-                    .apply { acquire(4 * 60 * 60 * 1000L) }
+                    .apply { acquire(14 * 60 * 60 * 1000L) }
             }
         } catch (e: SecurityException) {
-            Merac.aktivan = false
+            Merac.stopiraj()
             stopSelf()
         }
         return START_NOT_STICKY
@@ -286,7 +368,12 @@ class MeracServis : Service(), LocationListener {
         prethodna = location
         // Nemoguć skok (brže od 216 km/h) se ne sabira.
         if (sekunde <= 0 || put / sekunde > 60) return
-        Merac.metri += put
+        Merac.dodajMetre(put.toDouble())
+        val sada = SystemClock.elapsedRealtime()
+        if (sada - poslednjiUpisMs > 10_000L) {
+            poslednjiUpisMs = sada
+            Merac.sacuvajSmenu(this)
+        }
     }
 
     override fun onProviderEnabled(provider: String) {}
@@ -297,6 +384,8 @@ class MeracServis : Service(), LocationListener {
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
 
     override fun onDestroy() {
+        Merac.sacuvajSmenu(this)
+        registrovan = false
         (getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(this)
         budnost?.let { if (it.isHeld) it.release() }
         super.onDestroy()
@@ -307,7 +396,10 @@ class MeracServis : Service(), LocationListener {
     }
 }
 
-/** Prikaz dok merenje traje ili se čeka putnik. */
+/**
+ * Prikaz dok merenje vožnje traje ili se čeka putnik. Dugme PUTNIK UŠAO se vidi samo dok se
+ * čeka putnik; kad se meri, vožnja se meri od prijave do upisa cene.
+ */
 @Composable
 fun MeracKartica(naUsao: () -> Unit, naKraj: () -> Unit) {
     if (!Merac.aktivan && !Merac.ceka) return
@@ -322,8 +414,10 @@ fun MeracKartica(naUsao: () -> Unit, naKraj: () -> Unit) {
             fontWeight = FontWeight.Bold,
             color = Color(0xFFD4AF37)
         )
-        Button(onClick = naUsao, modifier = Modifier.fillMaxWidth()) {
-            Text("PUTNIK UŠAO", fontSize = 18.sp)
+        if (Merac.ceka) {
+            Button(onClick = naUsao, modifier = Modifier.fillMaxWidth()) {
+                Text("PUTNIK UŠAO", fontSize = 18.sp)
+            }
         }
         TextButton(onClick = naKraj) {
             Text(if (Merac.ceka) "Odustani od merenja" else "Završi merenje")
