@@ -18,18 +18,23 @@ import org.json.JSONObject
  * Automatska rezervna kopija posle svake promene vožnji.
  *
  * Kopija se piše u Preuzimanja/Kopije (van podataka aplikacije), pa ostaje i ako aplikacija
- * pukne ili se ugasi usred rada. Naizmenično se koriste dva fajla (1 i 2): dok se piše
- * jedan, drugi je ceo i čeka, pa uvek postoji bar jedna cela kopija.
+ * pukne ili se ugasi usred rada. Ime je "Sweet", datum smene i vreme kopije, na primer
+ * "Sweet 23.12.2026 14-30.json", isto kao ručna kopija (koja vreme dobija samo kad već postoji
+ * fajl istog imena). Za svaki datum ostaju dve najnovije automatske kopije: dok se piše nova,
+ * prethodna je cela, pa uvek postoji bar jedna cela kopija.
  * Fajl ima isti oblik kao ručna kopija, pa se vraća dugmetom "VRATI IZ KOPIJE".
  */
 object AutoKopija {
 
     private const val POSTAVKE = "taksi_glas_auto_kopija"
-    private const val KLJUC_SLOT = "poslednji_slot"
+    private const val KLJUC_IME = "poslednje_ime"
     private const val KLJUC_VREME = "poslednje_vreme"
     private const val KLJUC_VOZNJI = "poslednji_broj_voznji"
     private const val KLJUC_GRESKA = "poslednja_greska"
     private const val KASNJENJE_MS = 1500L
+
+    /** Ime automatske kopije: Sweet, datum i vreme (ručne kopije nemaju vreme i ne dira ih čišćenje). */
+    private val AUTO_IME = Regex("^Sweet (\\d{2}\\.\\d{2}\\.\\d{4}) \\d{2}-\\d{2}\\.json$")
 
     private val glavna = Handler(Looper.getMainLooper())
     private val izvrsilac = Executors.newSingleThreadExecutor()
@@ -60,17 +65,62 @@ object AutoKopija {
             // Prazna baza nikad ne prepisuje postojeću kopiju.
             if (brojVoznji == 0) return
 
-            val slot = if (postavke.getInt(KLJUC_SLOT, 2) == 1) 2 else 1
-            val ime = "TaksiSwit_auto_kopija_$slot.json"
+            val ime = KopijaPodataka.imeKopije(app, saVremenom = true)
             upisi(app, ime, tekst)
+            ocisti(app, ime)
             postavke.edit()
-                .putInt(KLJUC_SLOT, slot)
+                .putString(KLJUC_IME, ime)
                 .putLong(KLJUC_VREME, System.currentTimeMillis())
                 .putInt(KLJUC_VOZNJI, brojVoznji)
                 .remove(KLJUC_GRESKA)
                 .apply()
         } catch (e: Exception) {
             postavke.edit().putString(KLJUC_GRESKA, e.message ?: "nepoznata greška").apply()
+        }
+    }
+
+    /**
+     * Za datum nove kopije ostavlja dve najnovije automatske kopije, a starije briše.
+     * Ručne kopije (bez vremena u imenu) i kopije drugih datuma se ne diraju.
+     */
+    private fun ocisti(app: Context, novoIme: String) {
+        val datum = AUTO_IME.matchEntire(novoIme)?.groupValues?.get(1) ?: return
+        try {
+            val resolver = app.contentResolver
+            val adresa = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val naden = ArrayList<Triple<Long, Long, String>>()
+            resolver.query(
+                adresa,
+                arrayOf(
+                    MediaStore.Downloads._ID,
+                    MediaStore.Downloads.DISPLAY_NAME,
+                    MediaStore.Downloads.DATE_MODIFIED
+                ),
+                "${MediaStore.Downloads.RELATIVE_PATH} = ? AND ${MediaStore.Downloads.DISPLAY_NAME} LIKE ?",
+                arrayOf(Environment.DIRECTORY_DOWNLOADS + "/" + KopijaPodataka.FOLDER + "/", "Sweet $datum %"),
+                null
+            )?.use { kursor ->
+                while (kursor.moveToNext()) {
+                    val naziv = kursor.getString(1) ?: continue
+                    if (AUTO_IME.matches(naziv)) {
+                        naden.add(Triple(kursor.getLong(0), kursor.getLong(2), naziv))
+                    }
+                }
+            }
+            // Najnovija kopija (upravo napisana) uvek ostaje, zatim ona sa kasnijim vremenom izmene.
+            val redom = naden.sortedWith(
+                compareByDescending<Triple<Long, Long, String>> { it.third == novoIme }
+                    .thenByDescending { it.second }
+            )
+            for (stara in redom.drop(2)) {
+                try {
+                    resolver.delete(ContentUris.withAppendedId(adresa, stara.first), null, null)
+                } catch (e: Exception) {
+                    // Fajl koji ne može da se obriše ostaje; ne smeta kopiji.
+                }
+            }
+        } catch (e: Exception) {
+            // Čišćenje nije uspelo; kopija je svejedno napisana.
         }
     }
 
@@ -115,7 +165,8 @@ object AutoKopija {
         val poslednja = if (vreme > 0L) {
             val kada = Instant.ofEpochMilli(vreme).atZone(ZoneId.systemDefault())
                 .format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
-            "Poslednja automatska kopija: $kada (vožnji: ${postavke.getInt(KLJUC_VOZNJI, 0)})."
+            val fajl = postavke.getString(KLJUC_IME, null)?.let { "\nFajl: $it" } ?: ""
+            "Poslednja automatska kopija: $kada (vožnji: ${postavke.getInt(KLJUC_VOZNJI, 0)}).$fajl"
         } else {
             "Automatska kopija još nije napravljena."
         }
