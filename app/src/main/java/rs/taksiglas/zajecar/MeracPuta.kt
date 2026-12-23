@@ -110,6 +110,16 @@ object Merac {
         postavke(context).edit().putFloat("smena_m_$smenaOznaka", smenaMetri.toFloat()).apply()
     }
 
+    /**
+     * Ručna ispravka brojača smene iz podešavanja (0 = reset). Kilometri pojedinačnih vožnji
+     * se ne menjaju. Merenje, ako teče, nastavlja se od nove vrednosti.
+     */
+    fun postaviSmenu(context: Context, metriSmene: Double) {
+        if (!smenaAktivna) return
+        smenaMetri = metriSmene
+        sacuvajSmenu(context)
+    }
+
     /** Poziva servis za svaki prelazni put: dodaje ga vožnji koja se meri i smeni. */
     fun dodajMetre(put: Double) {
         if (aktivan) metri += put
