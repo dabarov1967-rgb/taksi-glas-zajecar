@@ -68,19 +68,16 @@ object Merac {
     fun kilometri(m: Double): String = String.format(java.util.Locale.GERMANY, "%.1f", m / 1000.0)
 
     /**
-     * Počinje merenje cele smene. Ako je ista smena već merena (aplikacija je bila ugašena),
-     * nastavlja od sačuvanih kilometara. Vraća poruku ako merenje nije moglo da krene.
+     * Počinje merenje cele smene. Svaka smena ima svoje sačuvane kilometre: kad se vratiš u
+     * smenu koja je već merena (ili je aplikacija bila ugašena), nastavlja od njih.
+     * Vraća poruku ako merenje nije moglo da krene.
      */
     fun pocniSmenu(context: Context, oznaka: String): String? {
         if (smenaAktivna && smenaOznaka == oznaka) return null
-        val p = postavke(context)
-        val ista = p.getString("smena_oznaka", null) == oznaka
-        smenaMetri = if (ista) p.getFloat("smena_metri", 0f).toDouble() else 0.0
+        // Prelazak iz jedne smene u drugu: kilometri prve se prvo sačuvaju.
+        if (smenaOznaka.isNotEmpty() && smenaOznaka != oznaka) sacuvajSmenu(context)
+        smenaMetri = postavke(context).getFloat("smena_m_$oznaka", 0f).toDouble()
         smenaOznaka = oznaka
-        p.edit()
-            .putString("smena_oznaka", oznaka)
-            .putFloat("smena_metri", smenaMetri.toFloat())
-            .apply()
         val poruka = proveriGps(context)
         if (poruka != null) {
             smenaAktivna = false
@@ -110,7 +107,7 @@ object Merac {
     /** Upisuje trenutne kilometre smene na telefon. */
     fun sacuvajSmenu(context: Context) {
         if (smenaOznaka.isEmpty()) return
-        postavke(context).edit().putFloat("smena_metri", smenaMetri.toFloat()).apply()
+        postavke(context).edit().putFloat("smena_m_$smenaOznaka", smenaMetri.toFloat()).apply()
     }
 
     /** Poziva servis za svaki prelazni put: dodaje ga vožnji koja se meri i smeni. */
