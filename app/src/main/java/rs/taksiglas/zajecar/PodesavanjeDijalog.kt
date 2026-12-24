@@ -56,6 +56,12 @@ fun PodesavanjeDijalog(
 ) {
     var stalnoLokalno by remember { mutableStateOf(stalnoSlusanje) }
     var kilometriProzor by remember { mutableStateOf(false) }
+    var cekanjeProzor by remember { mutableStateOf(false) }
+
+    if (cekanjeProzor) {
+        CenaCekanjaDijalog(naZatvori = { cekanjeProzor = false })
+        return
+    }
 
     if (kilometriProzor) {
         KilometriDijalog(naZatvori = { kilometriProzor = false })
@@ -77,6 +83,8 @@ fun PodesavanjeDijalog(
                 DugmePodesavanja("IZGLED EKRANA", naIzgled)
                 Spacer(modifier = Modifier.height(8.dp))
                 DugmePodesavanja("KILOMETRI U SMENI") { kilometriProzor = true }
+                Spacer(modifier = Modifier.height(8.dp))
+                DugmePodesavanja("CENA ČEKANJA") { cekanjeProzor = true }
                 Spacer(modifier = Modifier.height(8.dp))
                 DugmePodesavanja("VRATI PRETHODNU SMENU", naVratiSmenu)
                 Spacer(modifier = Modifier.height(8.dp))
@@ -112,6 +120,59 @@ fun PodesavanjeDijalog(
             }
         },
         confirmButton = {
+            TextButton(onClick = naZatvori) {
+                Text(text = "ZATVORI", fontSize = 18.sp, color = ZLATNA_POD)
+            }
+        }
+    )
+}
+
+/** Cena jednog sata čekanja u dinarima. */
+@Composable
+private fun CenaCekanjaDijalog(naZatvori: () -> Unit) {
+    val context = LocalContext.current
+    var unos by remember { mutableStateOf(CekanjeSat.cenaSata(context).toString()) }
+    val cena = unos.trim().toIntOrNull()?.takeIf { it in 1..20000 }
+
+    AlertDialog(
+        onDismissRequest = naZatvori,
+        containerColor = DIJALOG_POD,
+        titleContentColor = ZLATNA_POD,
+        textContentColor = ZLATNA_POD,
+        title = { Text(text = "Cena čekanja") },
+        text = {
+            OutlinedTextField(
+                value = unos,
+                onValueChange = { unos = it.take(5) },
+                label = { Text("Dinara za jedan sat") },
+                singleLine = true,
+                isError = cena == null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = ZLATNA_POD,
+                    unfocusedTextColor = ZLATNA_POD,
+                    focusedBorderColor = ZLATNA_POD,
+                    focusedLabelColor = ZLATNA_POD,
+                    unfocusedLabelColor = ZLATNA_POD,
+                    cursorColor = ZLATNA_POD
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    cena?.let {
+                        CekanjeSat.sacuvajCenuSata(context, it)
+                        naZatvori()
+                    }
+                },
+                enabled = cena != null
+            ) {
+                Text(text = "SAČUVAJ", fontSize = 18.sp, color = ZLATNA_POD)
+            }
+        },
+        dismissButton = {
             TextButton(onClick = naZatvori) {
                 Text(text = "ZATVORI", fontSize = 18.sp, color = ZLATNA_POD)
             }
