@@ -91,6 +91,8 @@ object KopijaPodataka {
                     v.startLon?.let { o.put("start_lon", it) }
                     v.krajLat?.let { o.put("kraj_lat", it) }
                     v.krajLon?.let { o.put("kraj_lon", it) }
+                    if (v.cekanjeMin > 0) o.put("cekanje_min", v.cekanjeMin)
+                    if (v.cekanjeIznos > 0) o.put("cekanje_iznos", v.cekanjeIznos)
                     voznjeNiz.put(o)
                 }
             }
@@ -264,7 +266,9 @@ object KopijaPodataka {
                             startLat = if (o.has("start_lat")) o.getDouble("start_lat") else null,
                             startLon = if (o.has("start_lon")) o.getDouble("start_lon") else null,
                             krajLat = if (o.has("kraj_lat")) o.getDouble("kraj_lat") else null,
-                            krajLon = if (o.has("kraj_lon")) o.getDouble("kraj_lon") else null
+                            krajLon = if (o.has("kraj_lon")) o.getDouble("kraj_lon") else null,
+                            cekanjeMin = o.optInt("cekanje_min", 0),
+                            cekanjeIznos = o.optInt("cekanje_iznos", 0)
                         )
                         if (baza.dodaj(o.getString("radni_dan"), voznja)) {
                             voznjiDodato++
