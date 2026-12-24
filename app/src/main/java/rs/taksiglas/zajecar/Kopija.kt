@@ -18,9 +18,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -353,6 +359,9 @@ object KopijaPodataka {
 fun KopijaEkran(naNazad: () -> Unit) {
     val context = LocalContext.current
     var poruka by remember { mutableStateOf("") }
+    var mejl by remember { mutableStateOf(MejlKopija.adresa(context)) }
+    var lozinkaUnos by remember { mutableStateOf("") }
+    var imaLozinku by remember { mutableStateOf(MejlKopija.imaLozinku(context)) }
 
     val izborFajla = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -427,7 +436,107 @@ fun KopijaEkran(naNazad: () -> Unit) {
             Text(text = "SAČUVAJ I POŠALJI KOPIJU", fontSize = 18.sp)
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(24.dp))
+        Text(text = "Kopija na imejl kad se dan završi", fontSize = 18.sp, color = KOP_ZLATNA)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Kad završiš dan, aplikacija sama pošalje kopiju na tvoj imejl. Upiši imejl adresu i " +
+                "lozinku za aplikaciju (za Gmail su to 16 znakova iz Google naloga, Bezbednost, " +
+                "Lozinke za aplikacije; ne glavna lozinka). Podaci ostaju samo u ovom telefonu, " +
+                "lozinka je šifrovana i ne ulazi u kopiju. Kopija stiže na istu adresu.",
+            fontSize = 14.sp,
+            color = KOP_ZLATNA
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        KopPolje(mejl, { mejl = it }, "Imejl adresa", KeyboardType.Email, false)
+        Spacer(modifier = Modifier.height(8.dp))
+        KopPolje(
+            lozinkaUnos,
+            { lozinkaUnos = it },
+            if (imaLozinku) "Nova lozinka (prazno = ostaje sačuvana)" else "Lozinka za aplikaciju",
+            KeyboardType.Password,
+            true
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Stanje: adresa " + (if (MejlKopija.adresa(context).isBlank()) "nije upisana" else MejlKopija.adresa(context)) +
+                ", lozinka " + (if (imaLozinku) "je sačuvana" else "nije sačuvana") + ".",
+            fontSize = 14.sp,
+            color = KOP_ZLATNA
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = {
+                val adresa = mejl.trim()
+                poruka = if (!adresa.contains("@") || !adresa.substringAfter("@").contains(".")) {
+                    "Imejl adresa nije ispravna."
+                } else if (!imaLozinku && lozinkaUnos.isBlank()) {
+                    "Upiši lozinku za aplikaciju."
+                } else {
+                    try {
+                        MejlKopija.sacuvaj(context, adresa, lozinkaUnos)
+                        lozinkaUnos = ""
+                        imaLozinku = MejlKopija.imaLozinku(context)
+                        "Sačuvano. Kopija će se slati na $adresa kad završiš dan."
+                    } catch (e: Exception) {
+                        "Greška pri čuvanju: ${e.message}"
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = KOP_ZLATNA,
+                contentColor = KOP_CRNA
+            )
+        ) {
+            Text(text = "SAČUVAJ PODATKE ZA IMEJL", fontSize = 16.sp)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = {
+                if (!MejlKopija.spremno(context)) {
+                    poruka = "Prvo sačuvaj imejl adresu i lozinku."
+                } else {
+                    poruka = "Šaljem probnu kopiju..."
+                    MejlKopija.posaljiKopiju(context) { greska ->
+                        poruka = greska
+                            ?: "Probna kopija je poslata na ${MejlKopija.adresa(context)}. Proveri sanduče."
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = KOP_TAMNA,
+                contentColor = KOP_ZLATNA
+            )
+        ) {
+            Text(text = "POŠALJI PROBNU KOPIJU", fontSize = 16.sp)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = {
+                MejlKopija.obrisi(context)
+                mejl = ""
+                lozinkaUnos = ""
+                imaLozinku = false
+                poruka = "Imejl adresa i lozinka su obrisani iz telefona."
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = KOP_TAMNA,
+                contentColor = KOP_ZLATNA
+            )
+        ) {
+            Text(text = "OBRIŠI PODATKE ZA IMEJL", fontSize = 14.sp)
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
         Text(
             text = "Vraćanje samo dodaje ono što u telefonu nedostaje. Ništa se ne briše i ne menja.",
             fontSize = 14.sp,
@@ -452,4 +561,33 @@ fun KopijaEkran(naNazad: () -> Unit) {
             Text(text = poruka, fontSize = 18.sp, color = KOP_ZLATNA)
         }
     }
+}
+
+/** Polje za unos na ekranu rezervne kopije u zlatnoj boji. */
+@Composable
+private fun KopPolje(
+    vrednost: String,
+    naPromenu: (String) -> Unit,
+    oznaka: String,
+    tastatura: KeyboardType,
+    sakrij: Boolean
+) {
+    OutlinedTextField(
+        value = vrednost,
+        onValueChange = naPromenu,
+        label = { Text(oznaka) },
+        singleLine = true,
+        visualTransformation = if (sakrij) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = tastatura),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = KOP_ZLATNA,
+            unfocusedTextColor = KOP_ZLATNA,
+            focusedBorderColor = KOP_ZLATNA,
+            unfocusedBorderColor = KOP_ZLATNA,
+            focusedLabelColor = KOP_ZLATNA,
+            unfocusedLabelColor = KOP_ZLATNA,
+            cursorColor = KOP_ZLATNA
+        ),
+        modifier = Modifier.fillMaxWidth()
+    )
 }
