@@ -13,7 +13,10 @@ data class Voznja(
     val startLat: Double? = null,
     val startLon: Double? = null,
     val krajLat: Double? = null,
-    val krajLon: Double? = null
+    val krajLon: Double? = null,
+    /** Čekanje vezano za ovu vožnju. Kad vožnja ima cenu, iznos čekanja je već uračunat u nju. */
+    val cekanjeMin: Int = 0,
+    val cekanjeIznos: Int = 0
 )
 
 sealed class DodavanjeRezultat {
@@ -96,7 +99,8 @@ class RedVoznji(pocetne: List<Voznja> = emptyList()) {
 
         val stara = lista[indeks]
         val nova = stara.copy(
-            cena = iznos,
+            // Prva cena: na nju se dodaje čekanje. Ispravka: upisani iznos je ukupna cena.
+            cena = if (stara.cena == null) iznos + stara.cekanjeIznos else iznos,
             vremeZavrsetka = stara.vremeZavrsetka ?: vreme
         )
         lista[indeks] = nova
@@ -108,7 +112,22 @@ class RedVoznji(pocetne: List<Voznja> = emptyList()) {
         require(iznos > 0) { "Cena mora biti veća od nule" }
         val indeks = lista.indexOfFirst { it.broj == broj }
         if (indeks < 0) return null
-        val nova = lista[indeks].copy(cena = iznos)
+        val stara = lista[indeks]
+        val nova = stara.copy(cena = if (stara.cena == null) iznos + stara.cekanjeIznos else iznos)
+        lista[indeks] = nova
+        return nova
+    }
+
+    /** Dodaje čekanje vožnji; ako već ima cenu, cena raste za iznos čekanja. */
+    fun dodajCekanje(broj: Int, minuti: Int, iznos: Int): Voznja? {
+        val indeks = lista.indexOfFirst { it.broj == broj }
+        if (indeks < 0) return null
+        val stara = lista[indeks]
+        val nova = stara.copy(
+            cena = stara.cena?.plus(iznos),
+            cekanjeMin = stara.cekanjeMin + minuti,
+            cekanjeIznos = stara.cekanjeIznos + iznos
+        )
         lista[indeks] = nova
         return nova
     }
