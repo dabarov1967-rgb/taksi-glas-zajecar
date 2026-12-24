@@ -122,6 +122,9 @@ class PopisSkladiste(context: Context) {
         }
     }
 
+    /** Tačno ako je popis ove smene sačuvan. */
+    fun imaPopis(oznakaSmene: String): Boolean = postavke.contains(PREFIKS + oznakaSmene)
+
     /** Broj smene (1 ili 2) upisan u popisu tog dana, ili null ako nije izabran. */
     fun smenaZa(oznakaSmene: String): Int? {
         val sirov = postavke.getString(PREFIKS + oznakaSmene, null) ?: return null
