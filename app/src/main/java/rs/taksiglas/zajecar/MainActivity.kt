@@ -900,15 +900,34 @@ class MainActivity : ComponentActivity() {
         zavrsiDanProzor = false
         val u = upravljac
         if (u != null) {
+            val bilaSmena = u.oznakaSmene
             try {
                 u.zavrsiDanDugmetom()
             } catch (e: Exception) {
                 poslednjaGreska = "Greška: ${e.message}"
             }
             cekaCenu = u.cekaCenu
+            // Dan je stvarno zatvoren (smena više ne postoji): šalje kopiju na imejl.
+            if (bilaSmena != null && u.oznakaSmene == null) posaljiKopijuNaMejl()
         }
         if (imaDozvolu && ekran == EkranTip.GLAVNI && !rucniUnos && !popisProzor && !glasProzor && !uputstvoProzor && !podesavanjeProzor) {
             kontroler.pocni()
+        }
+    }
+
+    /**
+     * Posle završenog dana šalje kopiju poslovanja na imejl, ali samo ako su adresa i lozinka
+     * upisane (ekran Rezervna kopija). Slanje ide u pozadini; ishod se javi glasom, a greška i na ekranu.
+     */
+    private fun posaljiKopijuNaMejl() {
+        if (!MejlKopija.spremno(applicationContext)) return
+        MejlKopija.posaljiKopiju(applicationContext) { greska ->
+            if (greska == null) {
+                govor.reci("Kopija je poslata na imejl.")
+            } else {
+                poslednjaGreska = "Kopija na imejl nije poslata: $greska"
+                govor.reci("Kopija nije poslata na imejl.")
+            }
         }
     }
 
