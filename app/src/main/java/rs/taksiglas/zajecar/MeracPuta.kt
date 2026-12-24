@@ -234,6 +234,12 @@ object Merac {
         return if (merimo == null) null else pokreni(context, merimo)
     }
 
+    /** Stavka koja se ne meri (čekanje): ne dira merenje vožnje koje je u toku. */
+    fun preskoci(vremeUnosa: Long) {
+        bezMerenja.add(vremeUnosa)
+        poslednjiUnos = maxOf(poslednjiUnos, vremeUnosa)
+    }
+
     private fun pokreni(context: Context, voznja: Voznja): String? {
         poslednjiUnos = maxOf(poslednjiUnos, voznja.vremeUnosa)
         unos = voznja.vremeUnosa
