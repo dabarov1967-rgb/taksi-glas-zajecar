@@ -408,6 +408,37 @@ class UpravljacVoznji(
     }
 
     /**
+     * Upisuje završeno čekanje kao posebnu stavku sa cenom, bez GPS-a i provere duplikata.
+     * Vraća poruku o grešci ili null ako je upisano.
+     */
+    fun upisiCekanje(pocetak: Long, naziv: String, iznos: Int): String? {
+        cekanje = null
+        cekamCenu = false
+        val trenutna = smena
+        val potrebna = jedinstvenaSmena(SmenaPravilo.zaNovuVoznju(trenutna, sat(), zona), trenutna)
+        if (trenutna == null || potrebna.oznaka != trenutna.oznaka) {
+            smena = potrebna
+            red = RedVoznji()
+            radnje.clear()
+            skladiste.sacuvajSmenu(potrebna)
+        }
+        val pre = red.sve()
+        val dodata = red.dodaj(naziv, pocetak, true) as? DodavanjeRezultat.Dodata
+            ?: return "Čekanje nije upisano."
+        val saCenom = red.postaviCenu(iznos, dodata.voznja.broj, sat()) as? CenaRezultat.Postavljena
+            ?: return "Čekanje nije upisano."
+        if (!skladiste.dodaj(potrebna.oznaka, saCenom.voznja)) {
+            naPromena()
+            return "Čekanje nije sačuvano. Proverite telefon."
+        }
+        zapamtiRadnju(pre, "$naziv je uklonjeno.")
+        naNovaVoznja(saCenom.voznja)
+        govor.reci("$naziv, $iznos dinara, upisano.")
+        naPromena()
+        return null
+    }
+
+    /**
      * Ručni unos cene za vožnju iz spiska koja još nema cenu (glasovna komanda radi i dalje).
      * Vraća poruku o grešci ili null ako je cena upisana.
      */
