@@ -290,6 +290,7 @@ class MainActivity : ComponentActivity() {
                                 kontroler.slusajSada()
                             },
                             naCenu = { pritisnutoDugmeCena() },
+                            naCekanje = { pritisnutoCekanje() },
                             naNavigaciju = { navigacijaDoPoslednje() },
                             naPonisti = { otvoriPinPonisti() },
                             naRucno = { otvoriRucniUnos() },
@@ -527,7 +528,10 @@ class MainActivity : ComponentActivity() {
                 AutoKopija.zatrazi(applicationContext)
             },
             otvoriNavigaciju = { adresa -> otvoriNavigaciju(adresa) },
-            naNovaVoznja = { nova -> Dug.postavi(applicationContext, nova, true) }
+            naNovaVoznja = { nova ->
+                if (CekanjeSat.jeCekanje(nova.adresa)) Merac.preskoci(nova.vremeUnosa)
+                Dug.postavi(applicationContext, nova, true)
+            }
         )
     }
 
@@ -725,7 +729,7 @@ class MainActivity : ComponentActivity() {
 
     /** Dugme NAVIGACIJA: odmah otvara navigaciju do poslednje vožnje u nizu. */
     private fun navigacijaDoPoslednje() {
-        val poslednja = voznje.maxByOrNull { it.broj }
+        val poslednja = voznje.filterNot { CekanjeSat.jeCekanje(it.adresa) }.maxByOrNull { it.broj }
         if (poslednja == null) {
             govor.reci("Nema vožnji.")
             return
@@ -884,6 +888,10 @@ class MainActivity : ComponentActivity() {
 
     /** Dugme ZAVRŠI DAN: otvara prozor sa presekom, dan se zatvara tek posle DA, ZAVRŠI. */
     private fun otvoriZavrsiDan() {
+        if (CekanjeSat.radi(this)) {
+            govor.reci("Prvo zaustavi čekanje.")
+            return
+        }
         kontroler.zaustavi()
         cekaCenu = false
         zavrsiDanProzor = true
@@ -936,6 +944,10 @@ class MainActivity : ComponentActivity() {
     /** Krug smene: ako druga smena radi, traži PIN; inače odmah ulazi u izabranu smenu. */
     private fun pritisnutaSmena(slot: Int) {
         val u = upravljac ?: return
+        if (CekanjeSat.radi(this)) {
+            govor.reci("Prvo zaustavi čekanje.")
+            return
+        }
         if (Merac.aktivan || Merac.ceka) {
             govor.reci("Prvo završi merenje vožnje.")
             return
@@ -1007,6 +1019,37 @@ class MainActivity : ComponentActivity() {
             }
         }
         zatvoriVracanje()
+    }
+
+    // ---- čekanje ----
+
+    /** Dugme ČEKANJE: prvi pritisak pali sat, drugi ga gasi i upisuje iznos. */
+    private fun pritisnutoCekanje() {
+        if (!CekanjeSat.radi(this)) {
+            CekanjeSat.pocni(this)
+            govor.reci("Čekanje počinje.")
+            return
+        }
+        val u = upravljac ?: return
+        val pocetak = CekanjeSat.pocetak(this)
+        val minuti = CekanjeSat.minuti(pocetak, System.currentTimeMillis())
+        if (minuti < 1) {
+            CekanjeSat.ugasi(this)
+            govor.reci("Čekanje kraće od minuta nije upisano.")
+            return
+        }
+        val iznos = CekanjeSat.iznos(minuti, CekanjeSat.cenaSata(this))
+        try {
+            val greska = u.upisiCekanje(pocetak, CekanjeSat.naziv(minuti), iznos)
+            if (greska == null) {
+                CekanjeSat.ugasi(this)
+            } else {
+                poslednjaGreska = greska
+            }
+        } catch (e: Exception) {
+            poslednjaGreska = "Greška: ${e.message}"
+        }
+        cekaCenu = u.cekaCenu
     }
 
     // ---- ručni unos ----
@@ -1613,7 +1656,8 @@ private fun EkVelikoDugme(
     slovo: TextUnit,
     naKlik: () -> Unit,
     modifier: Modifier = Modifier,
-    broj: Int? = null
+    broj: Int? = null,
+    uspravno: Boolean = false
 ) {
     Button(
         onClick = naKlik,
@@ -1626,9 +1670,16 @@ private fun EkVelikoDugme(
         ),
         contentPadding = PaddingValues(horizontal = 6.dp)
     ) {
-        EkIkona(ikona, bojaIkone, 24.dp)
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(text = tekst, fontSize = slovo, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        if (uspravno) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                EkIkona(ikona, bojaIkone, 22.dp)
+                Text(text = tekst, fontSize = slovo, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            }
+        } else {
+            EkIkona(ikona, bojaIkone, 24.dp)
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(text = tekst, fontSize = slovo, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        }
         if (broj != null) {
             Spacer(modifier = Modifier.width(10.dp))
             Text(
@@ -1638,6 +1689,57 @@ private fun EkVelikoDugme(
                 color = EK_CRVENA,
                 maxLines = 1
             )
+        }
+    }
+}
+
+/** Dugme ČEKANJE: dok sat teče crveno je i pokazuje vreme i iznos. */
+@Composable
+private fun DugmeCekanje(naKlik: () -> Unit, modifier: Modifier = Modifier) {
+    val kontekst = androidx.compose.ui.platform.LocalContext.current
+    var sada by remember { mutableStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            sada = System.currentTimeMillis()
+            kotlinx.coroutines.delay(500L)
+        }
+    }
+    // Čita se posle "sada", pa se dugme osvežava i odmah posle paljenja i gašenja.
+    val pocetak = if (sada > 0L) CekanjeSat.pocetak(kontekst) else 0L
+    val radi = pocetak > 0L
+    Button(
+        onClick = {
+            naKlik()
+            sada = System.currentTimeMillis()
+        },
+        modifier = modifier.height(64.dp),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.5.dp, if (radi) Color(0xFFFF4D4D) else ZLATNA),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (radi) EK_CRVENA else EK_ZLATNA_POZ,
+            contentColor = EK_TEKST
+        ),
+        contentPadding = PaddingValues(horizontal = 4.dp)
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (radi) {
+                val minuti = CekanjeSat.minuti(pocetak, sada)
+                Text(
+                    text = CekanjeSat.vreme(sada - pocetak),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
+                Text(
+                    text = "${CekanjeSat.iznos(minuti, CekanjeSat.cenaSata(kontekst))} RSD",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            } else {
+                EkIkona(EkIkonaTip.SAT, ZLATNA, 22.dp)
+                Text(text = "ČEKANJE", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            }
         }
     }
 }
@@ -2014,6 +2116,7 @@ private fun Ekran(
     naDozvolu: () -> Unit,
     naVoznju: () -> Unit,
     naCenu: () -> Unit,
+    naCekanje: () -> Unit,
     naNavigaciju: () -> Unit,
     naPonisti: () -> Unit,
     naRucno: () -> Unit,
@@ -2054,7 +2157,7 @@ private fun Ekran(
 
     val ukupno = voznje.sumOf { Dug.iznos(it) }
     val bezCene = voznje.count { it.cena == null }
-    val brojPoslednje = voznje.maxByOrNull { it.broj }?.broj
+    val brojPoslednje = voznje.filterNot { CekanjeSat.jeCekanje(it.adresa) }.maxByOrNull { it.broj }?.broj
     val kontekstEkrana = androidx.compose.ui.platform.LocalContext.current
     val (brojDispecar, brojVozac) = PorekloVoznji.brojevi(kontekstEkrana, voznje)
     // Kilometri cele smene (non-stop merenje); bez merenja smene zbir izmerenih vožnji.
@@ -2158,7 +2261,7 @@ private fun Ekran(
                     verticalAlignment = Alignment.Bottom
                 ) {
                     Text(
-                        text = voznje.size.toString(),
+                        text = voznje.count { !CekanjeSat.jeCekanje(it.adresa) }.toString(),
                         fontSize = 32.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = ZLATNA
@@ -2282,7 +2385,7 @@ private fun Ekran(
         if (imaDozvolu || voznje.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (imaDozvolu) {
                     EkVelikoDugme(
@@ -2295,11 +2398,13 @@ private fun Ekran(
                         bojaIkone = if (cekaCenu) CRNA else EK_PLAVA,
                         bojaOkvira = if (cekaCenu) ZLATNA else EK_PLAVA,
                         visina = 64.dp,
-                        slovo = 16.sp,
+                        slovo = 13.sp,
                         naKlik = naCenu,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        uspravno = true
                     )
                 }
+                DugmeCekanje(naCekanje, Modifier.weight(1f))
                 if (voznje.isNotEmpty()) {
                     EkVelikoDugme(
                         ikona = EkIkonaTip.NAV,
@@ -2309,9 +2414,10 @@ private fun Ekran(
                         bojaIkone = EK_PLAVA,
                         bojaOkvira = EK_PLAVA,
                         visina = 64.dp,
-                        slovo = 16.sp,
+                        slovo = 13.sp,
                         naKlik = naNavigaciju,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        uspravno = true
                     )
                 }
             }
@@ -2526,28 +2632,4 @@ private fun PotpisJedanRed(tekst: String, modifier: Modifier = Modifier) {
  * a ispod kruga sitnim slovima piše "smena".
  */
 @Composable
-private fun SmenaKrug(broj: Int, radi: Boolean, naPritisak: () -> Unit) {
-    val boja = if (radi) Color(0xFF43A047) else Color(0xFFE53935)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(58.dp)
-                .clip(CircleShape)
-                .background(boja)
-                .clickable(onClick = naPritisak),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = broj.toString(),
-                fontSize = 30.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color.Black
-            )
-        }
-        Text(
-            text = "smena",
-            fontSize = 11.sp,
-            color = Color(0xFFBDBDBD)
-        )
-    }
-}
+private fun SmenaKrug(broj: Int, radi: Boolean, naPrit
