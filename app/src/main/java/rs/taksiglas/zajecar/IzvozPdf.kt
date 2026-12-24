@@ -101,9 +101,17 @@ object IzvozPdf {
                 Merac.metriVoznje(context, v.vremeUnosa)?.let { km[v.vremeUnosa] = it }
             }
         }
+        // Popis svake smene (imena, kilometraža, gorivo), samo ako je sačuvan.
+        val skladistePopisa = PopisSkladiste(context)
+        val popisi = HashMap<String, PopisPodaci>()
+        for (dan in dani) {
+            if (skladistePopisa.imaPopis(dan.oznaka)) {
+                popisi[dan.oznaka] = skladistePopisa.ucitaj(dan.oznaka)
+            }
+        }
         upravljac.print(
             imeDokumenta,
-            IzvozAdapter(imeDokumenta, naslovPerioda, dani, poreklo, km),
+            IzvozAdapter(imeDokumenta, naslovPerioda, dani, poreklo, km, popisi),
             atributi
         )
     }
@@ -114,7 +122,8 @@ private class IzvozAdapter(
     private val naslovPerioda: String,
     private val dani: List<DanIzvoza>,
     private val poreklo: Map<Long, String>,
-    private val km: Map<Long, Float>
+    private val km: Map<Long, Float>,
+    private val popisi: Map<String, PopisPodaci>
 ) : PrintDocumentAdapter() {
 
     private var dokument: PdfDocument? = null
@@ -140,11 +149,11 @@ private class IzvozAdapter(
             val visina = if (velicina != null) velicina.heightMils * 72 / 1000 else 842
 
             val probni = PdfDocument()
-            val brojStrana = Crtac(probni, sirina, visina, naslovPerioda, poreklo, km, 0).nacrtaj(dani)
+            val brojStrana = Crtac(probni, sirina, visina, naslovPerioda, poreklo, km, popisi, 0).nacrtaj(dani)
             probni.close()
 
             val pravi = PdfDocument()
-            Crtac(pravi, sirina, visina, naslovPerioda, poreklo, km, brojStrana).nacrtaj(dani)
+            Crtac(pravi, sirina, visina, naslovPerioda, poreklo, km, popisi, brojStrana).nacrtaj(dani)
             dokument = pravi
 
             val info = PrintDocumentInfo.Builder(imeDokumenta + ".pdf")
@@ -196,6 +205,7 @@ private class Crtac(
     private val naslovPerioda: String,
     private val poreklo: Map<Long, String>,
     private val km: Map<Long, Float>,
+    private val popisi: Map<String, PopisPodaci>,
     private val ukupnoStrana: Int
 ) {
     private val zona: ZoneId = ZoneId.systemDefault()
@@ -407,7 +417,58 @@ private class Crtac(
             crtajZaglavljeDana(dan, voznje.size, true)
         }
         crtajZbirDana(voznje)
+        crtajPopisSmene(dan)
         y += 16f
+    }
+
+    /** Podaci iz popisa smene: ko je radio, kilometraža sa kilometar-sata, gorivo i obračun. */
+    private fun crtajPopisSmene(dan: DanIzvoza) {
+        val popis = popisi[dan.oznaka]
+        if (popis == null) {
+            if (y + 18f > donjaGranica) novaStrana()
+            platno.drawText("Popis za ovu smenu nije sačuvan.", margina + kolPocetak, y + 10f, sitan)
+            y += 18f
+            return
+        }
+        val obracun = PopisPravilo.izracunaj(dan.voznje.sumOf { Dug.iznos(it) }, popis)
+        val redovi = listOf(
+            Pair("Vozač", popis.vozac.ifEmpty { "—" }),
+            Pair("Dispičarka", popis.dispicarka.ifEmpty { "—" }),
+            Pair("Početna kilometraža", popis.pocetnaKm?.toString() ?: "—"),
+            Pair("Završna kilometraža", popis.zavrsnaKm?.toString() ?: "—"),
+            Pair("Pređeno (kilometar-sat)", obracun.predjeno?.let { "$it km" } ?: "—"),
+            Pair("Plin", IzvozPdf.iznos(popis.plin)),
+            Pair("Benzin", IzvozPdf.iznos(popis.benzin)),
+            Pair("Ostali troškovi", IzvozPdf.iznos(popis.ostaliTroskovi)),
+            Pair("Dnevnica (${obracun.oznaka})", IzvozPdf.iznos(obracun.dnevnica)),
+            Pair("OSTALO", IzvozPdf.iznos(obracun.ostalo))
+        )
+        val visinaStavke = 16f
+        // Ceo blok ostaje na istoj strani.
+        if (y + 6f + visinaStavke * (redovi.size + 1) > donjaGranica) novaStrana()
+
+        val desno = margina + sirinaSadrzaja
+        y += 6f
+        platno.drawRect(margina, y, desno, y + visinaStavke, bojaBlaga)
+        platno.drawText(
+            "POPIS  ·  " + IzvozPdf.naslovSmene(dan),
+            margina + kolBr,
+            y + 12f,
+            podebljan
+        )
+        y += visinaStavke
+        for ((oznaka, vrednost) in redovi) {
+            val jako = oznaka == "OSTALO"
+            platno.drawText(oznaka, margina + kolPocetak, y + 12f, if (jako) podebljan else obican)
+            platno.drawText(
+                skrati(vrednost, obicanDesno, sirinaSadrzaja * 0.55f),
+                desno - 8f,
+                y + 12f,
+                if (jako) podebljanDesno else obicanDesno
+            )
+            platno.drawRect(margina, y + visinaStavke - 0.5f, desno, y + visinaStavke, bojaLinija)
+            y += visinaStavke
+        }
     }
 
     private fun crtajZaglavljeDana(dan: DanIzvoza, broj: Int, nastavak: Boolean) {
@@ -522,7 +583,15 @@ private class Crtac(
         if (dani.size > 1) crtajPregledPoDanima(dani)
 
         val neplaceno = sve.sumOf { Dug.dug(it) }
-        val dodatnih = (if (bezCene > 0) 1 else 0) + (if (neplaceno > 0) 1 else 0)
+        val popisiPerioda = dani.mapNotNull { popisi[it.oznaka] }
+        val plin = popisiPerioda.sumOf { it.plin }
+        val benzin = popisiPerioda.sumOf { it.benzin }
+        val predjeno = popisiPerioda.sumOf {
+            PopisPravilo.izracunaj(0, it).predjeno ?: 0
+        }
+        val imaPopis = popisiPerioda.isNotEmpty()
+        val dodatnih = (if (bezCene > 0) 1 else 0) + (if (neplaceno > 0) 1 else 0) +
+            (if (imaPopis) 1 else 0)
         val visinaKutije = 56f + 14f * dodatnih
         if (y + visinaKutije > donjaGranica) novaStrana()
 
@@ -535,6 +604,16 @@ private class Crtac(
         }
         platno.drawText(IzvozPdf.iznos(ukupno), desno - 16f, y + 38f, ukupnoIznos)
         var linija = 0
+        if (imaPopis) {
+            platno.drawText(
+                "Iz popisa: plin ${IzvozPdf.iznos(plin)} · benzin ${IzvozPdf.iznos(benzin)}" +
+                    " · pređeno $predjeno km",
+                margina + 16f,
+                y + 62f,
+                sitnoBelo
+            )
+            linija++
+        }
         if (bezCene > 0) {
             platno.drawText(
                 "Vožnje bez cene (nisu u zbiru): $bezCene",
