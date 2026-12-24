@@ -18,12 +18,19 @@ object CekanjeSat {
 
     fun radi(context: Context): Boolean = pocetak(context) > 0L
 
-    fun pocni(context: Context) {
-        postavke(context).edit().putLong("pocetak", System.currentTimeMillis()).apply()
+    /** Pali sat za vožnju koja je upisana u trenutku [voznja] (vremeUnosa). */
+    fun pocni(context: Context, voznja: Long) {
+        postavke(context).edit()
+            .putLong("pocetak", System.currentTimeMillis())
+            .putLong("voznja", voznja)
+            .apply()
     }
 
+    /** vremeUnosa vožnje za koju sat teče, ili 0. */
+    fun voznja(context: Context): Long = postavke(context).getLong("voznja", 0L)
+
     fun ugasi(context: Context) {
-        postavke(context).edit().remove("pocetak").apply()
+        postavke(context).edit().remove("pocetak").remove("voznja").apply()
     }
 
     fun cenaSata(context: Context): Int = postavke(context).getInt("cena_sata", PODRAZUMEVANA_CENA)
