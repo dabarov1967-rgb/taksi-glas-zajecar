@@ -1023,14 +1023,19 @@ class MainActivity : ComponentActivity() {
 
     // ---- čekanje ----
 
-    /** Dugme ČEKANJE: prvi pritisak pali sat, drugi ga gasi i upisuje iznos. */
+    /** Dugme ČEKANJE: prvi pritisak pali sat na tekućoj vožnji, drugi ga gasi i dodaje iznos. */
     private fun pritisnutoCekanje() {
+        val u = upravljac ?: return
         if (!CekanjeSat.radi(this)) {
-            CekanjeSat.pocni(this)
-            govor.reci("Čekanje počinje.")
+            val tekuca = u.tekucaVoznja()
+            if (tekuca == null) {
+                govor.reci("Nema vožnje u toku.")
+                return
+            }
+            CekanjeSat.pocni(this, tekuca.vremeUnosa)
+            govor.reci("Čekanje počinje, vožnja ${tekuca.broj}.")
             return
         }
-        val u = upravljac ?: return
         val pocetak = CekanjeSat.pocetak(this)
         val minuti = CekanjeSat.minuti(pocetak, System.currentTimeMillis())
         if (minuti < 1) {
@@ -1038,9 +1043,16 @@ class MainActivity : ComponentActivity() {
             govor.reci("Čekanje kraće od minuta nije upisano.")
             return
         }
+        // Vožnja na kojoj je sat upaljen; ako je u međuvremenu obrisana, ide na tekuću.
+        val voznja = u.voznjaPoUnosu(CekanjeSat.voznja(this)) ?: u.tekucaVoznja()
+        if (voznja == null) {
+            CekanjeSat.ugasi(this)
+            govor.reci("Vožnja više ne postoji, čekanje nije upisano.")
+            return
+        }
         val iznos = CekanjeSat.iznos(minuti, CekanjeSat.cenaSata(this))
         try {
-            val greska = u.upisiCekanje(pocetak, CekanjeSat.naziv(minuti), iznos)
+            val greska = u.upisiCekanje(voznja.broj, minuti, iznos)
             if (greska == null) {
                 CekanjeSat.ugasi(this)
             } else {
@@ -2049,6 +2061,14 @@ private fun EkKarticaVoznje(
                 color = if (dug) crvena else EK_TEKST
             )
             Text(text = "$pocetak – $kraj", fontSize = 13.sp, color = EK_BLEDO)
+            if (v.cekanjeMin > 0) {
+                Text(
+                    text = "Čekanje: ${v.cekanjeMin} min · ${v.cekanjeIznos} RSD" +
+                        (if (v.cena != null) " (u ceni)" else " (dodaje se na cenu)"),
+                    fontSize = 13.sp,
+                    color = ZLATNA
+                )
+            }
             if (metriVoznje != null) {
                 Text(
                     text = "Pređeno: ${Merac.kilometri(metriVoznje)} km" +
