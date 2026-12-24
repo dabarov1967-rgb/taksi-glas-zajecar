@@ -2632,4 +2632,28 @@ private fun PotpisJedanRed(tekst: String, modifier: Modifier = Modifier) {
  * a ispod kruga sitnim slovima piše "smena".
  */
 @Composable
-private fun SmenaKrug(broj: Int, radi: Boolean, naPrit
+private fun SmenaKrug(broj: Int, radi: Boolean, naPritisak: () -> Unit) {
+    val boja = if (radi) Color(0xFF43A047) else Color(0xFFE53935)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(58.dp)
+                .clip(CircleShape)
+                .background(boja)
+                .clickable(onClick = naPritisak),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = broj.toString(),
+                fontSize = 30.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.Black
+            )
+        }
+        Text(
+            text = "smena",
+            fontSize = 11.sp,
+            color = Color(0xFFBDBDBD)
+        )
+    }
+}
