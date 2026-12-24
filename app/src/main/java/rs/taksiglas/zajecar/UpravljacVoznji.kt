@@ -407,33 +407,34 @@ class UpravljacVoznji(
         return null
     }
 
+    /** Vožnja koja je sada na redu: najstarija koja još nema vreme završetka. */
+    fun tekucaVoznja(): Voznja? = red.sve()
+        .filter { !CekanjeSat.jeCekanje(it.adresa) && it.vremeZavrsetka == null }
+        .minByOrNull { it.broj }
+
+    /** Vožnja upisana u trenutku [vremeUnosa], ili null (na primer ako je obrisana). */
+    fun voznjaPoUnosu(vremeUnosa: Long): Voznja? =
+        red.sve().firstOrNull { it.vremeUnosa == vremeUnosa }
+
     /**
-     * Upisuje završeno čekanje kao posebnu stavku sa cenom, bez GPS-a i provere duplikata.
+     * Upisuje završeno čekanje na vožnju broj [broj], ne kao posebnu stavku.
      * Vraća poruku o grešci ili null ako je upisano.
      */
-    fun upisiCekanje(pocetak: Long, naziv: String, iznos: Int): String? {
+    fun upisiCekanje(broj: Int, minuti: Int, iznos: Int): String? {
         cekanje = null
         cekamCenu = false
-        val trenutna = smena
-        val potrebna = jedinstvenaSmena(SmenaPravilo.zaNovuVoznju(trenutna, sat(), zona), trenutna)
-        if (trenutna == null || potrebna.oznaka != trenutna.oznaka) {
-            smena = potrebna
-            red = RedVoznji()
-            radnje.clear()
-            skladiste.sacuvajSmenu(potrebna)
-        }
+        val oznaka = smena?.oznaka ?: return "Čekanje nije upisano."
         val pre = red.sve()
-        val dodata = red.dodaj(naziv, pocetak, true) as? DodavanjeRezultat.Dodata
+        val izmenjena = red.dodajCekanje(broj, minuti, iznos)
             ?: return "Čekanje nije upisano."
-        val saCenom = red.postaviCenu(iznos, dodata.voznja.broj, sat()) as? CenaRezultat.Postavljena
-            ?: return "Čekanje nije upisano."
-        if (!skladiste.dodaj(potrebna.oznaka, saCenom.voznja)) {
+        if (!skladiste.azuriraj(oznaka, izmenjena)) {
+            red = RedVoznji(pre)
             naPromena()
             return "Čekanje nije sačuvano. Proverite telefon."
         }
-        zapamtiRadnju(pre, "$naziv je uklonjeno.")
-        naNovaVoznja(saCenom.voznja)
-        govor.reci("$naziv, $iznos dinara, upisano.")
+        zapamtiRadnju(pre, "Vožnja $broj, čekanje je uklonjeno.")
+        val ukupno = izmenjena.cena?.let { " Ukupno $it dinara." } ?: ""
+        govor.reci("Vožnja $broj, čekanje $minuti minuta, $iznos dinara, upisano.$ukupno")
         naPromena()
         return null
     }
@@ -743,7 +744,12 @@ class UpravljacVoznji(
                     )
                 } else {
                     val osnova = if (rezultat.prethodnaCena == null) {
-                        "Vožnja ${voznja.broj}, ${voznja.adresa}, ${cena.iznos} dinara"
+                        "Vožnja ${voznja.broj}, ${voznja.adresa}, ${cena.iznos} dinara" +
+                            if (voznja.cekanjeIznos > 0) {
+                                ", sa čekanjem ${voznja.cena} dinara"
+                            } else {
+                                ""
+                            }
                     } else {
                         "Vožnja ${voznja.broj}, cena promenjena sa ${rezultat.prethodnaCena} " +
                             "na ${cena.iznos} dinara."
@@ -751,7 +757,14 @@ class UpravljacVoznji(
                     val kljucSela = StalneCene.kljuc(voznja.adresa)
                     val staraCenaSela =
                         if (kljucSela != null) skladiste.stalneCene()[kljucSela] else null
-                    val dodatak = zapamtiAkoSelo(voznja.adresa, cena.iznos)
+                    // Cena sela se pamti bez čekanja.
+                    val bezCekanja = if (rezultat.prethodnaCena == null) {
+                        cena.iznos
+                    } else {
+                        cena.iznos - voznja.cekanjeIznos
+                    }
+                    val dodatak =
+                        if (bezCekanja > 0) zapamtiAkoSelo(voznja.adresa, bezCekanja) else null
                     val opis = if (rezultat.prethodnaCena == null) {
                         "Vožnja ${voznja.broj}, cena ${cena.iznos} je uklonjena."
                     } else {
