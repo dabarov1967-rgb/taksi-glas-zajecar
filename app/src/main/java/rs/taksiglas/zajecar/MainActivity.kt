@@ -1711,7 +1711,7 @@ private fun SweetVrh(
     naPoPutnika: () -> Unit
 ) {
     val sirina = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
-    val visina = (sirina / SWEET_ODNOS * 0.66f).dp
+    val visina = (sirina / SWEET_ODNOS * 0.56f).dp
     val pozadina = slikaIzResursa("pozadina_taksi")
     val logo = slikaIzResursa("logo_taksi")
     Box(
@@ -1735,7 +1735,7 @@ private fun SweetVrh(
                     Brush.verticalGradient(
                         0f to Color(0x59000000),
                         0.22f to Color.Transparent,
-                        0.62f to Color.Transparent,
+                        0.85f to Color.Transparent,
                         1f to CRNA
                     )
                 )
@@ -2040,9 +2040,10 @@ private fun Ekran(
         Stanje.GRESKA, Stanje.BEZ_DOZVOLE, Stanje.NEDOSTUPNO -> Color(0xFFEF5350)
     }
 
+    val sweetIzgled = izgled == IzgledEkrana.SWEET
     val tekstStanja = when (stanje) {
         Stanje.MIRUJE ->
-            if (stalnoSlusanje) "" else stringResource(R.string.status_pritisni)
+            if (stalnoSlusanje || sweetIzgled) "" else stringResource(R.string.status_pritisni)
         Stanje.SLUSA -> stringResource(R.string.status_slusam)
         Stanje.OBRADJUJE -> stringResource(R.string.status_obradjujem)
         Stanje.GOVORI -> stringResource(R.string.status_govorim)
@@ -2091,7 +2092,7 @@ private fun Ekran(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp),
+                .padding(top = 0.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -2101,25 +2102,25 @@ private fun Ekran(
         ) {
             Box(
                 modifier = Modifier
-                    .size(140.dp)
+                    .size(80.dp)
                     .clip(CircleShape)
                     .background(bojaIndikatora.copy(alpha = 0.07f))
             )
             Box(
                 modifier = Modifier
-                    .size(122.dp)
+                    .size(72.dp)
                     .clip(CircleShape)
                     .background(bojaIndikatora.copy(alpha = 0.13f))
             )
             Box(
                 modifier = Modifier
-                    .size(104.dp)
+                    .size(64.dp)
                     .clip(CircleShape)
                     .background(CRNA)
                     .border(3.dp, bojaIndikatora, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                EkIkona(EkIkonaTip.MIK, ZLATNA, 44.dp)
+                EkIkona(EkIkonaTip.MIK, ZLATNA, 32.dp)
             }
         }
         SmenaKrug(broj = 2, radi = aktivnaSmena == 2, naPritisak = { naSmenu(2) })
@@ -2145,7 +2146,7 @@ private fun Ekran(
                     if (sweet) SWEET_OKVIR else EK_OKVIR,
                     RoundedCornerShape(if (sweet) 28.dp else 20.dp)
                 )
-                .padding(horizontal = 8.dp, vertical = 16.dp),
+                .padding(horizontal = 8.dp, vertical = if (sweet) 6.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
@@ -2459,9 +2460,9 @@ private fun Ekran(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 24.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
                 content = sadrzaj
             )
         }
