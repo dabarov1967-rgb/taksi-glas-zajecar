@@ -7,6 +7,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.KeyStore
+import java.time.LocalDate
 import java.util.Properties
 import javax.activation.DataHandler
 import javax.crypto.Cipher
@@ -93,6 +94,13 @@ object MejlKopija {
         val ime = KopijaPodataka.imeKopije(app)
         val sadrzaj = KopijaPodataka.napraviJson(app).toByteArray(Charsets.UTF_8)
 
+        // Ako PDF ne uspe, kopija se ipak šalje.
+        val izvestaj: Pair<String, ByteArray>? = try {
+            napraviIzvestaj(app)
+        } catch (e: Exception) {
+            null
+        }
+
         val (host, port) = smtpServer(adresa)
         val svojstva = Properties().apply {
             put("mail.smtp.host", host)
@@ -108,7 +116,15 @@ object MejlKopija {
         })
 
         val tekst = MimeBodyPart().apply {
-            setText("Kopija poslovanja (Taksi Sweet). Dan je zatvoren. Fajl u prilogu: $ime", "UTF-8")
+            val uzIzvestaj = if (izvestaj != null) {
+                " i izveštaj vožnji: ${izvestaj.first}"
+            } else {
+                ". PDF izveštaj nije napravljen"
+            }
+            setText(
+                "Kopija poslovanja (Taksi Sweet). Dan je zatvoren. U prilogu: $ime$uzIzvestaj.",
+                "UTF-8"
+            )
         }
         val prilog = MimeBodyPart().apply {
             dataHandler = DataHandler(ByteArrayDataSource(sadrzaj, "application/json"))
@@ -121,10 +137,41 @@ object MejlKopija {
             setContent(MimeMultipart().apply {
                 addBodyPart(tekst)
                 addBodyPart(prilog)
+                if (izvestaj != null) {
+                    addBodyPart(MimeBodyPart().apply {
+                        dataHandler =
+                            DataHandler(ByteArrayDataSource(izvestaj.second, "application/pdf"))
+                        fileName = izvestaj.first
+                    })
+                }
             })
         }
         Transport.send(poruka)
         return null
+    }
+
+    /** PDF izveštaj za poslednji datum sa vožnjama (sve smene tog datuma): ime i sadržaj. */
+    private fun napraviIzvestaj(app: Context): Pair<String, ByteArray>? {
+        val baza = VoznjaBaza(app)
+        try {
+            val saDatumom = baza.smene().mapNotNull { smena ->
+                try {
+                    LocalDate.parse(smena.oznaka.take(10)) to smena.oznaka
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            val datum = saDatumom.maxOfOrNull { it.first } ?: return null
+            val skladiste = SkladisteSqlite(app)
+            val dani = saDatumom.filter { it.first == datum }
+                .map { DanIzvoza(datum, baza.ucitaj(it.second), it.second, skladiste.brojSmene(it.second)) }
+                .filter { it.voznje.isNotEmpty() }
+            if (dani.isEmpty()) return null
+            val pdf = IzvozPdf.uBajtove(app, IzvozPdf.naslovDana(datum), dani)
+            return "Izvestaj_voznji_$datum.pdf" to pdf
+        } finally {
+            baza.close()
+        }
     }
 
     /** SMTP server za adresu: Gmail i Yahoo imaju poznate servere, za ostale se pogađa smtp.domen. */
