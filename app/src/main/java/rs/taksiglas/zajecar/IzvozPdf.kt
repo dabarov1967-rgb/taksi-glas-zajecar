@@ -468,7 +468,10 @@ private class Crtac(
             y += 18f
             return
         }
-        val obracun = PopisPravilo.izracunaj(dan.voznje.sumOf { Dug.iznos(it) }, popis)
+        val obracun = PopisPravilo.izracunaj(
+            dan.voznje.sumOf { Dug.iznos(it) }, popis,
+            PopisPravilo.posebanPazar(dan.voznje, popis)
+        )
         val redovi = listOf(
             Pair("Vozač", popis.vozac.ifEmpty { "—" }),
             Pair("Dispičarka", popis.dispicarka.ifEmpty { "—" }),

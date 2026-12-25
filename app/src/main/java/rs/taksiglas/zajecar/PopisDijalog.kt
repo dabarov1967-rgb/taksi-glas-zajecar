@@ -1,5 +1,6 @@
 package rs.taksiglas.zajecar
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +12,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -20,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
@@ -43,6 +47,13 @@ private fun popisKmVrednost(tekst: String): Int? {
     return if (tekst.isEmpty()) null else tekst.toIntOrNull()
 }
 
+/** Prazno polje znači predloženih 25%. Null ako nije broj od 0 do 100. */
+private fun procenatVrednost(tekst: String): Int? {
+    val t = tekst.trim()
+    if (t.isEmpty()) return PopisPravilo.PROCENAT_POSEBNI
+    return t.toIntOrNull()?.takeIf { it in 0..100 }
+}
+
 private fun proveriPopis(
     vozac: String,
     dispicarka: String,
@@ -52,7 +63,9 @@ private fun proveriPopis(
     benzin: String,
     ostali: String,
     plinL: String,
-    benzinL: String
+    benzinL: String,
+    posebne: Set<Long>,
+    procenat: String
 ): ProveraPopisa {
     val p = pocetna.trim()
     val z = zavrsna.trim()
@@ -77,6 +90,8 @@ private fun proveriPopis(
         ?: return ProveraPopisa(null, "Plin litri: upiši broj, npr. 30,5.")
     val benzinLitara = PopisPravilo.saberiLitre(benzinL)
         ?: return ProveraPopisa(null, "Benzin litri: upiši broj, npr. 10,5.")
+    val posebanProcenat = procenatVrednost(procenat)
+        ?: return ProveraPopisa(null, "Procenat: upiši broj od 0 do 100, npr. 25.")
     return ProveraPopisa(
         PopisPodaci(
             vozac = vozac.trim().replace(VISE_RAZMAKA_POPIS, " "),
@@ -87,7 +102,9 @@ private fun proveriPopis(
             benzin = benzinIznos,
             ostaliTroskovi = ostaliIznos,
             plinLitara = plinLitara,
-            benzinLitara = benzinLitara
+            benzinLitara = benzinLitara,
+            posebneVoznje = posebne,
+            posebanProcenat = posebanProcenat
         ),
         null
     )
@@ -115,6 +132,7 @@ fun PopisDijalog(
     neplaceno: Int = 0,
     smena: Int? = null,
     kmVoznje: Double = 0.0,
+    voznje: List<Voznja> = emptyList(),
     naSacuvaj: (PopisPodaci) -> String?,
     naStampaj: (PopisPodaci) -> String?,
     naZatvori: () -> Unit
@@ -136,6 +154,9 @@ fun PopisDijalog(
     var benzinL by remember {
         mutableStateOf(if (podaci.benzinLitara > 0) PopisPravilo.litri(podaci.benzinLitara) else "")
     }
+    var posebne by remember { mutableStateOf(podaci.posebneVoznje) }
+    var procenatTekst by remember { mutableStateOf(podaci.posebanProcenat.toString()) }
+    var spisakOtvoren by remember { mutableStateOf(false) }
     var greska by remember { mutableStateOf("") }
 
     val pregled = PopisPravilo.izracunaj(
@@ -145,15 +166,19 @@ fun PopisDijalog(
             zavrsnaKm = popisKmVrednost(zavrsna.trim()),
             plin = PopisPravilo.saberi(plin) ?: 0,
             benzin = PopisPravilo.saberi(benzin) ?: 0,
-            ostaliTroskovi = PopisPravilo.saberi(ostali) ?: 0
-        )
+            ostaliTroskovi = PopisPravilo.saberi(ostali) ?: 0,
+            posebneVoznje = posebne,
+            posebanProcenat = procenatVrednost(procenatTekst) ?: PopisPravilo.PROCENAT_POSEBNI
+        ),
+        PopisPravilo.posebanPazar(voznje, PopisPodaci(posebneVoznje = posebne))
     )
     val ostaliIznos = PopisPravilo.saberi(ostali) ?: 0
     val gorivo = (PopisPravilo.saberi(plin) ?: 0) + (PopisPravilo.saberi(benzin) ?: 0)
 
     val izvrsi: ((PopisPodaci) -> String?) -> Unit = { akcija ->
         val provera = proveriPopis(
-            vozac, dispicarka, pocetna, zavrsna, plin, benzin, ostali, plinL, benzinL
+            vozac, dispicarka, pocetna, zavrsna, plin, benzin, ostali, plinL, benzinL,
+            posebne, procenatTekst
         )
         val novi = provera.podaci
         if (novi == null) {
@@ -265,6 +290,56 @@ fun PopisDijalog(
                     fontSize = 12.sp,
                     color = ZLATNA_POPIS
                 )
+
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(onClick = { spisakOtvoren = !spisakOtvoren }) {
+                    Text(
+                        text = if (spisakOtvoren) "ZATVORI SPISAK VOŽNJI" else "PROCENAT PO VOŽNJAMA",
+                        fontSize = 16.sp,
+                        color = ZLATNA_POPIS
+                    )
+                }
+                if (spisakOtvoren) {
+                    OutlinedTextField(
+                        value = procenatTekst,
+                        onValueChange = { procenatTekst = it },
+                        label = { Text("Procenat za štiklirane vožnje") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = poljeBojePopis(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    // Neplaćene vožnje nisu u pazaru, pa ih nema na spisku.
+                    val zaIzbor = voznje.filter { Dug.iznos(it) > 0 }
+                    if (zaIzbor.isEmpty()) {
+                        Text(text = "Nema vožnji sa cenom.", fontSize = 14.sp, color = ZLATNA_POPIS)
+                    }
+                    for (v in zaIzbor) {
+                        val oznacena = v.vremeUnosa in posebne
+                        val promeni = {
+                            posebne = if (oznacena) posebne - v.vremeUnosa else posebne + v.vremeUnosa
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().clickable { promeni() }
+                        ) {
+                            Checkbox(
+                                checked = oznacena,
+                                onCheckedChange = { promeni() },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = ZLATNA_POPIS,
+                                    uncheckedColor = ZLATNA_POPIS,
+                                    checkmarkColor = CRNA_POPIS
+                                )
+                            )
+                            Text(
+                                text = "${v.broj}. ${v.adresa} — ${IzvozPdf.iznos(Dug.iznos(v))}",
+                                fontSize = 15.sp,
+                                color = ZLATNA_POPIS
+                            )
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(

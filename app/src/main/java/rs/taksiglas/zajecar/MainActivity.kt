@@ -170,6 +170,7 @@ class MainActivity : ComponentActivity() {
     private var istorijaKm by mutableStateOf<Map<String, Double>>(emptyMap())
     private var popisPazar by mutableStateOf(0)
     private var popisNeplaceno by mutableStateOf(0)
+    private var popisVoznje by mutableStateOf<List<Voznja>>(emptyList())
 
     private var dozvolaVecTrazena = false
     private val glavna = Handler(Looper.getMainLooper())
@@ -458,6 +459,7 @@ class MainActivity : ComponentActivity() {
                                 neplaceno = popisNeplaceno,
                                 smena = popisSmena,
                                 kmVoznje = popisKm,
+                                voznje = popisVoznje,
                                 naSacuvaj = { sacuvajPopis(it) },
                                 naStampaj = { stampajPopis(it) },
                                 naZatvori = { zatvoriPopis() }
@@ -815,9 +817,11 @@ class MainActivity : ComponentActivity() {
         var oznaka: String? = u.oznakaSmene
         var pazar = 0
         var neplaceno = 0
+        var voznjePopisa: List<Voznja> = emptyList()
         try {
             if (oznaka != null) {
                 // Smena je u toku (ma koliko dugo traje): popis ide u nju.
+                voznjePopisa = u.voznje.toList()
                 pazar = u.voznje.sumOf { Dug.iznos(it) }
                 neplaceno = u.voznje.sumOf { Dug.dug(it) }
             } else {
@@ -828,6 +832,7 @@ class MainActivity : ComponentActivity() {
                     val poslednjiUnos = voznjeSmene.maxOfOrNull { it.vremeUnosa } ?: 0L
                     if (System.currentTimeMillis() - poslednjiUnos <= SKORASNJA_SMENA_MS) {
                         oznaka = poslednja.oznaka
+                        voznjePopisa = voznjeSmene
                         pazar = voznjeSmene.sumOf { Dug.iznos(it) }
                         neplaceno = voznjeSmene.sumOf { Dug.dug(it) }
                     }
@@ -848,6 +853,7 @@ class MainActivity : ComponentActivity() {
         popisKm = try { Merac.zbirMetara(this, skladiste?.ucitaj(izabrana) ?: emptyList()) } catch (e: Exception) { 0.0 }
         popisSmena = try { skladiste?.brojSmene(izabrana) } catch (e: Exception) { null }
         popisPazar = pazar
+        popisVoznje = voznjePopisa
         popisNeplaceno = neplaceno
         popisPodaci = ps.ucitaj(izabrana)
         popisProzor = true
@@ -877,7 +883,9 @@ class MainActivity : ComponentActivity() {
         if (poruka != null) return poruka
         val oznaka = popisOznaka ?: return "Smena nije izabrana."
         val datum = datumOznake(oznaka) ?: return "Ne mogu da pročitam datum smene."
-        val obracun = PopisPravilo.izracunaj(popisPazar, podaci).copy(neplaceno = popisNeplaceno)
+        val obracun = PopisPravilo.izracunaj(
+            popisPazar, podaci, PopisPravilo.posebanPazar(popisVoznje, podaci)
+        ).copy(neplaceno = popisNeplaceno)
         return try {
             val smena = popisSmena
             val ime = "Popis_" + datum.toString() + (if (smena != null) "_smena" + smena else "")

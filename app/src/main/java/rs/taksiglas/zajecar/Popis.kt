@@ -16,7 +16,10 @@ data class PopisPodaci(
     /** Ulje, pranje i slični troškovi u dinarima. Odbijaju se od pazara na kraju. */
     val ostaliTroskovi: Int = 0,
     val plinLitara: Double = 0.0,
-    val benzinLitara: Double = 0.0
+    val benzinLitara: Double = 0.0,
+    /** Ručno štiklirane vožnje (po vremenu unosa) za koje važi poseban procenat. */
+    val posebneVoznje: Set<Long> = emptySet(),
+    val posebanProcenat: Int = PopisPravilo.PROCENAT_POSEBNI
 )
 
 /** Izračunate vrednosti popisa. predjeno je null dok kilometraža nije upisana kako treba. */
@@ -27,11 +30,22 @@ data class PopisObracun(
     val dnevnica: Int,
     val ostalo: Int,
     /** Zbir neplaćenih vožnji; nije u pazaru, samo se piše na popisu. */
-    val neplaceno: Int = 0
+    val neplaceno: Int = 0,
+    /** Deo pazara iz štikliranih vožnji i procenat koji za njega važi. */
+    val posebanPazar: Int = 0,
+    val posebanProcenat: Int = PopisPravilo.PROCENAT_POSEBNI
 ) {
     /** Šta se piše uz dnevnicu: procenat, ili "minimalna" kad je dnevnica fiksna. */
     val oznaka: String
-        get() = if (procenat != null) "$procenat%" else "minimalna"
+        get() = when {
+            procenat == null -> "minimalna"
+            posebanPazar <= 0 -> "$procenat%"
+            posebanPazar >= pazar -> "$posebanProcenat%"
+            else -> "$posebanProcenat% od ${broj(posebanPazar)} + " +
+                "$procenat% od ${broj(pazar - posebanPazar)}"
+        }
+
+    private fun broj(n: Int): String = IzvozPdf.iznos(n).removeSuffix(" RSD")
 }
 
 object PopisPravilo {
@@ -41,37 +55,54 @@ object PopisPravilo {
     /** Dnevnica nikad ne može biti manja od ovoga, bez obzira na visinu pazara. */
     const val MINIMALNA_DNEVNICA: Int = 2_500
 
-    /** 30% pazara zaokruženo na ceo dinar (od pola naviše). */
-    private fun procenatOdPazara(pazar: Int): Int {
-        return (pazar * PROCENAT_DNEVNICE + 50) / 100
+    /** Predloženi procenat za štiklirane vožnje (npr. Beograd, Niš). */
+    const val PROCENAT_POSEBNI: Int = 25
+
+    /**
+     * Posebni deo pazara po posebnom procentu, ostatak po 30%.
+     * Zbir se zaokružuje na ceo dinar (od pola naviše).
+     */
+    private fun procenatOdPazara(pazar: Int, posebno: Int, posebanProcenat: Int): Int {
+        return (posebno * posebanProcenat + (pazar - posebno) * PROCENAT_DNEVNICE + 50) / 100
     }
 
     /**
-     * Dnevnica je 30% pazara, ali nikad manje od 2500. Pazar od oko 8334 naviše
-     * prelazi 2500 i tada dnevnica raste zajedno sa pazarom.
+     * Dnevnica je 30% pazara (za štiklirane vožnje poseban procenat), ali nikad manje
+     * od 2500. Minimum važi za ukupan zbir.
      */
-    fun dnevnica(pazar: Int): Int {
-        return maxOf(MINIMALNA_DNEVNICA, procenatOdPazara(pazar))
+    fun dnevnica(pazar: Int, posebno: Int = 0, posebanProcenat: Int = PROCENAT_POSEBNI): Int {
+        return maxOf(MINIMALNA_DNEVNICA, procenatOdPazara(pazar, posebno, posebanProcenat))
     }
 
-    /** Procenat dnevnice, ili null dok važi minimalna dnevnica. */
-    fun procenat(pazar: Int): Int? {
-        return if (procenatOdPazara(pazar) > MINIMALNA_DNEVNICA) PROCENAT_DNEVNICE else null
+    /** Procenat za obične vožnje, ili null dok važi minimalna dnevnica. */
+    fun procenat(pazar: Int, posebno: Int = 0, posebanProcenat: Int = PROCENAT_POSEBNI): Int? {
+        return if (procenatOdPazara(pazar, posebno, posebanProcenat) > MINIMALNA_DNEVNICA) {
+            PROCENAT_DNEVNICE
+        } else {
+            null
+        }
     }
 
-    fun izracunaj(pazar: Int, podaci: PopisPodaci): PopisObracun {
+    /** Zbir štikliranih vožnji; neplaćene daju 0, kao i u pazaru. */
+    fun posebanPazar(voznje: List<Voznja>, podaci: PopisPodaci): Int =
+        voznje.filter { it.vremeUnosa in podaci.posebneVoznje }.sumOf { Dug.iznos(it) }
+
+    fun izracunaj(pazar: Int, podaci: PopisPodaci, posebanPazar: Int = 0): PopisObracun {
         val pocetna = podaci.pocetnaKm
         val zavrsna = podaci.zavrsnaKm
         val predjeno =
             if (pocetna != null && zavrsna != null && zavrsna >= pocetna) zavrsna - pocetna else null
-        val dnevnica = dnevnica(pazar)
+        val posebno = posebanPazar.coerceIn(0, maxOf(0, pazar))
+        val dnevnica = dnevnica(pazar, posebno, podaci.posebanProcenat)
         val ostalo = pazar - dnevnica - podaci.plin - podaci.benzin - podaci.ostaliTroskovi
         return PopisObracun(
             pazar = pazar,
             predjeno = predjeno,
-            procenat = procenat(pazar),
+            procenat = procenat(pazar, posebno, podaci.posebanProcenat),
             dnevnica = dnevnica,
-            ostalo = ostalo
+            ostalo = ostalo,
+            posebanPazar = posebno,
+            posebanProcenat = podaci.posebanProcenat
         )
     }
 
@@ -136,7 +167,12 @@ class PopisSkladiste(context: Context) {
                 smena = if (o.has("smena")) o.getInt("smena") else null,
                 ostaliTroskovi = o.optInt("ostaliTroskovi", 0),
                 plinLitara = o.optDouble("plinLitara", 0.0),
-                benzinLitara = o.optDouble("benzinLitara", 0.0)
+                benzinLitara = o.optDouble("benzinLitara", 0.0),
+                posebneVoznje = o.optString("posebneVoznje", "")
+                    .split(",")
+                    .mapNotNull { it.toLongOrNull() }
+                    .toSet(),
+                posebanProcenat = o.optInt("posebanProcenat", PopisPravilo.PROCENAT_POSEBNI)
             )
         } catch (e: Exception) {
             PopisPodaci()
@@ -186,6 +222,8 @@ class PopisSkladiste(context: Context) {
         o.put("ostaliTroskovi", podaci.ostaliTroskovi)
         o.put("plinLitara", podaci.plinLitara)
         o.put("benzinLitara", podaci.benzinLitara)
+        o.put("posebneVoznje", podaci.posebneVoznje.joinToString(","))
+        o.put("posebanProcenat", podaci.posebanProcenat)
         val smena = podaci.smena
         if (smena != null) o.put("smena", smena)
         return postavke.edit()
