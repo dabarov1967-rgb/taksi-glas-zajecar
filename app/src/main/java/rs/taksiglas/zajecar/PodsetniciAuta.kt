@@ -1,6 +1,9 @@
 package rs.taksiglas.zajecar
 
+import android.Manifest
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +17,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,10 +37,16 @@ private val AUTO_ZLATNA = Color(0xFFFFC400)
 private val AUTO_CRVENA = Color(0xFFFF4D4D)
 private val AUTO_DIJALOG = Color(0xFF1A1A1A)
 
-/** Jedan rok: po datumu (dd.MM.gggg) ili po kilometraži sa kilometar-sata. */
-class RokAuta(val kljuc: String, val naziv: String, val poKm: Boolean)
+/**
+ * Jedan rok: po datumu (dd.MM.gggg) ili po kilometraži sa kilometar-sata. Ako je [mesecaPosle]
+ * veće od nule, upisani datum je poslednji pregled, a rok je taj datum plus toliko meseci.
+ */
+class RokAuta(val kljuc: String, val naziv: String, val poKm: Boolean, val mesecaPosle: Int = 0)
 
-/** Podsetnici za auto. Upozorava 30 dana, odnosno 1.000 km, pre roka. */
+/**
+ * Podsetnici za auto. Upozorava 30 dana, odnosno 1.000 km, pre roka, a obaveštenja stižu
+ * 10, 5 i 1 dan pre roka (PodsetniciAlarm).
+ */
 object PodsetniciAuta {
     const val IME = "taksi_glas_podsetnici"
     private const val DANA_UNAPRED = 30L
@@ -45,6 +55,7 @@ object PodsetniciAuta {
     val ROKOVI = listOf(
         RokAuta("registracija", "Registracija", false),
         RokAuta("tehnicki", "Tehnički pregled", false),
+        RokAuta("tehnicki_taksi", "Tehnički pregled taksi (na 6 meseci)", false, 6),
         RokAuta("atest_plina", "Atest plina", false),
         RokAuta("servis", "Mali servis", true)
     )
@@ -66,6 +77,19 @@ object PodsetniciAuta {
         LocalDate.parse(tekst.trim().removeSuffix("."), FORMAT)
     } catch (e: Exception) {
         null
+    }
+
+    /** Datum roka iz upisane vrednosti; za rokove "na X meseci" upisani datum je poslednji pregled. */
+    fun datumRoka(rok: RokAuta, vrednost: String): LocalDate? {
+        val upisan = datum(vrednost) ?: return null
+        return if (rok.mesecaPosle > 0) upisan.plusMonths(rok.mesecaPosle.toLong()) else upisan
+    }
+
+    /** Datum roka sa upisanom vrednošću, ili null ako rok nije datumski ili nije upisan. */
+    fun datumRoka(context: Context, kljuc: String): LocalDate? {
+        val rok = ROKOVI.firstOrNull { it.kljuc == kljuc } ?: return null
+        if (rok.poKm) return null
+        return datumRoka(rok, ucitaj(context, kljuc))
     }
 
     /** Prazno polje je ispravno (rok se ne prati). */
@@ -92,7 +116,7 @@ object PodsetniciAuta {
                     rezultat.add("${rok.naziv}: još $ostalo km.")
                 }
             } else {
-                val dan = datum(vrednost) ?: continue
+                val dan = datumRoka(rok, vrednost) ?: continue
                 val dana = ChronoUnit.DAYS.between(danas, dan)
                 if (dana < 0) {
                     rezultat.add("${rok.naziv}: istekao ${IzvozPdf.datumTekst(dan)}")
@@ -112,6 +136,14 @@ object PodsetniciAuta {
 @Composable
 fun PodsetnikUpozorenje() {
     val context = LocalContext.current
+    // Alarmi 10, 5 i 1 dan pre roka se obnavljaju pri svakom otvaranju glavnog ekrana.
+    LaunchedEffect(Unit) {
+        try {
+            PodsetniciAlarm.zakazi(context)
+        } catch (e: Exception) {
+            // Alarmi nisu zakazani; prozor upozorenja i dalje radi.
+        }
+    }
     var redovi by remember {
         mutableStateOf(
             if (PodsetniciAuta.prikazano) {
@@ -153,6 +185,10 @@ fun PodsetniciDijalog(naZatvori: () -> Unit) {
         mutableStateOf(PodsetniciAuta.ROKOVI.associate { it.kljuc to PodsetniciAuta.ucitaj(context, it.kljuc) })
     }
     var greska by remember { mutableStateOf("") }
+    // Obaveštenja (Android 13+) traže dozvolu; pita se jednom, posle čuvanja rokova.
+    val traziDozvolu = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { naZatvori() }
 
     AlertDialog(
         onDismissRequest = naZatvori,
@@ -168,7 +204,11 @@ fun PodsetniciDijalog(naZatvori: () -> Unit) {
                         onValueChange = { unosi = unosi + (rok.kljuc to it.take(11)) },
                         label = {
                             Text(
-                                if (rok.poKm) "${rok.naziv} (na km)" else "${rok.naziv} (datum)"
+                                when {
+                                    rok.poKm -> "${rok.naziv} (na km)"
+                                    rok.mesecaPosle > 0 -> "${rok.naziv}: datum poslednjeg pregleda"
+                                    else -> "${rok.naziv} (datum)"
+                                }
                             )
                         },
                         singleLine = true,
@@ -183,10 +223,23 @@ fun PodsetniciDijalog(naZatvori: () -> Unit) {
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (rok.mesecaPosle > 0) {
+                        val sledeci = PodsetniciAuta.datumRoka(rok, unosi[rok.kljuc] ?: "")
+                        if (sledeci != null) {
+                            val dana = ChronoUnit.DAYS.between(LocalDate.now(), sledeci)
+                            Text(
+                                text = "Sledeći pregled: ${IzvozPdf.datumTekst(sledeci)}" +
+                                    (if (dana < 0) " (rok je prošao)" else " (za $dana dana)"),
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                 }
                 Text(
-                    text = "Datum: 15.3.2027. Prazno polje se ne prati. Kilometraža se uzima iz popisa.",
+                    text = "Datum: 15.3.2027. Prazno polje se ne prati. Kilometraža se uzima iz popisa. " +
+                        "Obaveštenja stižu 10, 5 i 1 dan pre roka, u 9 ujutru. Za tehnički pregled taksija " +
+                        "upiši datum poslednjeg pregleda, a sledeći se računa za 6 meseci.",
                     fontSize = 12.sp
                 )
                 if (greska.isNotEmpty()) {
@@ -205,7 +258,18 @@ fun PodsetniciDijalog(naZatvori: () -> Unit) {
                     for (rok in PodsetniciAuta.ROKOVI) {
                         PodsetniciAuta.sacuvaj(context, rok.kljuc, unosi[rok.kljuc] ?: "")
                     }
-                    naZatvori()
+                    try {
+                        PodsetniciAlarm.zakazi(context)
+                    } catch (e: Exception) {
+                        // Alarmi nisu zakazani; rokovi su ipak sačuvani.
+                    }
+                    if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                        android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        traziDozvolu.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        naZatvori()
+                    }
                 }
             }) {
                 Text(text = "SAČUVAJ", fontSize = 18.sp, color = AUTO_ZLATNA)
