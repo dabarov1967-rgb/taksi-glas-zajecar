@@ -456,6 +456,9 @@ private class Crtac(
         y += 16f
     }
 
+    private fun litriTekst(litara: Double): String =
+        if (litara > 0) "  ·  " + PopisPravilo.litri(litara) + " l" else ""
+
     /** Podaci iz popisa smene: ko je radio, kilometraža sa kilometar-sata, gorivo i obračun. */
     private fun crtajPopisSmene(dan: DanIzvoza) {
         val popis = popisi[dan.oznaka]
@@ -472,8 +475,8 @@ private class Crtac(
             Pair("Početna kilometraža", popis.pocetnaKm?.toString() ?: "—"),
             Pair("Završna kilometraža", popis.zavrsnaKm?.toString() ?: "—"),
             Pair("Pređeno (kilometar-sat)", obracun.predjeno?.let { "$it km" } ?: "—"),
-            Pair("Plin", IzvozPdf.iznos(popis.plin)),
-            Pair("Benzin", IzvozPdf.iznos(popis.benzin)),
+            Pair("Plin", IzvozPdf.iznos(popis.plin) + litriTekst(popis.plinLitara)),
+            Pair("Benzin", IzvozPdf.iznos(popis.benzin) + litriTekst(popis.benzinLitara)),
             Pair("Ostali troškovi", IzvozPdf.iznos(popis.ostaliTroskovi)),
             Pair("Dnevnica (${obracun.oznaka})", IzvozPdf.iznos(obracun.dnevnica)),
             Pair("OSTALO", IzvozPdf.iznos(obracun.ostalo))
@@ -625,8 +628,15 @@ private class Crtac(
             PopisPravilo.izracunaj(0, it).predjeno ?: 0
         }
         val imaPopis = popisiPerioda.isNotEmpty()
+        val plinL = popisiPerioda.sumOf { it.plinLitara }
+        val benzinL = popisiPerioda.sumOf { it.benzinLitara }
+        // Potrošnja se računa samo iz popisa koji imaju upisane obe kilometraže.
+        val saKm = popisiPerioda.filter { (PopisPravilo.izracunaj(0, it).predjeno ?: 0) > 0 }
+        val kmPotrosnje = saKm.sumOf { PopisPravilo.izracunaj(0, it).predjeno ?: 0 }
+        val litaraPotrosnje = saKm.sumOf { it.plinLitara + it.benzinLitara }
+        val imaPotrosnju = kmPotrosnje > 0 && litaraPotrosnje > 0
         val dodatnih = (if (bezCene > 0) 1 else 0) + (if (neplaceno > 0) 1 else 0) +
-            (if (imaPopis) 1 else 0)
+            (if (imaPopis) 1 else 0) + (if (imaPotrosnju) 1 else 0)
         val visinaKutije = 56f + 14f * dodatnih
         if (y + visinaKutije > donjaGranica) novaStrana()
 
@@ -641,10 +651,21 @@ private class Crtac(
         var linija = 0
         if (imaPopis) {
             platno.drawText(
-                "Iz popisa: plin ${IzvozPdf.iznos(plin)} · benzin ${IzvozPdf.iznos(benzin)}" +
+                "Iz popisa: plin ${IzvozPdf.iznos(plin)}${litriTekst(plinL)}" +
+                    " · benzin ${IzvozPdf.iznos(benzin)}${litriTekst(benzinL)}" +
                     " · pređeno $predjeno km",
                 margina + 16f,
                 y + 62f,
+                sitnoBelo
+            )
+            linija++
+        }
+        if (imaPotrosnju) {
+            val na100 = litaraPotrosnje * 100.0 / kmPotrosnje
+            platno.drawText(
+                "Potrošnja (približno): ${PopisPravilo.litri(na100)} l na 100 km",
+                margina + 16f,
+                y + 62f + 14f * linija,
                 sitnoBelo
             )
             linija++

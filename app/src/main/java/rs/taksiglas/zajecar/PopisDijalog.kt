@@ -50,7 +50,9 @@ private fun proveriPopis(
     zavrsna: String,
     plin: String,
     benzin: String,
-    ostali: String
+    ostali: String,
+    plinL: String,
+    benzinL: String
 ): ProveraPopisa {
     val p = pocetna.trim()
     val z = zavrsna.trim()
@@ -71,6 +73,10 @@ private fun proveriPopis(
         ?: return ProveraPopisa(null, "Benzin: upiši iznos, npr. 500 ili 500+300.")
     val ostaliIznos = PopisPravilo.saberi(ostali)
         ?: return ProveraPopisa(null, "Ostali troškovi: upiši iznos, npr. 800 ili 500+300.")
+    val plinLitara = PopisPravilo.saberiLitre(plinL)
+        ?: return ProveraPopisa(null, "Plin litri: upiši broj, npr. 30,5.")
+    val benzinLitara = PopisPravilo.saberiLitre(benzinL)
+        ?: return ProveraPopisa(null, "Benzin litri: upiši broj, npr. 10,5.")
     return ProveraPopisa(
         PopisPodaci(
             vozac = vozac.trim().replace(VISE_RAZMAKA_POPIS, " "),
@@ -79,7 +85,9 @@ private fun proveriPopis(
             zavrsnaKm = zavrsnaKm,
             plin = plinIznos,
             benzin = benzinIznos,
-            ostaliTroskovi = ostaliIznos
+            ostaliTroskovi = ostaliIznos,
+            plinLitara = plinLitara,
+            benzinLitara = benzinLitara
         ),
         null
     )
@@ -122,6 +130,12 @@ fun PopisDijalog(
     var ostali by remember {
         mutableStateOf(if (podaci.ostaliTroskovi > 0) podaci.ostaliTroskovi.toString() else "")
     }
+    var plinL by remember {
+        mutableStateOf(if (podaci.plinLitara > 0) PopisPravilo.litri(podaci.plinLitara) else "")
+    }
+    var benzinL by remember {
+        mutableStateOf(if (podaci.benzinLitara > 0) PopisPravilo.litri(podaci.benzinLitara) else "")
+    }
     var greska by remember { mutableStateOf("") }
 
     val pregled = PopisPravilo.izracunaj(
@@ -138,7 +152,9 @@ fun PopisDijalog(
     val gorivo = (PopisPravilo.saberi(plin) ?: 0) + (PopisPravilo.saberi(benzin) ?: 0)
 
     val izvrsi: ((PopisPodaci) -> String?) -> Unit = { akcija ->
-        val provera = proveriPopis(vozac, dispicarka, pocetna, zavrsna, plin, benzin, ostali)
+        val provera = proveriPopis(
+            vozac, dispicarka, pocetna, zavrsna, plin, benzin, ostali, plinL, benzinL
+        )
         val novi = provera.podaci
         if (novi == null) {
             greska = provera.greska ?: "Proveri unos."
@@ -205,9 +221,29 @@ fun PopisDijalog(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
+                    value = plinL,
+                    onValueChange = { plinL = it },
+                    label = { Text("Plin (litara)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    colors = poljeBojePopis(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
                     value = benzin,
                     onValueChange = { benzin = it },
                     label = { Text("Benzin (RSD)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    colors = poljeBojePopis(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = benzinL,
+                    onValueChange = { benzinL = it },
+                    label = { Text("Benzin (litara)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     colors = poljeBojePopis(),

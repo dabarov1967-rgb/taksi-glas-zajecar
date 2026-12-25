@@ -58,6 +58,13 @@ fun PodesavanjeDijalog(
     var kilometriProzor by remember { mutableStateOf(false) }
     var cekanjeProzor by remember { mutableStateOf(false) }
 
+    var podsetniciProzor by remember { mutableStateOf(false) }
+
+    if (podsetniciProzor) {
+        PodsetniciDijalog(naZatvori = { podsetniciProzor = false })
+        return
+    }
+
     if (cekanjeProzor) {
         CenaCekanjaDijalog(naZatvori = { cekanjeProzor = false })
         return
@@ -85,6 +92,8 @@ fun PodesavanjeDijalog(
                 DugmePodesavanja("KILOMETRI U SMENI") { kilometriProzor = true }
                 Spacer(modifier = Modifier.height(8.dp))
                 DugmePodesavanja("CENA ČEKANJA") { cekanjeProzor = true }
+                Spacer(modifier = Modifier.height(8.dp))
+                DugmePodesavanja("PODSETNICI ZA AUTO") { podsetniciProzor = true }
                 Spacer(modifier = Modifier.height(8.dp))
                 DugmePodesavanja("VRATI PRETHODNU SMENU", naVratiSmenu)
                 Spacer(modifier = Modifier.height(8.dp))

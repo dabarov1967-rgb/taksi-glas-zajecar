@@ -238,10 +238,16 @@ private class PopisCrtez(
         )
         y += visinaReda
 
-        red(platno, levo, desno, y, visinaReda, "Plin", IzvozPdf.iznos(podaci.plin), false)
+        red(platno, levo, desno, y, visinaReda, "Plin",
+            IzvozPdf.iznos(podaci.plin) + (if (podaci.plinLitara > 0)
+                "  ·  " + PopisPravilo.litri(podaci.plinLitara) + " l" else ""),
+            false)
         y += visinaReda
 
-        red(platno, levo, desno, y, visinaReda, "Benzin", IzvozPdf.iznos(podaci.benzin), false)
+        red(platno, levo, desno, y, visinaReda, "Benzin",
+            IzvozPdf.iznos(podaci.benzin) + (if (podaci.benzinLitara > 0)
+                "  ·  " + PopisPravilo.litri(podaci.benzinLitara) + " l" else ""),
+            false)
         y += visinaReda
 
         red(

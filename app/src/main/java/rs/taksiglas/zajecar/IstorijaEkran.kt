@@ -49,7 +49,7 @@ private val DIJALOG_BOJA = Color(0xFF1A1A1A)
 /** Za koji period se pravi PDF izveštaj, računato od izabranog dana. */
 enum class PeriodIzvoza { DAN, NEDELJA, MESEC }
 
-private enum class PodEkran { NISTA, STATISTIKA, KOPIJA }
+private enum class PodEkran { NISTA, STATISTIKA, KOPIJA, DUGOVI }
 
 /**
  * Istorija: spisak dana, pa vožnje izabranog dana.
@@ -81,6 +81,9 @@ fun IstorijaEkran(
             dani = dani,
             naNazad = { podEkran = PodEkran.NISTA }
         )
+    } else if (podEkran == PodEkran.DUGOVI) {
+        BackHandler { podEkran = PodEkran.NISTA }
+        DugoviEkran(naNazad = { podEkran = PodEkran.NISTA })
     } else if (podEkran == PodEkran.KOPIJA) {
         BackHandler { podEkran = PodEkran.NISTA }
         KopijaEkran(naNazad = { podEkran = PodEkran.NISTA })
@@ -100,7 +103,8 @@ fun IstorijaEkran(
             naZakljucaj = naZakljucaj,
             naPromeniDatum = naPromeniDatum,
             naStatistiku = { podEkran = PodEkran.STATISTIKA },
-            naKopiju = { podEkran = PodEkran.KOPIJA }
+            naKopiju = { podEkran = PodEkran.KOPIJA },
+            naDugove = { podEkran = PodEkran.DUGOVI }
         )
     }
 }
@@ -121,7 +125,8 @@ private fun IstorijaSadrzaj(
     naZakljucaj: (String) -> Unit,
     naPromeniDatum: (String) -> String?,
     naStatistiku: () -> Unit,
-    naKopiju: () -> Unit
+    naKopiju: () -> Unit,
+    naDugove: () -> Unit
 ) {
     val zona = ZoneId.systemDefault()
     var izabrana by remember { mutableStateOf<Voznja?>(null) }
@@ -175,6 +180,19 @@ private fun IstorijaSadrzaj(
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }
+            Button(
+                onClick = naDugove,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ZLATNA_BOJA,
+                    contentColor = CRNA_BOJA
+                )
+            ) {
+                Text(text = "DUGOVI", fontSize = 18.sp)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
             Button(
                 onClick = naKopiju,
                 modifier = Modifier

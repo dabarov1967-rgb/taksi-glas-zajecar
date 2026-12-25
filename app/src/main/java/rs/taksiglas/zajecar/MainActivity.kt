@@ -447,6 +447,7 @@ class MainActivity : ComponentActivity() {
                                 naZatvori = { zatvoriGlas() }
                             )
                         }
+                        if (ekran == EkranTip.GLAVNI) PodsetnikUpozorenje()
                         if (popisProzor) {
                             PopisDijalog(
                                 podaci = popisPodaci,

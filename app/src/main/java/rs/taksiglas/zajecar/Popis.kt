@@ -14,7 +14,9 @@ data class PopisPodaci(
     /** Broj smene (1 ili 2), koji vozač bira u popisu. null dok nije izabran. */
     val smena: Int? = null,
     /** Ulje, pranje i slični troškovi u dinarima. Odbijaju se od pazara na kraju. */
-    val ostaliTroskovi: Int = 0
+    val ostaliTroskovi: Int = 0,
+    val plinLitara: Double = 0.0,
+    val benzinLitara: Double = 0.0
 )
 
 /** Izračunate vrednosti popisa. predjeno je null dok kilometraža nije upisana kako treba. */
@@ -73,6 +75,23 @@ object PopisPravilo {
         )
     }
 
+    /** Litri: broj ili zbir, sa zarezom ili tačkom, npr. "30,5+10". Prazno daje 0. */
+    fun saberiLitre(tekst: String): Double? {
+        val ciste = tekst.replace(" ", "").replace(',', '.')
+        if (ciste.isEmpty()) return 0.0
+        var zbir = 0.0
+        for (deo in ciste.split("+")) {
+            if (deo.isEmpty() || !deo.all { c -> c.isDigit() || c == '.' }) return null
+            zbir += deo.toDoubleOrNull() ?: return null
+            if (zbir > 10_000.0) return null
+        }
+        return zbir
+    }
+
+    /** Npr. 30,5 (najviše dve decimale, bez nepotrebnih nula). */
+    fun litri(n: Double): String =
+        String.format(java.util.Locale.GERMANY, "%.2f", n).trimEnd('0').trimEnd(',')
+
     /**
      * Prihvata broj ili zbir više brojeva, npr. "2650+1000". Prazno polje daje 0.
      * Vraća null ako tekst nije jasan broj.
@@ -115,12 +134,20 @@ class PopisSkladiste(context: Context) {
                 plin = o.optInt("plin", 0),
                 benzin = o.optInt("benzin", 0),
                 smena = if (o.has("smena")) o.getInt("smena") else null,
-                ostaliTroskovi = o.optInt("ostaliTroskovi", 0)
+                ostaliTroskovi = o.optInt("ostaliTroskovi", 0),
+                plinLitara = o.optDouble("plinLitara", 0.0),
+                benzinLitara = o.optDouble("benzinLitara", 0.0)
             )
         } catch (e: Exception) {
             PopisPodaci()
         }
     }
+
+    /** Najveća završna kilometraža iz svih popisa, ili null. */
+    fun poslednjaKm(): Int? = postavke.all.entries
+        .filter { it.key.startsWith(PREFIKS) }
+        .mapNotNull { ucitaj(it.key.removePrefix(PREFIKS)).zavrsnaKm }
+        .maxOrNull()
 
     /** Tačno ako je popis ove smene sačuvan. */
     fun imaPopis(oznakaSmene: String): Boolean = postavke.contains(PREFIKS + oznakaSmene)
@@ -157,6 +184,8 @@ class PopisSkladiste(context: Context) {
         o.put("plin", podaci.plin)
         o.put("benzin", podaci.benzin)
         o.put("ostaliTroskovi", podaci.ostaliTroskovi)
+        o.put("plinLitara", podaci.plinLitara)
+        o.put("benzinLitara", podaci.benzinLitara)
         val smena = podaci.smena
         if (smena != null) o.put("smena", smena)
         return postavke.edit()

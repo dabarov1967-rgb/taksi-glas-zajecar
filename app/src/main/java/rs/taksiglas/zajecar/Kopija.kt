@@ -130,6 +130,16 @@ object KopijaPodataka {
         }
         koren.put("placanje", placanje)
 
+        // Napomene ko duguje i rokovi za auto.
+        for (ime in listOf(NapomeneDuga.IME, PodsetniciAuta.IME)) {
+            val zapisi = JSONObject()
+            val sacuvano = context.applicationContext.getSharedPreferences(ime, Context.MODE_PRIVATE)
+            for ((kljuc, vrednost) in sacuvano.all) {
+                if (vrednost is String) zapisi.put(kljuc, vrednost)
+            }
+            koren.put(ime, zapisi)
+        }
+
         // Izmereni kilometri: vreme unosa vožnje -> metri.
         val kilometri = JSONObject()
         val postavkeKm =
@@ -311,6 +321,19 @@ object KopijaPodataka {
                         izmena.putString(kljuc, popis.getString(kljuc))
                         popisaDodato++
                     }
+                }
+                izmena.commit()
+            }
+
+            for (ime in listOf(NapomeneDuga.IME, PodsetniciAuta.IME)) {
+                val zapisi = koren.optJSONObject(ime) ?: continue
+                val sacuvano = context.applicationContext
+                    .getSharedPreferences(ime, Context.MODE_PRIVATE)
+                val izmena = sacuvano.edit()
+                val kljucevi = zapisi.keys()
+                while (kljucevi.hasNext()) {
+                    val kljuc = kljucevi.next()
+                    if (!sacuvano.contains(kljuc)) izmena.putString(kljuc, zapisi.getString(kljuc))
                 }
                 izmena.commit()
             }

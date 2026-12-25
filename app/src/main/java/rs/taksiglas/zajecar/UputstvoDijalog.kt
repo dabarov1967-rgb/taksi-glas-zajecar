@@ -65,6 +65,10 @@ private val ODELJCI = listOf(
         "Pritisni [CENA] i reci iznos, na primer [petsto].\nCena se upisuje najstarijoj vožnji koja je još nema.\nKad vožnji [selo ...] upišeš cenu, aplikacija je zapamti i sledeći put je upiše sama.\nCena plaćene vožnje je zelena, a neplaćene crvena.\nCena koja je već upisana može da se ispravi: dodirni je na kartici vožnje, upiši PIN, pa novu cenu i pritisni [UPIŠI CENU]. Aplikacija izgovori promenu, a [PONIŠTI] vraća staru cenu."
     ),
     OdeljakUputstva(
+        "Čekanje",
+        "Pritisni [ČEKANJE] kad počneš da čekaš: sat kreće na vožnji koja je sada na redu. Pritisni ponovo kad kreneš, i minuti i iznos se dodaju toj vožnji.\nAko vožnja još nema cenu, čekanje se dodaje kad upišeš cenu. Kad naknadno ispravljaš cenu, upisuješ ukupan iznos.\nČekanje kraće od minuta se ne upisuje. Cena sata je u [Podešavanje], [CENA ČEKANJA]."
+    ),
+    OdeljakUputstva(
         "Kraj vožnje",
         "Uz svaku vožnju piše vreme početka i kraja. Kraj se obično upiše sam kad upišeš cenu.\nAko vožnja ima cenu a nema kraj (selo sa zapamćenom cenom), reci [gotovo] kad stigneš i upisuje se trenutno vreme.\nVreme kraja možeš da ispraviš glasom, na primer [promeni kraj vožnje 3 na 14:30]. Vožnja ne može da traje duže od 12 sati."
     ),
@@ -110,11 +114,11 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Popis",
-        "Obrazac smene. Upisuješ vozača, dispičarku, početnu i završnu kilometražu (sa kilometar-sata), plin, benzin i ostale troškove (ulje, pranje...). Plin, benzin i ostali troškovi mogu kao zbir, na primer 2650+1000.\nAplikacija računa pređeno (završna minus početna), pazar, dnevnicu i OSTALO. Ispod pređenog piše i koliko su izmerile same vožnje.\nDnevnica je 30% pazara, ali nikad manje od 2.500 dinara. OSTALO je pazar minus dnevnica, plin, benzin i ostali troškovi.\n[SAČUVAJ] čuva popis, [ŠTAMPAJ] otvara štampu.\nSvaka smena ima svoj popis. Nova smena ima prazan popis, samo se imena prenose iz prethodnog.\nUradi popis pre [ZAVRŠI DAN] ili odmah posle, a ne sutradan.\nPazar je bez neplaćenih vožnji, a ispod njega crveno piše koliko je neplaćeno."
+        "Obrazac smene. Upisuješ vozača, dispičarku, početnu i završnu kilometražu (sa kilometar-sata), plin i benzin (dinari i litri) i ostale troškove (ulje, pranje...). Plin, benzin i ostali troškovi mogu kao zbir, na primer 2650+1000.\nAplikacija računa pređeno (završna minus početna), pazar, dnevnicu i OSTALO. Ispod pređenog piše i koliko su izmerile same vožnje.\nDnevnica je 30% pazara, ali nikad manje od 2.500 dinara. OSTALO je pazar minus dnevnica, plin, benzin i ostali troškovi.\n[SAČUVAJ] čuva popis, [ŠTAMPAJ] otvara štampu.\nSvaka smena ima svoj popis. Nova smena ima prazan popis, samo se imena prenose iz prethodnog.\nUradi popis pre [ZAVRŠI DAN] ili odmah posle, a ne sutradan.\nPazar je bez neplaćenih vožnji, a ispod njega crveno piše koliko je neplaćeno."
     ),
     OdeljakUputstva(
         "Istorija",
-        "Svi dani koje si završio. Dodirni dan, pa vožnju da je ispraviš ili obrišeš.\n[PDF / ŠTAMPA] pravi izveštaj za ovaj dan, celu nedelju ili ceo mesec. Neplaćene vožnje su u njemu crvene.\n[STATISTIKA ADRESA] pokazuje koliko vožnji i para je po adresi, a možeš da spojiš adrese koje su isto mesto.\nDatum dana je trenutak kad je smena počela, a ne dan kad si je završio."
+        "Svi dani koje si završio. Dodirni dan, pa vožnju da je ispraviš ili obrišeš.\n[PDF / ŠTAMPA] pravi izveštaj za ovaj dan, celu nedelju ili ceo mesec. Neplaćene vožnje su u njemu crvene. Ispod svake smene su podaci iz popisa.\nZa slanje na imejl pritisni [POŠALJI NA IMEJL], pa izaberi period. Imejl se podešava u [REZERVNA KOPIJA].\n[DUGOVI] pokazuje sve neplaćene vožnje. Upiši [KO DUGUJE], a kad plati pritisni [NAPLAĆENO].\n[STATISTIKA ADRESA] pokazuje koliko vožnji i para je po adresi, a možeš da spojiš adrese koje su isto mesto.\nDatum dana je trenutak kad je smena počela, a ne dan kad si je završio."
     ),
     OdeljakUputstva(
         "Promena datuma smene",
@@ -130,7 +134,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Podešavanje",
-        "Pritisni [Podešavanje]. Tu su [GLAS GOVORA], [KOMANDE], [IZGLED EKRANA], [KILOMETRI U SMENI], [VRATI PRETHODNU SMENU] i [UPUTSTVO] (ovaj prozor).\n[IZGLED EKRANA] bira izgled glavnog ekrana: Taksi Sweet (slika taksija i grada, logo i sjajni krugovi) ili Klasičan (crno i zlatno, okrugli dugmići sa brojem vožnji). Izbor se odmah primenjuje i pamti.\n[KILOMETRI U SMENI] ručno ispravlja broj „km u smeni“: upiši novu vrednost u kilometrima i pritisni [SAČUVAJ], ili pritisni [RESETUJ NA 0] (pita za potvrdu). Radi samo dok se smena meri. Kilometri pojedinačnih vožnji se ne menjaju."
+        "Pritisni [Podešavanje]. Tu su [GLAS GOVORA], [KOMANDE], [IZGLED EKRANA], [KILOMETRI U SMENI], [CENA ČEKANJA], [PODSETNICI ZA AUTO], [VRATI PRETHODNU SMENU] i [UPUTSTVO] (ovaj prozor).\n[IZGLED EKRANA] bira izgled glavnog ekrana: Taksi Sweet (slika taksija i grada, logo i sjajni krugovi) ili Klasičan (crno i zlatno, okrugli dugmići sa brojem vožnji). Izbor se odmah primenjuje i pamti.\n[KILOMETRI U SMENI] ručno ispravlja broj „km u smeni“: upiši novu vrednost u kilometrima i pritisni [SAČUVAJ], ili pritisni [RESETUJ NA 0] (pita za potvrdu). Radi samo dok se smena meri. Kilometri pojedinačnih vožnji se ne menjaju.\n[PODSETNICI ZA AUTO]: upiši datum registracije, tehničkog i atesta plina i kilometražu za mali servis. Aplikacija upozori 30 dana, odnosno 1.000 km, pre roka."
     ),
     OdeljakUputstva(
         "Komande",
@@ -146,7 +150,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Rezervna kopija (važno)",
-        "Automatski: posle svake promene vožnji aplikacija sama pravi kopiju u Preuzimanja, u folderu Kopije. Fajlovi su dva i smenjuju se (TaksiSwit_auto_kopija_1 i 2), da uvek postoji bar jedan ceo.\nRučno: [ISTORIJA], pa [REZERVNA KOPIJA], pa [SAČUVAJ I POŠALJI KOPIJU]. Fajl se zove Sweet i datum poslednje smene, na primer „Sweet 23.12.2026“. To je isti datum kao na izveštaju, a ne dan slanja.\nKopija ima sve vožnje, popise smena, cene sela, oznake plaćeno i neplaćeno i izmerene kilometre.\nPravi je redovno, a obavezno pre brisanja aplikacije.\n[VRATI IZ KOPIJE] samo dodaje ono što fali, ništa ne briše i ne menja."
+        "Automatski: posle svake promene vožnji aplikacija sama pravi kopiju u Preuzimanja, u folderu Kopije. Ime je Sweet, datum i vreme, a za svaki datum ostaju dve najnovije.\nRučno: [ISTORIJA], pa [REZERVNA KOPIJA], pa [SAČUVAJ I POŠALJI KOPIJU]. Fajl se zove Sweet i datum poslednje smene, na primer „Sweet 23.12.2026“. To je isti datum kao na izveštaju, a ne dan slanja.\nKopija ima sve vožnje, popise smena, cene sela, oznake plaćeno i neplaćeno, ko duguje, rokove za auto i izmerene kilometre.\nKad završiš dan, kopija i PDF izveštaj idu na imejl ako su adresa i lozinka sačuvani.\nPravi je redovno, a obavezno pre brisanja aplikacije.\n[VRATI IZ KOPIJE] samo dodaje ono što fali, ništa ne briše i ne menja."
     ),
     OdeljakUputstva(
         "Gde se traži PIN",
