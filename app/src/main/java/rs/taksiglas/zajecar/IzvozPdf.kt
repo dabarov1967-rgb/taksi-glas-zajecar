@@ -14,6 +14,7 @@ import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
+import java.io.ByteArrayOutputStream
 import java.io.FileOutputStream
 import java.time.Instant
 import java.time.LocalDate
@@ -87,17 +88,55 @@ object IzvozPdf {
         val atributi = PrintAttributes.Builder()
             .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
             .build()
+        val dodaci = dodaci(context, dani)
+        upravljac.print(
+            imeDokumenta,
+            IzvozAdapter(
+                imeDokumenta, naslovPerioda, dani, dodaci.poreklo, dodaci.km, dodaci.popisi
+            ),
+            atributi
+        )
+    }
+
+    /** Isti izveštaj kao za štampu (A4), ali kao bajtovi PDF fajla, za prilog uz imejl. */
+    fun uBajtove(context: Context, naslovPerioda: String, dani: List<DanIzvoza>): ByteArray {
+        val d = dodaci(context, dani)
+        val sirina = 595
+        val visina = 842
+        // Prvi prolaz samo broji strane.
+        val probni = PdfDocument()
+        val brojStrana = Crtac(
+            probni, sirina, visina, naslovPerioda, d.poreklo, d.km, d.popisi, 0
+        ).nacrtaj(dani)
+        probni.close()
+
+        val pravi = PdfDocument()
+        try {
+            Crtac(
+                pravi, sirina, visina, naslovPerioda, d.poreklo, d.km, d.popisi, brojStrana
+            ).nacrtaj(dani)
+            val izlaz = ByteArrayOutputStream()
+            pravi.writeTo(izlaz)
+            return izlaz.toByteArray()
+        } finally {
+            pravi.close()
+        }
+    }
+
+    private class Dodaci(
+        val poreklo: Map<Long, String>,
+        val km: Map<Long, Float>,
+        val popisi: Map<String, PopisPodaci>
+    )
+
+    private fun dodaci(context: Context, dani: List<DanIzvoza>): Dodaci {
         // Ko je započeo vožnju: "V" (vozač) ili "D" (dispečar). Vožnje bez zapisa nemaju oznaku.
         val poreklo = HashMap<Long, String>()
-        for (dan in dani) {
-            for (v in dan.voznje) {
-                PorekloVoznji.poreklo(context, v.vremeUnosa)?.let { poreklo[v.vremeUnosa] = it }
-            }
-        }
         // Izmereni metri po vožnji (samo vožnje koje su merene).
         val km = HashMap<Long, Float>()
         for (dan in dani) {
             for (v in dan.voznje) {
+                PorekloVoznji.poreklo(context, v.vremeUnosa)?.let { poreklo[v.vremeUnosa] = it }
                 Merac.metriVoznje(context, v.vremeUnosa)?.let { km[v.vremeUnosa] = it }
             }
         }
@@ -109,11 +148,7 @@ object IzvozPdf {
                 popisi[dan.oznaka] = skladistePopisa.ucitaj(dan.oznaka)
             }
         }
-        upravljac.print(
-            imeDokumenta,
-            IzvozAdapter(imeDokumenta, naslovPerioda, dani, poreklo, km, popisi),
-            atributi
-        )
+        return Dodaci(poreklo, km, popisi)
     }
 }
 
