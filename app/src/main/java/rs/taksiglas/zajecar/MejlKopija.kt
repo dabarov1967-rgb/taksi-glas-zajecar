@@ -71,10 +71,36 @@ object MejlKopija {
      */
     fun posaljiKopiju(context: Context, naKraju: (String?) -> Unit) {
         val app = context.applicationContext
+        uPozadini(naKraju) { posaljiKopijuSada(app) }
+    }
+
+    /** Šalje samo PDF izveštaj za izabrani period, u pozadini. [naKraju] kao kod kopije. */
+    fun posaljiIzvestaj(
+        context: Context,
+        imeFajla: String,
+        naslov: String,
+        dani: List<DanIzvoza>,
+        naKraju: (String?) -> Unit
+    ) {
+        val app = context.applicationContext
+        uPozadini(naKraju) {
+            val pdf = IzvozPdf.uBajtove(app, naslov, dani)
+            salji(
+                app,
+                "Izveštaj vožnji: $naslov",
+                "Izveštaj vožnji (Taksi Sweet): $naslov. PDF je u prilogu.",
+                listOf(Prilog(imeFajla, "application/pdf", pdf))
+            )
+        }
+    }
+
+    private class Prilog(val ime: String, val tip: String, val sadrzaj: ByteArray)
+
+    private fun uPozadini(naKraju: (String?) -> Unit, posao: () -> String?) {
         val glavna = Handler(Looper.getMainLooper())
         Thread {
             val rezultat: String? = try {
-                posalji(app)
+                posao()
             } catch (e: AuthenticationFailedException) {
                 "Imejl ili lozinka nisu tačni. Za Gmail treba lozinka za aplikacije (16 znakova)."
             } catch (e: Exception) {
@@ -84,13 +110,7 @@ object MejlKopija {
         }.start()
     }
 
-    /** Šalje poruku. Vraća poruku o grešci ili null ako je poslato. */
-    private fun posalji(app: Context): String? {
-        val adresa = adresa(app)
-        val lozinka = lozinka(app)
-        if (adresa.isBlank()) return "Nije upisana imejl adresa."
-        if (lozinka == null) return "Nije upisana lozinka (upiši je ponovo)."
-
+    private fun posaljiKopijuSada(app: Context): String? {
         val ime = KopijaPodataka.imeKopije(app)
         val sadrzaj = KopijaPodataka.napraviJson(app).toByteArray(Charsets.UTF_8)
 
@@ -100,6 +120,35 @@ object MejlKopija {
         } catch (e: Exception) {
             null
         }
+
+        val prilozi = mutableListOf(Prilog(ime, "application/json", sadrzaj))
+        if (izvestaj != null) {
+            prilozi.add(Prilog(izvestaj.first, "application/pdf", izvestaj.second))
+        }
+        val uzIzvestaj = if (izvestaj != null) {
+            " i izveštaj vožnji: ${izvestaj.first}"
+        } else {
+            ". PDF izveštaj nije napravljen"
+        }
+        return salji(
+            app,
+            ime.removeSuffix(".json"),
+            "Kopija poslovanja (Taksi Sweet). Dan je zatvoren. U prilogu: $ime$uzIzvestaj.",
+            prilozi
+        )
+    }
+
+    /** Šalje poruku. Vraća poruku o grešci ili null ako je poslato. */
+    private fun salji(
+        app: Context,
+        predmet: String,
+        sadrzajPoruke: String,
+        prilozi: List<Prilog>
+    ): String? {
+        val adresa = adresa(app)
+        val lozinka = lozinka(app)
+        if (adresa.isBlank()) return "Nije upisana imejl adresa."
+        if (lozinka == null) return "Nije upisana lozinka (upiši je ponovo)."
 
         val (host, port) = smtpServer(adresa)
         val svojstva = Properties().apply {
@@ -115,36 +164,19 @@ object MejlKopija {
             override fun getPasswordAuthentication() = PasswordAuthentication(adresa, lozinka)
         })
 
-        val tekst = MimeBodyPart().apply {
-            val uzIzvestaj = if (izvestaj != null) {
-                " i izveštaj vožnji: ${izvestaj.first}"
-            } else {
-                ". PDF izveštaj nije napravljen"
-            }
-            setText(
-                "Kopija poslovanja (Taksi Sweet). Dan je zatvoren. U prilogu: $ime$uzIzvestaj.",
-                "UTF-8"
-            )
-        }
-        val prilog = MimeBodyPart().apply {
-            dataHandler = DataHandler(ByteArrayDataSource(sadrzaj, "application/json"))
-            fileName = ime
+        val telo = MimeMultipart()
+        telo.addBodyPart(MimeBodyPart().apply { setText(sadrzajPoruke, "UTF-8") })
+        for (prilog in prilozi) {
+            telo.addBodyPart(MimeBodyPart().apply {
+                dataHandler = DataHandler(ByteArrayDataSource(prilog.sadrzaj, prilog.tip))
+                fileName = prilog.ime
+            })
         }
         val poruka = MimeMessage(sesija).apply {
             setFrom(InternetAddress(adresa))
             setRecipients(Message.RecipientType.TO, InternetAddress.parse(adresa))
-            setSubject(ime.removeSuffix(".json"), "UTF-8")
-            setContent(MimeMultipart().apply {
-                addBodyPart(tekst)
-                addBodyPart(prilog)
-                if (izvestaj != null) {
-                    addBodyPart(MimeBodyPart().apply {
-                        dataHandler =
-                            DataHandler(ByteArrayDataSource(izvestaj.second, "application/pdf"))
-                        fileName = izvestaj.first
-                    })
-                }
-            })
+            setSubject(predmet, "UTF-8")
+            setContent(telo)
         }
         Transport.send(poruka)
         return null

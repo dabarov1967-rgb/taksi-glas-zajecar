@@ -249,7 +249,7 @@ class MainActivity : ComponentActivity() {
                             naDan = { otvoriDan(it) },
                             naSacuvaj = { stara, unos -> sacuvajIzmenu(stara, unos) },
                             naObrisi = { obrisiIzIstorije(it) },
-                            naIzvoz = { izvezi(it) },
+                            naIzvoz = { period, naImejl -> izvezi(period, naImejl) },
                             stanjeDana = { stanjeKatanca(it) },
                             naOtkljucaj = { otkljucaniDani = otkljucaniDani + it },
                             naZakljucaj = { otkljucaniDani = otkljucaniDani - it },
@@ -1387,7 +1387,7 @@ class MainActivity : ComponentActivity() {
      * Pravi PDF izveštaj za dan, nedelju (ponedeljak do nedelje) ili mesec,
      * računato od dana koji je otvoren u istoriji, pa otvara prozor za štampu.
      */
-    private fun izvezi(period: PeriodIzvoza) {
+    private fun izvezi(period: PeriodIzvoza, naImejl: Boolean) {
         val oznakaDana = istorijaDan ?: return
         val sidro = datumOznake(oznakaDana)
         if (sidro == null) {
@@ -1448,11 +1448,40 @@ class MainActivity : ComponentActivity() {
             PeriodIzvoza.MESEC -> "Izvestaj_voznji_" + sidro.year + "-" + mesec
         }
 
+        if (naImejl) {
+            posaljiIzvestajNaMejl(ime, naslov, dani)
+            return
+        }
+
         try {
             IzvozPdf.stampaj(this, ime, naslov, dani)
         } catch (e: Exception) {
             poslednjaGreska = "Ne mogu da otvorim štampu: ${e.message}"
         }
+    }
+
+    /** Šalje samo PDF izveštaj na sačuvanu imejl adresu (ekran Rezervna kopija). */
+    private fun posaljiIzvestajNaMejl(ime: String, naslov: String, dani: List<DanIzvoza>) {
+        if (!MejlKopija.spremno(applicationContext)) {
+            javi("Prvo sačuvaj imejl adresu i lozinku u ekranu Rezervna kopija.")
+            return
+        }
+        javi("Šaljem izveštaj na imejl...")
+        MejlKopija.posaljiIzvestaj(applicationContext, "$ime.pdf", naslov, dani) { greska ->
+            if (greska == null) {
+                javi("Izveštaj je poslat na ${MejlKopija.adresa(applicationContext)}.")
+                govor.reci("Izveštaj je poslat na imejl.")
+            } else {
+                javi("Izveštaj nije poslat: $greska")
+                govor.reci("Izveštaj nije poslat.")
+            }
+        }
+    }
+
+    private fun javi(poruka: String) {
+        android.widget.Toast
+            .makeText(applicationContext, poruka, android.widget.Toast.LENGTH_LONG)
+            .show()
     }
 
     private fun traziIliOtvoriPostavke() {

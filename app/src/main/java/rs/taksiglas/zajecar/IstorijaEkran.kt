@@ -54,7 +54,8 @@ private enum class PodEkran { NISTA, STATISTIKA, KOPIJA }
 /**
  * Istorija: spisak dana, pa vožnje izabranog dana.
  * naSacuvaj vraća poruku o grešci ili null ako je izmena uspela.
- * naIzvoz se poziva kad se izabere period za PDF izveštaj.
+ * naIzvoz se poziva kad se izabere period za PDF izveštaj; drugi podatak je tačno
+ * kad PDF treba poslati na imejl umesto štampe.
  */
 @Composable
 fun IstorijaEkran(
@@ -66,7 +67,7 @@ fun IstorijaEkran(
     naDan: (String) -> Unit,
     naSacuvaj: (Voznja, UnosIzmene) -> String?,
     naObrisi: (Voznja) -> Unit,
-    naIzvoz: (PeriodIzvoza) -> Unit,
+    naIzvoz: (PeriodIzvoza, Boolean) -> Unit,
     stanjeDana: (String) -> StanjeKatanca,
     naOtkljucaj: (String) -> Unit,
     naZakljucaj: (String) -> Unit,
@@ -114,7 +115,7 @@ private fun IstorijaSadrzaj(
     naDan: (String) -> Unit,
     naSacuvaj: (Voznja, UnosIzmene) -> String?,
     naObrisi: (Voznja) -> Unit,
-    naIzvoz: (PeriodIzvoza) -> Unit,
+    naIzvoz: (PeriodIzvoza, Boolean) -> Unit,
     stanjeDana: (String) -> StanjeKatanca,
     naOtkljucaj: (String) -> Unit,
     naZakljucaj: (String) -> Unit,
@@ -388,9 +389,9 @@ private fun IstorijaSadrzaj(
 
     if (izvozProzor) {
         IzvozDijalog(
-            naIzbor = { period ->
+            naIzbor = { period, naImejl ->
                 izvozProzor = false
-                naIzvoz(period)
+                naIzvoz(period, naImejl)
             },
             naZatvori = { izvozProzor = false }
         )
@@ -399,19 +400,20 @@ private fun IstorijaSadrzaj(
 
 @Composable
 private fun IzvozDijalog(
-    naIzbor: (PeriodIzvoza) -> Unit,
+    naIzbor: (PeriodIzvoza, Boolean) -> Unit,
     naZatvori: () -> Unit
 ) {
+    var naImejl by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = naZatvori,
         containerColor = DIJALOG_BOJA,
         titleContentColor = ZLATNA_BOJA,
         textContentColor = ZLATNA_BOJA,
-        title = { Text(text = "PDF izveštaj") },
+        title = { Text(text = if (naImejl) "Pošalji PDF na imejl" else "PDF izveštaj") },
         text = {
             Column {
                 Button(
-                    onClick = { naIzbor(PeriodIzvoza.DAN) },
+                    onClick = { naIzbor(PeriodIzvoza.DAN, naImejl) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -424,7 +426,7 @@ private fun IzvozDijalog(
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(
-                    onClick = { naIzbor(PeriodIzvoza.NEDELJA) },
+                    onClick = { naIzbor(PeriodIzvoza.NEDELJA, naImejl) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -437,7 +439,7 @@ private fun IzvozDijalog(
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(
-                    onClick = { naIzbor(PeriodIzvoza.MESEC) },
+                    onClick = { naIzbor(PeriodIzvoza.MESEC, naImejl) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -447,6 +449,22 @@ private fun IzvozDijalog(
                     )
                 ) {
                     Text(text = "CEO MESEC", fontSize = 18.sp)
+                }
+                Spacer(modifier = Modifier.height(18.dp))
+                Button(
+                    onClick = { naImejl = !naImejl },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = LINIJA_BOJA,
+                        contentColor = ZLATNA_BOJA
+                    )
+                ) {
+                    Text(
+                        text = if (naImejl) "NAZAD NA ŠTAMPU" else "POŠALJI NA IMEJL",
+                        fontSize = 18.sp
+                    )
                 }
             }
         },
