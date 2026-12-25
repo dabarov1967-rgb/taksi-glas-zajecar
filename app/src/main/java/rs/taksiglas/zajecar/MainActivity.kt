@@ -111,6 +111,9 @@ private val EK_PLAVA = Color(0xFF5AA2FF)
 private val EK_PLAVA_POZ = Color(0xFF0E1B33)
 private val EK_CRVENA = Color(0xFFB71C1C)
 private val EK_ZLATNA_POZ = Color(0xFF1B1807)
+private val CEKANJE_ZELENA_POZ = Color(0xFF0F1F12)
+private val CEKANJE_CRVENA = Color(0xFFFF4D4D)
+private val CEKANJE_CRVENA_POZ = Color(0xFF2A0A0A)
 
 private enum class EkranTip { GLAVNI, ISTORIJA, CENE }
 
@@ -1735,7 +1738,7 @@ private fun EkVelikoDugme(
     }
 }
 
-/** Dugme ČEKANJE: dok sat teče crveno je i pokazuje vreme i iznos. */
+/** Dugme ČEKANJE: zeleno dok ne radi; dok sat teče sve je crveno i pokazuje vreme i iznos. */
 @Composable
 private fun DugmeCekanje(naKlik: () -> Unit, modifier: Modifier = Modifier) {
     val kontekst = androidx.compose.ui.platform.LocalContext.current
@@ -1756,22 +1759,26 @@ private fun DugmeCekanje(naKlik: () -> Unit, modifier: Modifier = Modifier) {
         },
         modifier = modifier.height(64.dp),
         shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.5.dp, if (radi) Color(0xFFFF4D4D) else ZLATNA),
+        border = BorderStroke(if (radi) 2.5.dp else 1.5.dp, if (radi) CEKANJE_CRVENA else ZELENA_START),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (radi) EK_CRVENA else EK_ZLATNA_POZ,
-            contentColor = EK_TEKST
+            containerColor = if (radi) CEKANJE_CRVENA_POZ else CEKANJE_ZELENA_POZ,
+            contentColor = if (radi) CEKANJE_CRVENA else Color.White
         ),
         contentPadding = PaddingValues(horizontal = 4.dp)
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (radi) {
                 val minuti = CekanjeSat.minuti(pocetak, sada)
-                Text(
-                    text = CekanjeSat.vreme(sada - pocetak),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    EkIkona(EkIkonaTip.SAT, CEKANJE_CRVENA, 18.dp)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = CekanjeSat.vreme(sada - pocetak),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                }
                 Text(
                     text = "${CekanjeSat.iznos(minuti, CekanjeSat.cenaSata(kontekst))} RSD",
                     fontSize = 13.sp,
@@ -1779,7 +1786,7 @@ private fun DugmeCekanje(naKlik: () -> Unit, modifier: Modifier = Modifier) {
                     maxLines = 1
                 )
             } else {
-                EkIkona(EkIkonaTip.SAT, ZLATNA, 22.dp)
+                EkIkona(EkIkonaTip.SAT, ZELENA_START, 22.dp)
                 Text(text = "ČEKANJE", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
             }
         }
