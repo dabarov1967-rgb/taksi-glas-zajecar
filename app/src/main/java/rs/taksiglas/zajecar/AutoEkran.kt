@@ -106,7 +106,7 @@ fun AutoRaspored(
         ) {
             // Gornji red: smene, ulica i brojevi.
             Row(
-                modifier = Modifier.fillMaxWidth().height(maxOf(84f * k, 78f).dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(razmak)
             ) {
@@ -354,12 +354,19 @@ private fun RowScope.Veliko(
         colors = ButtonDefaults.buttonColors(containerColor = pozadina, contentColor = slova),
         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
     ) {
+        // Slova se smanjuju dok natpis ne stane, pa se reči ne lome i ne seku.
+        var velicina by remember(tekst, k) { mutableStateOf(22f * k) }
         Text(
             text = tekst,
-            fontSize = (22 * k).sp,
+            fontSize = velicina.sp,
+            lineHeight = (velicina * 1.2f).sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
-            maxLines = 2
+            maxLines = tekst.count { it == '\n' } + 1,
+            softWrap = false,
+            onTextLayout = { r ->
+                if (r.hasVisualOverflow && velicina > 8f) velicina *= 0.92f
+            }
         )
     }
 }
