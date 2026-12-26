@@ -1,6 +1,29 @@
 package rs.taksiglas.zajecar
 
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.os.Environment
+import android.provider.MediaStore
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
@@ -62,7 +85,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Cena",
-        "Pritisni [CENA] i reci iznos, na primer [petsto].\nCena se upisuje najstarijoj vožnji koja je još nema.\nKad vožnji [selo ...] upišeš cenu, aplikacija je zapamti i sledeći put je upiše sama.\nCena plaćene vožnje je zelena, a neplaćene crvena.\nCena koja je već upisana može da se ispravi: dodirni je na kartici vožnje, upiši PIN, pa novu cenu i pritisni [UPIŠI CENU]. Aplikacija izgovori promenu, a [PONIŠTI] vraća staru cenu."
+        "Pritisni [CENA] i reci iznos, na primer [petsto].\nCena se upisuje najstarijoj vožnji koja je još nema.\nKad vožnji [selo ...] upišeš cenu, aplikacija je zapamti i sledeći put je upiše sama.\nIsto važi za gradove: kad kao adresu upišeš samo grad, na primer [Niš], [Beograd] ili [Bor], cena se pamti. Ako aplikacija ne prepozna grad, reci [grad Kuršumlija]. Grad mora da se poklopi tačno.\nCena plaćene vožnje je zelena, a neplaćene crvena.\nCena koja je već upisana može da se ispravi: dodirni je na kartici vožnje, upiši PIN, pa novu cenu i pritisni [UPIŠI CENU]. Aplikacija izgovori promenu, a [PONIŠTI] vraća staru cenu."
     ),
     OdeljakUputstva(
         "Čekanje",
@@ -78,7 +101,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Kartica vožnje",
-        "Svaka vožnja u spisku ima svoju karticu: broj, adresa, cena, vreme od–do i ispod toga „Pređeno: 5,0 km“. Dok se vožnja još meri piše „(meri se)“.\nDodir na cenu vožnje koja je već ima otvara ispravku cene (traži PIN).\nNa dnu kartice je red od tri uokvirena dugmeta, jedno pored drugog:\n[NEPLAĆENO] i [PLAĆENO]: pogledaj odeljak „Plaćeno i neplaćeno“. Na vožnji koja je plaćena stoje oznaka [PLAĆENO] i dugme [ISPRAVI].\n[OBRIŠI]: briše celu vožnju. Traži PIN. Ako pogrešiš, pritisni [PONIŠTI].\n[UPIŠI CENU]: piše se samo ako vožnja još nema cenu. Ukucaš iznos i pritisneš [UPIŠI]."
+        "Svaka vožnja u spisku ima svoju karticu: broj, adresa, cena, vreme od–do i ispod toga „Pređeno: 5,0 km“. Dok se vožnja još meri piše „(meri se)“.\nDodir na cenu vožnje koja je već ima otvara ispravku cene (traži PIN).\nNa dnu kartice je red od tri uokvirena dugmeta, jedno pored drugog:\n[NEPLAĆENO] i [PLAĆENO]: pogledaj odeljak „Plaćeno i neplaćeno“. Na vožnji koja je plaćena stoje oznaka [PLAĆENO] i dugme [ISPRAVI].\n[OBRIŠI]: briše celu vožnju. Traži PIN. Ako pogrešiš, pritisni [PONIŠTI].\n[UPIŠI CENU]: piše se samo ako vožnja još nema cenu. Ukucaš iznos i pritisneš [UPIŠI].\nIspod je dugme [DALJA VOŽNJA?]. Kad ga uključiš, piše [✓ DALJA VOŽNJA 25%] i dnevnica za tu vožnju se računa 25%. Dodirni ponovo da isključiš."
     ),
     OdeljakUputstva(
         "Kilometri (GPS)",
@@ -98,7 +121,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Navigacija",
-        "[NAVIGACIJA] otvara Google Maps do poslednje vožnje.\nBez interneta radi samo ako je u Google Maps preuzeta mapa Zaječara."
+        "[NAVIGACIJA] otvara Google Maps do poslednje vožnje. Ako je adresa grad, vodi do tog grada.\nBez interneta radi samo ako je u Google Maps preuzeta mapa Zaječara."
     ),
     OdeljakUputstva(
         "Tri adrese (GPS)",
@@ -114,7 +137,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Popis",
-        "Obrazac smene. Upisuješ vozača, dispičarku, početnu i završnu kilometražu (sa kilometar-sata), plin i benzin (dinari i litri) i ostale troškove (ulje, pranje...). Plin, benzin i ostali troškovi mogu kao zbir, na primer 2650+1000.\nAplikacija računa pređeno (završna minus početna), pazar, dnevnicu i OSTALO. Ispod pređenog piše i koliko su izmerile same vožnje.\nDnevnica je 30% pazara, ali nikad manje od 2.500 dinara. OSTALO je pazar minus dnevnica, plin, benzin i ostali troškovi.\n[SAČUVAJ] čuva popis, [ŠTAMPAJ] otvara štampu.\nSvaka smena ima svoj popis. Nova smena ima prazan popis, samo se imena prenose iz prethodnog.\nUradi popis pre [ZAVRŠI DAN] ili odmah posle, a ne sutradan.\nPazar je bez neplaćenih vožnji, a ispod njega crveno piše koliko je neplaćeno."
+        "Obrazac smene. Upisuješ vozača, dispičarku, početnu i završnu kilometražu (sa kilometar-sata), plin i benzin (dinari i litri) i ostale troškove (ulje, pranje...). Plin, benzin i ostali troškovi mogu kao zbir, na primer 2650+1000.\nAplikacija računa pređeno (završna minus početna), pazar, dnevnicu i OSTALO. Ispod pređenog piše i koliko su izmerile same vožnje.\nDnevnica je 30% pazara, a za dalje vožnje 25%, ali ukupno nikad manje od 2.500 dinara. OSTALO je pazar minus dnevnica, plin, benzin i ostali troškovi.\n[% PO VOŽNJAMA] otvara spisak vožnji smene. Gore upišeš procenat za štiklirane vožnje. [ŠTIKLIRAJ SVE] štiklira sve osim daljih, a [DEŠTIKLIRAJ SVE] ih skida. Uz vožnju koja nije štiklirana možeš da upišeš drugi procenat; prazno polje znači 30%, a za dalju vožnju 25%.\n[SAČUVAJ] čuva popis, [ŠTAMPAJ] otvara štampu. [POŠALJI (VIBER)] pravi PDF popisa i otvara slanje na Viber, WhatsApp ili mejl; kopija ostaje u Preuzimanja, u folderu Kopije.\nSvaka smena ima svoj popis. Nova smena ima prazan popis, samo se imena prenose iz prethodnog.\nUradi popis pre [ZAVRŠI DAN] ili odmah posle, a ne sutradan.\nPazar je bez neplaćenih vožnji, a ispod njega crveno piše koliko je neplaćeno."
     ),
     OdeljakUputstva(
         "Istorija",
@@ -130,11 +153,11 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Cene sela",
-        "Spisak zapamćenih cena sela. Dodirni selo da promeniš cenu ili ga obrišeš."
+        "Spisak zapamćenih cena sela. Dodirni selo da promeniš cenu ili ga obrišeš.\nTu su i gradovi kojima si upisao cenu, na primer „Grad Nis“."
     ),
     OdeljakUputstva(
         "Podešavanje",
-        "Pritisni [Podešavanje]. Tu su [GLAS GOVORA], [KOMANDE], [IZGLED EKRANA], [KILOMETRI U SMENI], [CENA ČEKANJA], [PODSETNICI ZA AUTO], [VRATI PRETHODNU SMENU] i [UPUTSTVO] (ovaj prozor).\n[IZGLED EKRANA] bira izgled glavnog ekrana: Taksi Sweet (slika taksija i grada, logo i sjajni krugovi) ili Klasičan (crno i zlatno, okrugli dugmići sa brojem vožnji). Izbor se odmah primenjuje i pamti.\n[KILOMETRI U SMENI] ručno ispravlja broj „km u smeni“: upiši novu vrednost u kilometrima i pritisni [SAČUVAJ], ili pritisni [RESETUJ NA 0] (pita za potvrdu). Radi samo dok se smena meri. Kilometri pojedinačnih vožnji se ne menjaju.\n[PODSETNICI ZA AUTO]: upiši datum registracije, tehničkog i atesta plina i kilometražu za mali servis. Aplikacija upozori 30 dana, odnosno 1.000 km, pre roka."
+        "Pritisni [Podešavanje]. Tu su [GLAS GOVORA], [KOMANDE], [IZGLED EKRANA], [KILOMETRI U SMENI], [CENA ČEKANJA], [PODSETNICI ZA AUTO], [VRATI PRETHODNU SMENU] i [UPUTSTVO] (ovaj prozor). Na vrhu uputstva je dugme [POŠALJI PDF] za mejl, Viber ili WhatsApp.\n[IZGLED EKRANA] bira izgled glavnog ekrana: Taksi Sweet (slika taksija i grada, logo i sjajni krugovi) ili Klasičan (crno i zlatno, okrugli dugmići sa brojem vožnji). Izbor se odmah primenjuje i pamti.\n[KILOMETRI U SMENI] ručno ispravlja broj „km u smeni“: upiši novu vrednost u kilometrima i pritisni [SAČUVAJ], ili pritisni [RESETUJ NA 0] (pita za potvrdu). Radi samo dok se smena meri. Kilometri pojedinačnih vožnji se ne menjaju.\n[PODSETNICI ZA AUTO]: upiši datum registracije, tehničkog i atesta plina i kilometražu za mali servis. Aplikacija upozori 30 dana, odnosno 1.000 km, pre roka."
     ),
     OdeljakUputstva(
         "Komande",
@@ -165,6 +188,8 @@ private val ODELJCI = listOf(
 /** Prozor sa uputstvom za rad sa aplikacijom. */
 @Composable
 fun UputstvoDijalog(naZatvori: () -> Unit) {
+    val kontekst = LocalContext.current
+    var greska by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = naZatvori,
         containerColor = UP_POZADINA,
@@ -173,6 +198,25 @@ fun UputstvoDijalog(naZatvori: () -> Unit) {
         title = { Text(text = "Uputstvo") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedButton(
+                    onClick = {
+                        greska = try {
+                            UputstvoPdf.posalji(kontekst)
+                            ""
+                        } catch (e: Exception) {
+                            "Ne mogu da pošaljem uputstvo: ${e.message}"
+                        }
+                    },
+                    border = BorderStroke(2.dp, UP_ZLATNA),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(text = "POŠALJI PDF", fontSize = 16.sp, maxLines = 1, color = UP_ZLATNA)
+                }
+                Text(text = "Na mejl, Viber ili WhatsApp.", fontSize = 13.sp, color = UP_TEKST)
+                if (greska.isNotEmpty()) {
+                    Text(text = greska, fontSize = 14.sp, color = UP_CRVENA)
+                }
+                Spacer(modifier = Modifier.height(14.dp))
                 for ((i, odeljak) in ODELJCI.withIndex()) {
                     if (i > 0) Spacer(modifier = Modifier.height(14.dp))
                     Text(
@@ -196,4 +240,153 @@ fun UputstvoDijalog(naZatvori: () -> Unit) {
             }
         }
     )
+}
+
+/** Uputstvo kao uređen PDF (A4): zlatno zaglavlje, obojeni naslovi i crvene komande. */
+private object UputstvoPdf {
+    private const val SIRINA = 595
+    private const val VISINA = 842
+    private const val MARGINA = 40f
+    private const val DNO = VISINA - 48f
+    private const val SIRINA_TEKSTA = SIRINA - 2 * 40
+
+    private val zlatna = android.graphics.Color.rgb(255, 196, 0)
+    private val blaga = android.graphics.Color.rgb(255, 243, 205)
+    private val tamna = android.graphics.Color.rgb(26, 26, 26)
+    private val crvena = android.graphics.Color.rgb(200, 30, 30)
+    private val siva = android.graphics.Color.rgb(120, 120, 120)
+
+    fun posalji(context: Context) {
+        val ime = "Uputstvo_Taksi_Sweet"
+        val vrednosti = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, "$ime.pdf")
+            put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+            put(
+                MediaStore.Downloads.RELATIVE_PATH,
+                Environment.DIRECTORY_DOWNLOADS + "/" + KopijaPodataka.FOLDER
+            )
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, vrednosti)
+            ?: throw IllegalStateException("PDF nije sačuvan.")
+        val doc = PdfDocument()
+        try {
+            nacrtaj(doc)
+            val izlaz = resolver.openOutputStream(uri)
+                ?: throw IllegalStateException("PDF nije sačuvan.")
+            izlaz.use { doc.writeTo(it) }
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        } finally {
+            doc.close()
+        }
+        val saljem = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "Uputstvo za Taksi Sweet")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(saljem, "Pošalji uputstvo"))
+    }
+
+    private fun pisac(velicina: Float, boja: Int, podebljan: Boolean): TextPaint {
+        val p = TextPaint(Paint.ANTI_ALIAS_FLAG)
+        p.color = boja
+        p.textSize = velicina
+        p.typeface = Typeface.create(
+            Typeface.SANS_SERIF,
+            if (podebljan) Typeface.BOLD else Typeface.NORMAL
+        )
+        return p
+    }
+
+    private fun ispuna(boja: Int): Paint {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = boja
+        return p
+    }
+
+    /** Komande u uglastim zagradama postaju crvene i podebljane, pod navodnicima. */
+    private fun komande(tekst: String): SpannableStringBuilder {
+        val rezultat = SpannableStringBuilder()
+        var od = 0
+        for (nadjeno in OZNAKA_KOMANDE.findAll(tekst)) {
+            rezultat.append(tekst.substring(od, nadjeno.range.first))
+            val pocetak = rezultat.length
+            rezultat.append("„${nadjeno.groupValues[1]}“")
+            rezultat.setSpan(
+                ForegroundColorSpan(crvena), pocetak, rezultat.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            rezultat.setSpan(
+                StyleSpan(Typeface.BOLD), pocetak, rezultat.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            od = nadjeno.range.last + 1
+        }
+        rezultat.append(tekst.substring(od))
+        return rezultat
+    }
+
+    private fun slog(tekst: CharSequence, pisac: TextPaint, sirina: Int): StaticLayout =
+        StaticLayout.Builder.obtain(tekst, 0, tekst.length, pisac, sirina)
+            .setLineSpacing(2f, 1f)
+            .build()
+
+    private fun crtaj(platno: Canvas, slog: StaticLayout, x: Float, y: Float) {
+        platno.save()
+        platno.translate(x, y)
+        slog.draw(platno)
+        platno.restore()
+    }
+
+    private fun nacrtaj(doc: PdfDocument) {
+        val obican = pisac(11f, tamna, false)
+        val naslov = pisac(13f, tamna, true)
+        val sitan = pisac(9f, siva, false)
+        var broj = 0
+        var strana: PdfDocument.Page? = null
+        var y = 0f
+
+        fun zavrsiStranu() {
+            val s = strana ?: return
+            s.canvas.drawText("Taksi Sweet · strana $broj", MARGINA, VISINA - 24f, sitan)
+            doc.finishPage(s)
+        }
+
+        fun novaStrana(): Canvas {
+            zavrsiStranu()
+            broj++
+            val s = doc.startPage(PdfDocument.PageInfo.Builder(SIRINA, VISINA, broj).create())
+            strana = s
+            y = MARGINA
+            return s.canvas
+        }
+
+        var platno = novaStrana()
+        platno.drawRect(MARGINA, y, SIRINA - MARGINA, y + 64f, ispuna(zlatna))
+        platno.drawText("TAKSI SWEET", MARGINA + 16f, y + 32f, pisac(24f, tamna, true))
+        platno.drawText("Uputstvo za rad sa aplikacijom", MARGINA + 16f, y + 52f, pisac(13f, tamna, false))
+        y += 80f
+
+        for (odeljak in ODELJCI) {
+            val zaglavlje = slog(odeljak.naslov, naslov, SIRINA_TEKSTA - 24)
+            val pasusi = odeljak.tekst.split("\n").map { slog(komande(it), obican, SIRINA_TEKSTA) }
+            val visinaZaglavlja = zaglavlje.height + 10f
+            // Naslov ne sme da ostane sam na dnu strane.
+            if (y + visinaZaglavlja + 6f + pasusi.first().height > DNO) platno = novaStrana()
+            platno.drawRect(MARGINA, y, SIRINA - MARGINA, y + visinaZaglavlja, ispuna(blaga))
+            platno.drawRect(MARGINA, y, MARGINA + 5f, y + visinaZaglavlja, ispuna(zlatna))
+            crtaj(platno, zaglavlje, MARGINA + 14f, y + 5f)
+            y += visinaZaglavlja + 6f
+            for (pasus in pasusi) {
+                if (y + pasus.height > DNO) platno = novaStrana()
+                crtaj(platno, pasus, MARGINA, y)
+                y += pasus.height + 5f
+            }
+            y += 10f
+        }
+        zavrsiStranu()
+    }
 }
