@@ -310,7 +310,7 @@ fun PopisDijalog(
                 OutlinedTextField(
                     value = ostali,
                     onValueChange = { ostali = it },
-                    label = { Text("Ostali troškovi: ulje, pranje... (RSD)") },
+                    label = { Text("Ostalo (RSD)", maxLines = 1) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     colors = poljeBojePopis(),
@@ -318,7 +318,7 @@ fun PopisDijalog(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Plin, benzin i ostali troškovi mogu kao zbir, npr. 2650+1000.",
+                    text = "Ostalo = ulje, pranje i sl. Plin, benzin i ostalo mogu kao zbir, npr. 2650+1000.",
                     fontSize = 12.sp,
                     color = ZLATNA_POPIS
                 )
@@ -330,18 +330,20 @@ fun PopisDijalog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = if (spisakOtvoren) "ZATVORI SPISAK VOŽNJI" else "PROCENAT PO VOŽNJAMA",
+                        text = if (spisakOtvoren) "ZATVORI SPISAK" else "% PO VOŽNJAMA",
                         fontSize = 16.sp,
+                        maxLines = 1,
                         color = ZLATNA_POPIS
                     )
                 }
                 if (spisakOtvoren) {
                     // Neplaćene vožnje nisu u pazaru, pa ih nema na spisku.
                     val zaIzbor = voznje.filter { Dug.iznos(it) > 0 }
+                    Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = procenatTekst,
                         onValueChange = { procenatTekst = it },
-                        label = { Text("Procenat za štiklirane vožnje") },
+                        label = { Text("% za štiklirane", maxLines = 1) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = poljeBojePopis(),
@@ -374,6 +376,8 @@ fun PopisDijalog(
                         val promeni = {
                             posebne = if (oznacena) posebne - v.vremeUnosa else posebne + v.vremeUnosa
                         }
+                        // Gore kvadratić i adresa preko cele širine, ispod cena i procenat.
+                        Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
@@ -388,15 +392,26 @@ fun PopisDijalog(
                                 )
                             )
                             Text(
-                                text = "${v.broj}. ${v.adresa}\n${IzvozPdf.iznos(Dug.iznos(v))}",
+                                text = "${v.broj}. ${v.adresa}",
                                 fontSize = 15.sp,
                                 color = ZLATNA_POPIS,
                                 modifier = Modifier.weight(1f).clickable { promeni() }
                             )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = IzvozPdf.iznos(Dug.iznos(v)),
+                                fontSize = 16.sp,
+                                color = ZLATNA_POPIS,
+                                modifier = Modifier.weight(1f)
+                            )
                             if (oznacena) {
                                 Text(
                                     text = "${procenatVrednost(procenatTekst) ?: PopisPravilo.PROCENAT_POSEBNI}%",
-                                    fontSize = 16.sp,
+                                    fontSize = 18.sp,
                                     color = ZLATNA_POPIS
                                 )
                             } else {
@@ -405,12 +420,12 @@ fun PopisDijalog(
                                     onValueChange = {
                                         procentiVoznji = procentiVoznji + (v.vremeUnosa to it)
                                     },
-                                    label = { Text("%") },
                                     placeholder = { Text("30") },
+                                    suffix = { Text("%", color = ZLATNA_POPIS) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     colors = poljeBojePopis(),
-                                    modifier = Modifier.width(80.dp)
+                                    modifier = Modifier.width(110.dp)
                                 )
                             }
                         }
