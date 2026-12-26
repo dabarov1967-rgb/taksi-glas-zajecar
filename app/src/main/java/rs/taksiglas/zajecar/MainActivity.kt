@@ -2254,6 +2254,55 @@ private fun Ekran(
         null
     }
 
+    // Položen ekran (telefon u nosaču, tablet, ekran u autu) dobija auto raspored.
+    val konfiguracija = androidx.compose.ui.platform.LocalConfiguration.current
+    if (konfiguracija.screenWidthDp > konfiguracija.screenHeightDp) {
+        val meni = mutableListOf(
+            AutoStavka("RUČNO", naKlik = naRucno),
+            AutoStavka("POPIS", naKlik = naPopis),
+            AutoStavka("ISTORIJA", naKlik = naIstoriju),
+            AutoStavka("CENE", naKlik = naCeneSela),
+            AutoStavka("PODEŠAVANJE", naKlik = naPodesavanje)
+        )
+        if (moguPonistiti) meni.add(AutoStavka("PONIŠTI", naKlik = naPonisti))
+        if (voznje.isNotEmpty()) meni.add(AutoStavka("ZAVRŠI DAN", EK_CRVENA, naZavrsiDan))
+        AutoRaspored(
+            voznje = voznje,
+            ukupno = ukupno,
+            kmSmene = Merac.kilometri(metriSmene),
+            porukaStanja = if (stanje == Stanje.MIRUJE) "" else tekstStanja,
+            poruka = poslednjaGreska,
+            startDugmad = !stalnoSlusanje,
+            imaDozvolu = imaDozvolu,
+            cekaCenu = cekaCenu,
+            brojVozac = brojVozac,
+            brojDispecar = brojDispecar,
+            porekloAktivne = porekloAktivne,
+            naDozvolu = naDozvolu,
+            naVoznju = naVoznju,
+            naPoPutnika = naPoPutnika,
+            naCenu = naCenu,
+            naCekanje = naCekanje,
+            naNavigaciju = naNavigaciju,
+            naUsao = naUsao,
+            naKraj = naKraj,
+            meni = meni,
+            smena = { broj ->
+                SmenaKrug(broj = broj, radi = aktivnaSmena == broj, naPritisak = { naSmenu(broj) })
+            },
+            kartica = { v ->
+                EkKarticaVoznje(
+                    v,
+                    v.broj == brojPoslednje,
+                    naUpisiCenu = { naCenuVoznje(v) },
+                    naObrisi = { naObrisiVoznju(v) },
+                    naIspraviCenu = { naIspraviCenu(v) }
+                )
+            }
+        )
+        return
+    }
+
     val skrol = rememberScrollState()
     val korutina = rememberCoroutineScope()
     val sweet = izgled == IzgledEkrana.SWEET
