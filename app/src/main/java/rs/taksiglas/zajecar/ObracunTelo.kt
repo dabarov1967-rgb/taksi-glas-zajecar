@@ -85,12 +85,7 @@ object ObracunPerioda {
             if (datum.isBefore(od) || datum.isAfter(kraj)) continue
 
             val podaci = skladiste.ucitaj(dan.oznaka)
-            val posebno: Map<Int, Int> =
-                if (podaci.posebneVoznje.isEmpty() && podaci.procentiVoznji.isEmpty()) {
-                emptyMap()
-            } else {
-                PopisPravilo.posebanPazar(baza.ucitaj(dan.oznaka), podaci)
-            }
+            val posebno = PopisPravilo.posebanPazar(baza.ucitaj(dan.oznaka), podaci)
             val obracun = PopisPravilo.izracunaj(dan.ukupno, podaci, posebno)
             val imaPopis = postavke.contains(PREFIKS_POPIS + dan.oznaka)
 

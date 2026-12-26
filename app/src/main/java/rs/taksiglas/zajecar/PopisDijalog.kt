@@ -157,6 +157,7 @@ fun PopisDijalog(
     voznje: List<Voznja> = emptyList(),
     naSacuvaj: (PopisPodaci) -> String?,
     naStampaj: (PopisPodaci) -> String?,
+    naPosalji: (PopisPodaci) -> String?,
     naZatvori: () -> Unit
 ) {
     var vozac by remember { mutableStateOf(podaci.vozac) }
@@ -352,12 +353,19 @@ fun PopisDijalog(
                     if (zaIzbor.isEmpty()) {
                         Text(text = "Nema vožnji sa cenom.", fontSize = 14.sp, color = ZLATNA_POPIS)
                     } else {
-                        val sveStiklirane = zaIzbor.all { it.vremeUnosa in posebne }
+                        // Dalje vožnje ostaju na 25%, pa ih "štikliraj sve" preskače.
+                        val dalje = zaIzbor.filter { Dalja.je(it.vremeUnosa) }
+                            .map { it.vremeUnosa }.toSet()
+                        val obicne = zaIzbor.map { it.vremeUnosa }.toSet() - dalje
+                        val sveStiklirane = obicne.isNotEmpty() && obicne.all { it in posebne }
                         Spacer(modifier = Modifier.height(6.dp))
                         Button(
                             onClick = {
-                                val sve = zaIzbor.map { it.vremeUnosa }.toSet()
-                                posebne = if (sveStiklirane) posebne - sve else posebne + sve
+                                posebne = if (sveStiklirane) {
+                                    posebne - obicne - dalje
+                                } else {
+                                    posebne + obicne - dalje
+                                }
                             },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = ZLATNA_POPIS,
@@ -392,7 +400,8 @@ fun PopisDijalog(
                                 )
                             )
                             Text(
-                                text = "${v.broj}. ${v.adresa}",
+                                text = "${v.broj}. ${v.adresa}" +
+                                    (if (Dalja.je(v.vremeUnosa)) "  (dalja)" else ""),
                                 fontSize = 15.sp,
                                 color = ZLATNA_POPIS,
                                 modifier = Modifier.weight(1f).clickable { promeni() }
@@ -420,7 +429,7 @@ fun PopisDijalog(
                                     onValueChange = {
                                         procentiVoznji = procentiVoznji + (v.vremeUnosa to it)
                                     },
-                                    placeholder = { Text("30") },
+                                    placeholder = { Text("${PopisPravilo.osnovni(v)}") },
                                     suffix = { Text("%", color = ZLATNA_POPIS) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -481,6 +490,20 @@ fun PopisDijalog(
                     fontSize = 22.sp,
                     color = ZLATNA_POPIS
                 )
+
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { izvrsi(naPosalji) },
+                    border = BorderStroke(2.dp, ZLATNA_POPIS),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "POŠALJI (VIBER)",
+                        fontSize = 16.sp,
+                        maxLines = 1,
+                        color = ZLATNA_POPIS
+                    )
+                }
 
                 if (greska.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(8.dp))

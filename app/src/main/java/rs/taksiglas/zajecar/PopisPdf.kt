@@ -1,6 +1,8 @@
 package rs.taksiglas.zajecar
 
+import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -8,12 +10,14 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.print.PageRange
 import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
+import android.provider.MediaStore
 import java.io.FileOutputStream
 import java.time.Instant
 import java.time.LocalDate
@@ -44,6 +48,51 @@ object PopisPdf {
             PopisAdapter(imeDokumenta, datum, podaci, obracun, smena, kmVoznje),
             atributi
         )
+    }
+
+    /**
+     * Pravi PDF popisa (A4), čuva ga u Preuzimanja/Kopije i otvara prozor za slanje
+     * (Viber, mejl...). Baca izuzetak ako upis ne uspe.
+     */
+    fun posalji(
+        context: Context,
+        imeDokumenta: String,
+        datum: LocalDate,
+        podaci: PopisPodaci,
+        obracun: PopisObracun,
+        smena: Int? = null,
+        kmVoznje: Double = 0.0
+    ) {
+        val vrednosti = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, "$imeDokumenta.pdf")
+            put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+            put(
+                MediaStore.Downloads.RELATIVE_PATH,
+                Environment.DIRECTORY_DOWNLOADS + "/" + KopijaPodataka.FOLDER
+            )
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, vrednosti)
+            ?: throw IllegalStateException("PDF nije sačuvan.")
+        val doc = PdfDocument()
+        try {
+            PopisCrtez(doc, 595, 842, datum, podaci, obracun, smena, kmVoznje).nacrtaj()
+            val izlaz = resolver.openOutputStream(uri)
+                ?: throw IllegalStateException("PDF nije sačuvan.")
+            izlaz.use { doc.writeTo(it) }
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        } finally {
+            doc.close()
+        }
+        val saljem = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, imeDokumenta)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(saljem, "Pošalji popis"))
     }
 }
 

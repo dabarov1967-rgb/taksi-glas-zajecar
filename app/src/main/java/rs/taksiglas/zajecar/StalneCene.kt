@@ -3,8 +3,34 @@ package rs.taksiglas.zajecar
 /** Pamćenje cena za sela: "Selo Vrbica" i svaka sledeća vožnja tamo dobija zapamćenu cenu. */
 object StalneCene {
 
-    /** Ključ za adrese koje počinju rečju "selo", npr. "Selo Vrbica 12" postaje "selo vrbica". Inače null. */
+    /** Gradovi za koje se cena pamti kad se upiše samo ime grada (bez kvačica). */
+    private val GRADOVI: Set<String> = setOf(
+        "beograd", "aerodrom beograd", "nis", "aerodrom nis", "bor", "negotin", "knjazevac",
+        "sokobanja", "soko banja", "paracin", "cuprija", "jagodina", "kladovo", "majdanpek",
+        "kragujevac", "krusevac", "aleksinac", "boljevac", "pozarevac", "smederevo",
+        "novi sad", "subotica", "leskovac", "vranje", "pirot", "svrljig", "kraljevo", "cacak",
+        "uzice", "vrnjacka banja", "donji milanovac", "zagubica", "petrovac na mlavi"
+    )
+
+    /** Ime grada ako je adresa samo grad ("Niš") ili počinje rečju "grad". Inače null. */
+    fun grad(adresa: String): String? {
+        val reci = adresa.trim().split(" ").filter { it.isNotEmpty() }
+            .map { TekstLatinica.bezDijakritika(TekstLatinica.izCirilice(it)).lowercase() }
+        if (reci.isEmpty() || reci.any { rec -> rec.any { c -> c.isDigit() } }) return null
+        if (reci[0] == "grad") {
+            return if (reci.size > 1) reci.drop(1).joinToString(" ") else null
+        }
+        val ceo = reci.joinToString(" ")
+        return if (ceo in GRADOVI) ceo else null
+    }
+
+    /**
+     * Ključ za pamćenje cene: "Selo Vrbica 12" postaje "selo vrbica", a "Niš" ili "grad Niš"
+     * postaje "grad nis". Za ostale adrese null.
+     */
     fun kljuc(adresa: String): String? {
+        val imeGrada = grad(adresa)
+        if (imeGrada != null) return "grad " + imeGrada
         val reci = adresa.trim().split(" ").filter { it.isNotEmpty() }
         if (reci.size < 2) return null
         if (TekstLatinica.bezDijakritika(reci[0]) != "selo") return null
@@ -44,13 +70,15 @@ object StalneCene {
     fun nadji(zapamcene: Map<String, Int>, kljuc: String): Int? {
         val tacna = zapamcene[kljuc]
         if (tacna != null) return tacna
+        // Gradovi moraju da se poklope tačno.
+        if (kljuc.startsWith("grad ")) return null
 
         val naziv = kljuc.removePrefix("selo ")
         if (naziv.length < 5) return null
 
         var najbolja: Int? = null
         var najmanjaRazlika = 2
-        for ((k, cena) in zapamcene) {
+        for ((k, cena) in zapamcene.filterKeys { it.startsWith("selo ") }) {
             val razlika = razdaljina(naziv, k.removePrefix("selo "))
             if (razlika < najmanjaRazlika) {
                 najmanjaRazlika = razlika

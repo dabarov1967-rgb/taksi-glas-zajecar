@@ -203,6 +203,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Dug.ucitaj(applicationContext)
+        Dalja.ucitaj(applicationContext)
 
         kontroler = SpeechController(
             context = this,
@@ -462,6 +463,7 @@ class MainActivity : ComponentActivity() {
                                 voznje = popisVoznje,
                                 naSacuvaj = { sacuvajPopis(it) },
                                 naStampaj = { stampajPopis(it) },
+                                naPosalji = { stampajPopis(it, true) },
                                 naZatvori = { zatvoriPopis() }
                             )
                         }
@@ -704,6 +706,12 @@ class MainActivity : ComponentActivity() {
         val saGradom: (String) -> String = { tekst ->
             if (UliceZajecar.normalizuj(tekst).contains("zajecar")) tekst else "$tekst, Zaječar, Srbija"
         }
+        // Drugi grad: ne dodaje se Zaječar.
+        val drugiGrad = StalneCene.grad(adresa)
+        if (drugiGrad != null) {
+            pokreniNavigaciju(Uri.encode("$drugiGrad, Srbija"))
+            return
+        }
         if (jeSelo) {
             pokreniNavigaciju(Uri.encode(saGradom(zaMapu)))
             return
@@ -818,6 +826,7 @@ class MainActivity : ComponentActivity() {
         var pazar = 0
         var neplaceno = 0
         var voznjePopisa: List<Voznja> = emptyList()
+        Dalja.ucitaj(applicationContext)
         try {
             if (oznaka != null) {
                 // Smena je u toku (ma koliko dugo traje): popis ide u nju.
@@ -877,8 +886,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Čuva popis i otvara štampu obrasca. Vraća poruku o grešci ili null. */
-    private fun stampajPopis(podaci: PopisPodaci): String? {
+    /** Čuva popis i otvara štampu ili slanje obrasca. Vraća poruku o grešci ili null. */
+    private fun stampajPopis(podaci: PopisPodaci, posalji: Boolean = false): String? {
         val poruka = sacuvajPopis(podaci)
         if (poruka != null) return poruka
         val oznaka = popisOznaka ?: return "Smena nije izabrana."
@@ -889,10 +898,14 @@ class MainActivity : ComponentActivity() {
         return try {
             val smena = popisSmena
             val ime = "Popis_" + datum.toString() + (if (smena != null) "_smena" + smena else "")
-            PopisPdf.stampaj(this, ime, datum, podaci, obracun, smena, popisKm)
+            if (posalji) {
+                PopisPdf.posalji(this, ime, datum, podaci, obracun, smena, popisKm)
+            } else {
+                PopisPdf.stampaj(this, ime, datum, podaci, obracun, smena, popisKm)
+            }
             null
         } catch (e: Exception) {
-            "Ne mogu da otvorim štampu: ${e.message}"
+            (if (posalji) "Ne mogu da pošaljem popis: " else "Ne mogu da otvorim štampu: ") + e.message
         }
     }
 
@@ -2163,6 +2176,8 @@ private fun EkKarticaVoznje(
     }
     Spacer(modifier = Modifier.height(10.dp))
     DugKontrole(v, false, naObrisi)
+    Spacer(modifier = Modifier.height(6.dp))
+    DaljaDugme(v)
     }
 }
 

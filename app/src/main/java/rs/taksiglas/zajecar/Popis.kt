@@ -61,6 +61,9 @@ object PopisPravilo {
     /** Predloženi zajednički procenat za štiklirane vožnje. */
     const val PROCENAT_POSEBNI: Int = 30
 
+    /** Procenat za vožnju označenu kao dalja, ako u popisu nije drugačije izabrano. */
+    const val PROCENAT_DALJA: Int = 25
+
     /**
      * Sve ide po 30%, osim delova iz grupe (procenat -> iznos).
      * Zbir se zaokružuje na ceo dinar (od pola naviše).
@@ -91,7 +94,7 @@ object PopisPravilo {
             val procenat = if (v.vremeUnosa in podaci.posebneVoznje) {
                 podaci.posebanProcenat
             } else {
-                podaci.procentiVoznji[v.vremeUnosa] ?: PROCENAT_DNEVNICE
+                podaci.procentiVoznji[v.vremeUnosa] ?: osnovni(v)
             }
             val iznos = Dug.iznos(v)
             if (procenat != PROCENAT_DNEVNICE && iznos > 0) {
@@ -100,6 +103,10 @@ object PopisPravilo {
         }
         return grupe
     }
+
+    /** Procenat neštiklirane vožnje kad uz nju ništa nije upisano. */
+    fun osnovni(v: Voznja): Int =
+        if (Dalja.je(v.vremeUnosa)) PROCENAT_DALJA else PROCENAT_DNEVNICE
 
     fun izracunaj(
         pazar: Int,
