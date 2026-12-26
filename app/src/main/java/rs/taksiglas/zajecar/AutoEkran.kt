@@ -6,6 +6,7 @@ import android.location.LocationManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +31,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,6 +54,8 @@ private val AU_PANEL = Color(0xFF121214)
 private val AU_OKVIR = Color(0xFF34343A)
 private val AU_ZELENA = Color(0xFF43A047)
 private val AU_CRVENA = Color(0xFFB71C1C)
+private val AU_PLAVA = Color(0xFF1E6BFF)
+private val AU_SIVA = Color(0xFFA19E94)
 
 /** Jedno dugme u donjem redu menija. */
 class AutoStavka(val tekst: String, val boja: Color = AU_PANEL, val naKlik: () -> Unit)
@@ -97,7 +106,7 @@ fun AutoRaspored(
         ) {
             // Gornji red: smene, ulica i brojevi.
             Row(
-                modifier = Modifier.fillMaxWidth().height((84 * k).dp),
+                modifier = Modifier.fillMaxWidth().height(maxOf(84f * k, 78f).dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(razmak)
             ) {
@@ -123,7 +132,7 @@ fun AutoRaspored(
             ) {
                 // Levo: trenutna vožnja i velika dugmad.
                 Column(
-                    modifier = Modifier.weight(1.5f).fillMaxHeight(),
+                    modifier = Modifier.weight(1.2f).fillMaxHeight(),
                     verticalArrangement = Arrangement.spacedBy(razmak)
                 ) {
                     TrenutnaVoznja(trenutna, porukaStanja, k)
@@ -137,14 +146,14 @@ fun AutoRaspored(
                             horizontalArrangement = Arrangement.spacedBy(razmak)
                         ) {
                             Veliko(
-                                "VOZAČ START  $brojVozac",
+                                "VOZAČ START\n$brojVozac",
                                 if (porekloAktivne == "V") AU_ZELENA else AU_ZLATNA,
                                 Color.Black, k, naVoznju
                             )
                             Veliko(
-                                "DISPEČAR START  $brojDispecar",
-                                if (porekloAktivne == "D") AU_ZELENA else AU_ZLATNA,
-                                Color.Black, k, naPoPutnika
+                                "DISPEČAR START\n$brojDispecar",
+                                if (porekloAktivne == "D") AU_ZELENA else AU_PLAVA,
+                                AU_BELA, k, naPoPutnika
                             )
                         }
                     }
@@ -172,12 +181,19 @@ fun AutoRaspored(
                     verticalArrangement = Arrangement.spacedBy(razmak)
                 ) {
                     if (Merac.aktivan || Merac.ceka) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth()
-                                .weight(1f, fill = false)
-                                .verticalScroll(rememberScrollState())
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            horizontalArrangement = Arrangement.spacedBy(razmak)
                         ) {
-                            MeracKartica(naUsao, naKraj)
+                            if (Merac.ceka) {
+                                Veliko("PUTNIK UŠAO", AU_ZELENA, AU_BELA, k * 0.75f, naUsao)
+                                Veliko("ODUSTANI", AU_PANEL, AU_BELA, k * 0.75f, naKraj)
+                            } else {
+                                Veliko(
+                                    "ZAVRŠI MERENJE (${Merac.kilometri(Merac.metri)} km)",
+                                    AU_PANEL, AU_BELA, k * 0.75f, naKraj
+                                )
+                            }
                         }
                     }
                     if (poruka.isNotEmpty()) {
@@ -189,21 +205,31 @@ fun AutoRaspored(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    // Jedna vožnja = jedan red. Dodir otvara celu karticu, novi dodir je zatvara.
+                    var otvorena by remember { mutableStateOf<Long?>(null) }
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(razmak)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        items(voznje.sortedByDescending { it.broj }) { v -> kartica(v) }
+                        items(voznje.sortedByDescending { it.broj }) { v ->
+                            val jeOtvorena = otvorena == v.vremeUnosa
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                RedSpiska(v, jeOtvorena) {
+                                    otvorena = if (jeOtvorena) null else v.vremeUnosa
+                                }
+                                if (jeOtvorena) kartica(v)
+                            }
+                        }
                     }
                 }
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().height((56 * k).dp),
+                modifier = Modifier.fillMaxWidth().height((56 * k).coerceAtLeast(48f).dp),
                 horizontalArrangement = Arrangement.spacedBy(razmak)
             ) {
                 for (stavka in meni) {
-                    Veliko(stavka.tekst, stavka.boja, AU_BELA, k * 0.75f, stavka.naKlik)
+                    Veliko(stavka.tekst, stavka.boja, AU_BELA, 0.65f, stavka.naKlik)
                 }
             }
         }
@@ -229,21 +255,72 @@ private fun TrenutnaVoznja(v: Voznja?, porukaStanja: String, k: Float) {
         }
         Text(text = status, fontSize = (15 * k).sp, color = AU_ZLATNA, maxLines = 1)
         if (v != null) {
-            Text(
-                text = "${v.broj}. ${v.adresa}",
-                fontSize = (28 * k).sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = AU_BELA,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = v.cena?.let { "$it RSD" } ?: "bez cene",
-                fontSize = (22 * k).sp,
-                fontWeight = FontWeight.Bold,
-                color = AU_ZLATNA
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${v.broj}. ${v.adresa}",
+                    fontSize = (30 * k).sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = AU_BELA,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = v.cena?.let { "$it RSD" } ?: "bez cene",
+                    fontSize = (24 * k).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AU_ZLATNA,
+                    maxLines = 1
+                )
+            }
         }
+    }
+}
+
+/** Kratak red u spisku: broj, adresa i cena. Neplaćena vožnja je crvena. */
+@Composable
+private fun RedSpiska(v: Voznja, otvorena: Boolean, naKlik: () -> Unit) {
+    val dug = Dug.jeDug(v)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .background(AU_PANEL, RoundedCornerShape(12.dp))
+            .border(1.dp, if (otvorena) AU_ZLATNA else AU_OKVIR, RoundedCornerShape(12.dp))
+            .clickable(onClick = naKlik)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "${v.broj}.",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = AU_ZLATNA
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = v.adresa,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (dug) Color(0xFFFF4D4D) else AU_BELA,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = v.cena?.let { "$it RSD" } ?: "čeka",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (dug) Color(0xFFFF4D4D) else if (v.cena != null) AU_ZELENA else AU_SIVA,
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = if (otvorena) "▲" else "▼", fontSize = 12.sp, color = AU_SIVA)
     }
 }
 
@@ -279,7 +356,7 @@ private fun RowScope.Veliko(
     ) {
         Text(
             text = tekst,
-            fontSize = (20 * k).sp,
+            fontSize = (22 * k).sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
             maxLines = 2
