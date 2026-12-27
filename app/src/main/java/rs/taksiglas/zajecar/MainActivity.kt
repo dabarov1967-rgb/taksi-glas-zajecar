@@ -2062,7 +2062,8 @@ private fun EkKarticaVoznje(
     poslednja: Boolean,
     naUpisiCenu: () -> Unit,
     naObrisi: () -> Unit,
-    naIspraviCenu: () -> Unit
+    naIspraviCenu: () -> Unit,
+    siroko: Boolean = false
 ) {
     val pocetak = vremeTekst(v.vremeUnosa)
     val kraj = v.vremeZavrsetka?.let { vremeTekst(it) } ?: "..."
@@ -2135,6 +2136,15 @@ private fun EkKarticaVoznje(
                     color = EK_BLEDO
                 )
             }
+            if (siroko) {
+                Text(
+                    text = cena,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (dug) crvena else ZLATNA,
+                    modifier = if (v.cena != null) Modifier.clickable { naIspraviCenu() } else Modifier
+                )
+            }
             if (v.cena == null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
@@ -2157,22 +2167,24 @@ private fun EkKarticaVoznje(
                 }
             }
         }
-        Spacer(modifier = Modifier.width(10.dp))
-        // Dodir na cenu vožnje koja je već ima otvara ispravku (traži PIN).
-        Text(
-            text = cena,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (dug) crvena else if (v.cena != null) Color(0xFF4CAF50) else EK_BLEDO,
-            modifier = if (v.cena != null) {
-                Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { naIspraviCenu() }
-                    .padding(horizontal = 6.dp, vertical = 8.dp)
-            } else {
-                Modifier
-            }
-        )
+        if (!siroko) {
+            Spacer(modifier = Modifier.width(10.dp))
+            // Dodir na cenu vožnje koja je već ima otvara ispravku (traži PIN).
+            Text(
+                text = cena,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (dug) crvena else if (v.cena != null) Color(0xFF4CAF50) else EK_BLEDO,
+                modifier = if (v.cena != null) {
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { naIspraviCenu() }
+                        .padding(horizontal = 6.dp, vertical = 8.dp)
+                } else {
+                    Modifier
+                }
+            )
+        }
     }
     Spacer(modifier = Modifier.height(10.dp))
     DugKontrole(v, false, naObrisi)
@@ -2223,7 +2235,7 @@ private fun Ekran(
         Stanje.GRESKA, Stanje.BEZ_DOZVOLE, Stanje.NEDOSTUPNO -> Color(0xFFEF5350)
     }
 
-    val sweetIzgled = izgled == IzgledEkrana.SWEET
+    val sweetIzgled = izgled != IzgledEkrana.KLASICAN
     val tekstStanja = when (stanje) {
         Stanje.MIRUJE ->
             if (stalnoSlusanje || sweetIzgled) "" else stringResource(R.string.status_pritisni)
@@ -2306,8 +2318,41 @@ private fun Ekran(
     val skrol = rememberScrollState()
     val korutina = rememberCoroutineScope()
     val sweet = izgled == IzgledEkrana.SWEET
+    val pregledni = izgled == IzgledEkrana.PREGLEDNI
+    var meni by remember { mutableStateOf(false) }
+    if (meni) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { meni = false },
+            containerColor = EK_POVRSINA,
+            titleContentColor = ZLATNA,
+            title = { Text("Meni") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(
+                        "Cene sela" to naCeneSela,
+                        "Popis" to naPopis,
+                        "Istorija" to naIstoriju,
+                        "Podešavanje" to naPodesavanje
+                    ).forEach { (naziv, akcija) ->
+                        Button(
+                            onClick = { meni = false; akcija() },
+                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ZLATNA, contentColor = CRNA)
+                        ) { Text(naziv, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { meni = false }) {
+                    Text("ZATVORI", color = ZLATNA)
+                }
+            }
+        )
+    }
     val sadrzaj: @Composable ColumnScope.() -> Unit = {
-        if (!sweet) {
+        if (pregledni) {
+            Text("TAKSI SWEET", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = ZLATNA)
+        } else if (!sweet) {
             EkNaslov3D(stringResource(R.string.ekran_naslov))
             Box(
                 modifier = Modifier
@@ -2397,7 +2442,7 @@ private fun Ekran(
                     )
                 }
                 Text(
-                    text = "Vožnji u smeni",
+                    text = "Vožnji",
                     fontSize = 12.sp,
                     color = EK_BLEDO,
                     maxLines = 1
@@ -2487,6 +2532,28 @@ private fun Ekran(
         } else if (!stalnoSlusanje) {
             when (izgled) {
                 IzgledEkrana.SWEET -> {}
+                IzgledEkrana.PREGLEDNI -> Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    listOf(
+                        Triple("VOZAČ START\n$brojVozac", naVoznju, true),
+                        Triple("DISPEČAR START\n$brojDispecar", naPoPutnika, false)
+                    ).forEach { (natpis, akcija, vozac) ->
+                        Button(
+                            onClick = akcija,
+                            modifier = Modifier.weight(1f).height(96.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            contentPadding = PaddingValues(4.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (vozac) Color(0xFFFFC400) else Color(0xFF1E6BFF),
+                                contentColor = if (vozac) CRNA else Color.White
+                            )
+                        ) {
+                            Text(natpis, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                        }
+                    }
+                }
                 IzgledEkrana.KLASICAN -> Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -2567,21 +2634,31 @@ private fun Ekran(
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            EkPlocica(EkIkonaTip.OLOVKA, "Upiši ručno", naRucno, Modifier.weight(1f), zlatniOkvir = sweet)
-            EkPlocica(EkIkonaTip.PIN, "Cene sela", naCeneSela, Modifier.weight(1f), zlatniOkvir = sweet)
+        if (pregledni) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                EkPlocica(EkIkonaTip.OLOVKA, "Upiši ručno", naRucno, Modifier.weight(1f), zlatniOkvir = true)
+                EkPlocica(EkIkonaTip.LISTA, "Meni", { meni = true }, Modifier.weight(1f), zlatniOkvir = true)
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                EkPlocica(EkIkonaTip.OLOVKA, "Upiši ručno", naRucno, Modifier.weight(1f), zlatniOkvir = sweet)
+                EkPlocica(EkIkonaTip.PIN, "Cene sela", naCeneSela, Modifier.weight(1f), zlatniOkvir = sweet)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                EkPlocica(EkIkonaTip.ISPIS, "Popis", naPopis, Modifier.weight(1f), zlatniOkvir = sweet)
+                EkPlocica(EkIkonaTip.SAT, "Istorija", naIstoriju, Modifier.weight(1f), zlatniOkvir = sweet)
+            }
+            EkPlocica(EkIkonaTip.LISTA, "Podešavanje", naPodesavanje, Modifier.fillMaxWidth(), zlatniOkvir = sweet)
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            EkPlocica(EkIkonaTip.ISPIS, "Popis", naPopis, Modifier.weight(1f), zlatniOkvir = sweet)
-            EkPlocica(EkIkonaTip.SAT, "Istorija", naIstoriju, Modifier.weight(1f), zlatniOkvir = sweet)
-        }
-        EkPlocica(EkIkonaTip.LISTA, "Podešavanje", naPodesavanje, Modifier.fillMaxWidth(), zlatniOkvir = sweet)
 
         MeracKartica(naUsao, naKraj)
 
@@ -2607,7 +2684,8 @@ private fun Ekran(
                     v.broj == brojPoslednje,
                     naUpisiCenu = { naCenuVoznje(v) },
                     naObrisi = { naObrisiVoznju(v) },
-                    naIspraviCenu = { naIspraviCenu(v) }
+                    naIspraviCenu = { naIspraviCenu(v) },
+                    siroko = pregledni
                 )
             }
             Button(
@@ -2654,22 +2732,24 @@ private fun Ekran(
                 textAlign = TextAlign.Center
             )
         }
-        Text(
-            text = stringResource(R.string.label_offline_servis) + " " +
-                stringResource(
-                    if (offlineServis) R.string.offline_postoji else R.string.offline_ne_postoji
-                ),
-            fontSize = 12.sp,
-            color = EK_BLEDO,
-            textAlign = TextAlign.Center
-        )
-        if (govorOpis.isNotEmpty()) {
+        if (!pregledni) {
             Text(
-                text = stringResource(R.string.label_govor) + " " + govorOpis,
+                text = stringResource(R.string.label_offline_servis) + " " +
+                    stringResource(
+                        if (offlineServis) R.string.offline_postoji else R.string.offline_ne_postoji
+                    ),
                 fontSize = 12.sp,
                 color = EK_BLEDO,
                 textAlign = TextAlign.Center
             )
+            if (govorOpis.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.label_govor) + " " + govorOpis,
+                    fontSize = 12.sp,
+                    color = EK_BLEDO,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
         PotpisJedanRed(
             tekst = "Aplikaciju napravili Zoran Marić & Claude",
@@ -2707,9 +2787,9 @@ private fun Ekran(
                 .fillMaxSize()
                 .background(CRNA)
                 .verticalScroll(skrol)
-                .padding(horizontal = 20.dp, vertical = 24.dp),
+                .padding(horizontal = if (pregledni) 14.dp else 20.dp, vertical = if (pregledni) 8.dp else 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (pregledni) 8.dp else 14.dp),
             content = sadrzaj
         )
     }

@@ -35,6 +35,11 @@ enum class IzgledEkrana(val kljuc: String, val naziv: String, val opis: String) 
         "klasican",
         "Klasičan",
         "Crno i zlatno. Okrugli dugmići VOZAČ START i DISPEČAR START sa brojem vožnji."
+    ),
+    PREGLEDNI(
+        "pregledni",
+        "Pregledni",
+        "Bez velike slike. Sve za vožnju na jednom ekranu, ostalo je u dugmetu MENI."
     )
 }
 
