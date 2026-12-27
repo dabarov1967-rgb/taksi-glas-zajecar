@@ -2545,6 +2545,8 @@ private fun Ekran(
         } else if (!stalnoSlusanje) {
             when (izgled) {
                 IzgledEkrana.SWEET -> {}
+                // Noćni i Svetli imaju svoj ekran i do ovde ne stižu.
+                IzgledEkrana.NOCNI, IzgledEkrana.SVETLI -> {}
                 IzgledEkrana.PREGLEDNI -> Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
