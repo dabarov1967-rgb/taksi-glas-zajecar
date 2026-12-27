@@ -2276,7 +2276,9 @@ private fun Ekran(
 
     // Položen ekran (telefon u nosaču, tablet, ekran u autu) dobija auto raspored.
     val konfiguracija = androidx.compose.ui.platform.LocalConfiguration.current
-    if (konfiguracija.screenWidthDp > konfiguracija.screenHeightDp) {
+    val polozen = konfiguracija.screenWidthDp > konfiguracija.screenHeightDp
+    val moderni = izgled == IzgledEkrana.NOCNI || izgled == IzgledEkrana.SVETLI
+    if (polozen || moderni) {
         val meni = mutableListOf(
             AutoStavka("RUČNO", naKlik = naRucno),
             AutoStavka("POPIS", naKlik = naPopis),
@@ -2286,7 +2288,9 @@ private fun Ekran(
         )
         if (moguPonistiti) meni.add(AutoStavka("PONIŠTI", naKlik = naPonisti))
         if (voznje.isNotEmpty()) meni.add(AutoStavka("ZAVRŠI DAN", EK_CRVENA, naZavrsiDan))
-        AutoRaspored(
+        RasporedZaEkran(
+            stil = izgled,
+            polozen = polozen,
             voznje = voznje,
             ukupno = ukupno,
             kmSmene = Merac.kilometri(metriSmene),
@@ -2316,7 +2320,8 @@ private fun Ekran(
                     v.broj == brojPoslednje,
                     naUpisiCenu = { naCenuVoznje(v) },
                     naObrisi = { naObrisiVoznju(v) },
-                    naIspraviCenu = { naIspraviCenu(v) }
+                    naIspraviCenu = { naIspraviCenu(v) },
+                    siroko = !polozen
                 )
             }
         )

@@ -40,6 +40,16 @@ enum class IzgledEkrana(val kljuc: String, val naziv: String, val opis: String) 
         "pregledni",
         "Pregledni",
         "Bez velike slike. Sve za vožnju na jednom ekranu, ostalo je u dugmetu MENI."
+    ),
+    NOCNI(
+        "nocni",
+        "Noćni",
+        "Tamno plava, ljubičasta i mint boja. Za noćnu smenu."
+    ),
+    SVETLI(
+        "svetli",
+        "Svetli",
+        "Bela pozadina, START dugmad dole. Za dan i sunce."
     )
 }
 
