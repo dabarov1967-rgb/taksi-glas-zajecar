@@ -851,6 +851,11 @@ class UpravljacVoznji(
                     val kljuc = StalneCene.kljuc(voznja.adresa)
                     val zapamcena =
                         if (kljuc != null) StalneCene.nadji(skladiste.stalneCene(), kljuc) else null
+                    // Opomena za zaboravljenu cenu. Izgovara se PRE potvrde nove vožnje.
+                    val prosla = pre.filter { !CekanjeSat.jeCekanje(it.adresa) }.maxByOrNull { it.broj }
+                    if (prosla != null && prosla.cena == null) {
+                        govor.reci("Pažnja, vožnja ${prosla.broj} nema cenu.")
+                    }
                     if (zapamcena == null) {
                         govor.reci("Vožnja ${voznja.broj}, ${voznja.adresa}")
                     } else {
