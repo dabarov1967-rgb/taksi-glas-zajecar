@@ -518,6 +518,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Kad vožnja dobije prvu cenu, gase se njeno čekanje i vođenje. */
+    private fun posleCene(pre: List<Voznja>, sada: List<Voznja>) {
+        for (nova in sada) {
+            val stara = pre.firstOrNull { it.vremeUnosa == nova.vremeUnosa } ?: continue
+            if (stara.cena != null || nova.cena == null) continue
+            ugasiVodjenje(nova.adresa)
+            if (!CekanjeSat.radi(this) || CekanjeSat.voznja(this) != nova.vremeUnosa) continue
+            // Tek kad se upis cene završi, da se najpre izgovori cena pa čekanje.
+            android.os.Handler(android.os.Looper.getMainLooper()).post { zavrsiCekanjeUzCenu() }
+        }
+    }
+
+    private fun zavrsiCekanjeUzCenu() {
+        val u = upravljac ?: return
+        if (!CekanjeSat.radi(this)) return
+        val voznja = u.voznjaPoUnosu(CekanjeSat.voznja(this)) ?: return
+        val minuti = CekanjeSat.minuti(CekanjeSat.pocetak(this), System.currentTimeMillis())
+        if (minuti < 1) {
+            CekanjeSat.ugasi(this)
+            return
+        }
+        val iznos = CekanjeSat.iznos(minuti, CekanjeSat.cenaSata(this))
+        val greska = u.upisiCekanje(voznja.broj, minuti, iznos)
+        if (greska == null) CekanjeSat.ugasi(this) else poslednjaGreska = greska
+    }
+
     private fun napraviUpravljac(): UpravljacVoznji? {
         val s = skladiste ?: return null
         return UpravljacVoznji(
@@ -526,6 +552,7 @@ class MainActivity : ComponentActivity() {
             sat = { System.currentTimeMillis() },
             naPromena = {
                 upravljac?.let {
+                    posleCene(voznje, it.voznje)
                     voznje = it.voznje
                     aktivnaSmena = it.aktivnaSmena()
                     cekaCenu = it.cekaCenu
