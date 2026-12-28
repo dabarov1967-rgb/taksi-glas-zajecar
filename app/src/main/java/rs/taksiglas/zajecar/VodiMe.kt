@@ -390,6 +390,11 @@ private fun poslednjaLokacija(context: Context): Location? = try {
     null
 }
 
+/** Gasi vođenje do ove adrese (kad se upiše cena). */
+fun ugasiVodjenje(adresa: String) {
+    if (Vodjenje.adresa == adresa) Vodjenje.stani()
+}
+
 @Composable
 fun VodiMeDugme(adresa: String) {
     val context = LocalContext.current
