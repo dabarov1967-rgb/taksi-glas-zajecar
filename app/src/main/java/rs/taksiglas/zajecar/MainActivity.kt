@@ -2193,6 +2193,9 @@ private fun EkKarticaVoznje(
     }
     Spacer(modifier = Modifier.height(10.dp))
     DugKontrole(v, false, naObrisi)
+    // Vođenje samo za tekuću vožnju (još nema cenu).
+    if (v.cena == null) VodiMeDugme(v.adresa)
+
     // Na naplaćenoj vožnji se ne nudi "DALJA VOŽNJA?". Već označena dalja (25%) ostaje da se vidi.
     if (!Dug.jePlacenoNaknadno(v) || Dalja.je(v.vremeUnosa)) {
         Spacer(modifier = Modifier.height(6.dp))
