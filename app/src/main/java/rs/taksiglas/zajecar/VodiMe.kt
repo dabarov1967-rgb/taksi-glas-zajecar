@@ -2,6 +2,13 @@ package rs.taksiglas.zajecar
 
 import android.content.Context
 import android.location.Location
+import android.location.LocationListener
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import java.util.Locale
+import kotlin.concurrent.thread
 import android.location.LocationManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,11 +29,23 @@ import androidx.compose.ui.unit.sp
 import java.util.PriorityQueue
 import java.util.zip.GZIPInputStream
 import kotlin.math.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 private data class Tacka(val lat: Double, val lon: Double)
 private class Veza(val do_: Tacka, val ime: String, val duzina: Double, val tezina: Double)
+/** Jedno skretanje: gde je na putu (metri od početka) i gde su bočne ulice pre njega. */
+private class Korak(val mesto: Double, val strana: String, val ulica: String, val bocne: List<Double>) {
+    fun recenica(predjeno: Double): String {
+        if (strana.isEmpty()) return "cilj, $ulica"
+        val koja = 1 + bocne.count { it > predjeno + 10 }
+        val redni = listOf("prva", "druga", "treća", "četvrta", "peta").getOrNull(koja - 1) ?: "$koja."
+        return "$redni $strana" + if (ulica.isEmpty()) "" else ", $ulica"
+    }
+}
+
+private class Plan(val tekst: String, val tacke: List<Tacka>, val koraci: List<Korak>)
+
+private fun krug(m: Double): Int = (m / 10).roundToInt() * 10
+
 private class Kuca(val ulica: String, val broj: String, val mesto: Tacka)
 
 private fun metri(a: Tacka, b: Tacka): Double {
@@ -139,54 +158,229 @@ private object Mapa {
         return generateSequence(cilj) { pre[it] }.toList().reversed()
     }
 
-    fun opis(adresa: String, gde: Location): String {
+    fun plan(adresa: String, gde: Location): Plan {
+        fun samo(t: String) = Plan(t, emptyList(), emptyList())
         val (kuca, napomena) = nadjiCilj(adresa)
-            ?: return "Ne nalazim \"$adresa\" na mapi grada."
+            ?: return samo("Ne nalazim \"$adresa\" na mapi grada.")
         val ja = Tacka(gde.latitude, gde.longitude)
-        val od = veze.keys.minByOrNull { metri(it, ja) } ?: return "Mapa je prazna."
-        if (metri(od, ja) > 500) return "Predaleko si od ulica na mapi."
+        val od = veze.keys.minByOrNull { metri(it, ja) } ?: return samo("Mapa je prazna.")
+        if (metri(od, ja) > 500) return samo("Predaleko si od ulica na mapi.")
         val cilj = veze.values.asSequence().flatten()
-            .minByOrNull { metri(it.do_, kuca) }?.do_ ?: return "Mapa je prazna."
-        val tacke = put(od, cilj) ?: return "Ne mogu da nađem put."
-        if (tacke.size < 2) return "Već si kod adrese."
+            .minByOrNull { metri(it.do_, kuca) }?.do_ ?: return samo("Mapa je prazna.")
+        val tacke = put(od, cilj) ?: return samo("Ne mogu da nađem put.")
+        if (tacke.size < 2) return samo("Već si kod adrese.")
 
-        val koraci = ArrayList<String>()
+        val koraci = ArrayList<Korak>()
         fun imeVeze(a: Tacka, b: Tacka) = veze[a]?.firstOrNull { it.do_ == b }?.ime.orEmpty()
-        var deonica = 0.0
         var ukupno = 0.0
-        var levo = 0
-        var desno = 0
-        for (i in 1 until tacke.size) {
+        val levo = ArrayList<Double>()
+        val desno = ArrayList<Double>()
+        for (i in 1 until tacke.size - 1) {
             val a = tacke[i - 1]
             val b = tacke[i]
-            deonica += metri(a, b)
-            ukupno += metri(a, b)
-            if (i == tacke.size - 1) break
             val c = tacke[i + 1]
+            ukupno += metri(a, b)
             val dolazni = smer(a, b)
             val skretanje = ugao(dolazni, smer(b, c))
             val bocne = susedi[b].orEmpty().filter { it != a }.map { ugao(dolazni, smer(b, it)) }
             val raskrsnica = bocne.size > 1
             val novoIme = imeVeze(b, c)
-            val skrecem = abs(skretanje) > 40 && (raskrsnica || novoIme != imeVeze(a, b))
-            if (skrecem) {
-                val strana = if (skretanje > 0) "desno" else "levo"
-                val koja = 1 + if (skretanje > 0) desno else levo
-                val redni = listOf("prva", "druga", "treća", "četvrta", "peta").getOrNull(koja - 1) ?: "$koja."
-                val ulica = if (novoIme.isEmpty()) "" else ", $novoIme"
-                koraci.add("Za ${(deonica / 10).roundToInt() * 10} m: $redni $strana$ulica")
-                deonica = 0.0
-                levo = 0
-                desno = 0
+            if (abs(skretanje) > 40 && (raskrsnica || novoIme != imeVeze(a, b))) {
+                val naDesno = skretanje > 0
+                koraci.add(Korak(ukupno, if (naDesno) "desno" else "levo", novoIme,
+                    ArrayList(if (naDesno) desno else levo)))
+                levo.clear()
+                desno.clear()
             } else if (raskrsnica) {
-                if (bocne.any { it > 40 && it < 150 }) desno++
-                if (bocne.any { it < -40 && it > -150 }) levo++
+                if (bocne.any { it > 40 && it < 150 }) desno.add(ukupno)
+                if (bocne.any { it < -40 && it > -150 }) levo.add(ukupno)
             }
         }
-        koraci.add("Za ${(deonica / 10).roundToInt() * 10} m: cilj, $adresa")
-        val zbir = "Ukupno: ${(ukupno / 10).roundToInt() * 10} m"
-        return (listOf(napomena, zbir) + koraci).filter { it.isNotEmpty() }.joinToString("\n\n")
+        ukupno += metri(tacke[tacke.size - 2], tacke.last())
+        koraci.add(Korak(ukupno, "", adresa, emptyList()))
+        var prethodni = 0.0
+        val redovi = koraci.map {
+            val red = "Za ${krug(it.mesto - prethodni)} m: ${it.recenica(prethodni - 20)}"
+            prethodni = it.mesto
+            red
+        }
+        val tekst = (listOf(napomena, "Ukupno: ${krug(ukupno)} m") + redovi)
+            .filter { it.isNotEmpty() }.joinToString("\n\n")
+        return Plan(tekst, tacke, koraci)
     }
+}
+
+/** Prati GPS i glasom najavljuje skretanja. Radi i kad se prozor sa putem zatvori. */
+private object Vodjenje : LocationListener {
+    var adresa by mutableStateOf("")
+        private set
+    var tekst by mutableStateOf("")
+        private set
+
+    private val glavna = Handler(Looper.getMainLooper())
+    private var upravnik: LocationManager? = null
+    private var aplikacija: Context? = null
+    private var tts: TextToSpeech? = null
+    private var ttsSpreman = false
+    private var naCekanju = ""
+    private var plan: Plan? = null
+    private var racuna = false
+    private var deo = 0
+    private var korak = 0
+    private var rekaoDaleko = false
+    private var rekaoBlizu = false
+    private var vanPuta = 0
+    private var pokretanje = 0
+
+    fun kreni(context: Context, nova: String) {
+        stani()
+        val app = context.applicationContext
+        aplikacija = app
+        adresa = nova
+        tekst = "Tražim put..."
+        if (tts == null) {
+            tts = TextToSpeech(app) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    tts?.language = Locale("sr", "RS")
+                    ttsSpreman = true
+                    if (naCekanju.isNotEmpty()) reci(naCekanju)
+                }
+            }
+        }
+        val gde = poslednjaLokacija(app)
+        if (gde == null) tekst = "Čekam GPS..."
+        try {
+            val u = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            u.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, Looper.getMainLooper())
+            upravnik = u
+        } catch (e: Exception) {
+            tekst = "Uključi GPS i dozvoli lokaciju."
+            return
+        }
+        if (gde != null) izracunaj(gde)
+    }
+
+    fun stani() {
+        pokretanje++
+        upravnik?.removeUpdates(this)
+        upravnik = null
+        tts?.stop()
+        plan = null
+        racuna = false
+        naCekanju = ""
+        adresa = ""
+        tekst = ""
+    }
+
+    private fun reci(recenica: String) {
+        if (!ttsSpreman) {
+            naCekanju = recenica
+            return
+        }
+        naCekanju = ""
+        tts?.speak(recenica, TextToSpeech.QUEUE_ADD, null, "vodi")
+    }
+
+    private fun izracunaj(gde: Location) {
+        val app = aplikacija ?: return
+        val cilj = adresa
+        val ovaj = pokretanje
+        racuna = true
+        thread {
+            val novi = try {
+                Mapa.ucitaj(app)
+                Mapa.plan(cilj, gde)
+            } catch (e: Exception) {
+                Plan("Greška sa mapom: ${e.message}", emptyList(), emptyList())
+            }
+            glavna.post {
+                if (ovaj != pokretanje) return@post
+                racuna = false
+                plan = novi
+                tekst = novi.tekst
+                deo = 0
+                korak = 0
+                rekaoDaleko = false
+                rekaoBlizu = false
+                vanPuta = 0
+            }
+        }
+    }
+
+    override fun onLocationChanged(location: Location) {
+        if (location.hasAccuracy() && location.accuracy > 50f) return
+        val p = plan
+        if (p == null) {
+            if (!racuna) izracunaj(location)
+            return
+        }
+        if (p.koraci.isEmpty() || racuna) return
+
+        // Gde si na putu: najbliži deo puta, od onog na kom si bio pa unapred.
+        val ja = Tacka(location.latitude, location.longitude)
+        var najmanje = Double.MAX_VALUE
+        var predjeno = 0.0
+        var noviDeo = deo
+        var doSada = 0.0
+        for (i in 0 until p.tacke.size - 1) {
+            val a = p.tacke[i]
+            val b = p.tacke[i + 1]
+            val duzina = metri(a, b)
+            if (i >= deo - 2 && i <= deo + 30 && duzina > 0) {
+                val kx = 111320.0 * cos(Math.toRadians(a.lat))
+                val bx = (b.lon - a.lon) * kx
+                val by = (b.lat - a.lat) * 110540.0
+                val x = (ja.lon - a.lon) * kx
+                val y = (ja.lat - a.lat) * 110540.0
+                val t = ((x * bx + y * by) / (bx * bx + by * by)).coerceIn(0.0, 1.0)
+                val razmak = hypot(x - t * bx, y - t * by)
+                if (razmak < najmanje) {
+                    najmanje = razmak
+                    predjeno = doSada + t * duzina
+                    noviDeo = i
+                }
+            }
+            doSada += duzina
+        }
+        if (najmanje > 50) {
+            vanPuta++
+            if (vanPuta >= 3) {
+                reci("Računam novi put")
+                izracunaj(location)
+            }
+            return
+        }
+        vanPuta = 0
+        deo = noviDeo
+
+        while (korak < p.koraci.size - 1 && predjeno > p.koraci[korak].mesto + 10) {
+            korak++
+            rekaoDaleko = false
+            rekaoBlizu = false
+        }
+        val k = p.koraci[korak]
+        val ostalo = k.mesto - predjeno
+        if (k.strana.isEmpty() && ostalo < 30) {
+            reci("Stigao si, $adresa")
+            stani()
+            return
+        }
+        tekst = "Za ${krug(ostalo.coerceAtLeast(0.0))} m: ${k.recenica(predjeno)}"
+        if (SpeechController.slusaPoDugmetu) return
+        if (!rekaoBlizu && ostalo < 45 && k.strana.isNotEmpty()) {
+            reci("Sada ${k.strana}")
+            rekaoBlizu = true
+            rekaoDaleko = true
+        } else if (!rekaoDaleko && ostalo < 250) {
+            reci("Za ${krug(ostalo).coerceAtLeast(10)} metara, ${k.recenica(predjeno)}")
+            rekaoDaleko = true
+        }
+    }
+
+    override fun onProviderEnabled(provider: String) {}
+    override fun onProviderDisabled(provider: String) {}
+    @Deprecated("Stari Android")
+    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
 }
 
 private fun poslednjaLokacija(context: Context): Location? = try {
@@ -200,28 +394,23 @@ private fun poslednjaLokacija(context: Context): Location? = try {
 fun VodiMeDugme(adresa: String) {
     val context = LocalContext.current
     var otvoren by remember { mutableStateOf(false) }
-    var tekst by remember { mutableStateOf("") }
+    val vodi = Vodjenje.adresa == adresa
     Spacer(modifier = Modifier.height(6.dp))
-    Button(onClick = { otvoren = true }, modifier = Modifier.fillMaxWidth()) {
-        Text("VODI ME")
-    }
-    if (otvoren) {
-        LaunchedEffect(adresa) {
-            tekst = "Tražim put..."
-            tekst = withContext(Dispatchers.Default) {
-                try {
-                    val gde = poslednjaLokacija(context)
-                    if (gde == null) {
-                        "Još nemam GPS lokaciju. Sačekaj malo."
-                    } else {
-                        Mapa.ucitaj(context)
-                        Mapa.opis(adresa, gde)
-                    }
-                } catch (e: Exception) {
-                    "Greška sa mapom: ${e.message}"
-                }
+    Button(
+        onClick = {
+            if (vodi) {
+                Vodjenje.stani()
+            } else {
+                Vodjenje.kreni(context, adresa)
+                otvoren = true
             }
-        }
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(if (vodi) "STANI VOĐENJE" else "VODI ME")
+    }
+    if (vodi) Text(Vodjenje.tekst, fontSize = 16.sp, maxLines = 4)
+    if (otvoren && vodi) {
         AlertDialog(
             onDismissRequest = { otvoren = false },
             title = { Text("Put do: $adresa") },
@@ -229,7 +418,7 @@ fun VodiMeDugme(adresa: String) {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) { Text(tekst, fontSize = 18.sp) }
+                ) { Text(Vodjenje.tekst, fontSize = 18.sp) }
             },
             confirmButton = { TextButton(onClick = { otvoren = false }) { Text("ZATVORI") } }
         )
