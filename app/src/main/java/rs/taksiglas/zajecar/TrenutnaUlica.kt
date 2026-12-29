@@ -288,7 +288,7 @@ object TrenutnaUlica {
             i.ulicaZa(location) { adresa ->
                 geokodiranjeUToku = false
                 if (radi) {
-                    val ulica = adresa?.let { bezKucnogBroja(it) }
+                    val ulica = adresa?.let { imeIzSpiska(bezKucnogBroja(it)) }
                     if (!ulica.isNullOrEmpty()) {
                         poslednjaGeokodirana = location
                         poslednjiPokusajNeuspeo = false
@@ -373,6 +373,38 @@ object TrenutnaUlica {
         if (ulica.isEmpty()) return
         if (SpeechController.slusaPoDugmetu) return
         govor?.reci(ulica)
+    }
+
+    /**
+     * GPS ponekad vrati ime drugačije napisano (ćirilica, velika slova, "AVNOJ"), pa ga glas
+     * pogrešno pročita. Zato se koristi ime iz spiska ulica, kad ga tamo ima.
+     */
+    private fun imeIzSpiska(ulica: String): String {
+        val trazi = kljucUlice(ulica)
+        UliceZajecar.SVE.firstOrNull { kljucUlice(it) == trazi }?.let { return it }
+        if (trazi.contains("avnoj") && !trazi.contains("nova")) return "Avnojska"
+        return ulica
+    }
+
+    private fun kljucUlice(ime: String): String {
+        val cirilica = "абвгдђежзијклљмнњопрстћуфхцчџш"
+        val latinica = listOf(
+            "a", "b", "v", "g", "d", "dj", "e", "z", "z", "i", "j", "k", "l", "lj", "m",
+            "n", "nj", "o", "p", "r", "s", "t", "c", "u", "f", "h", "c", "c", "dz", "s"
+        )
+        return buildString {
+            for (z in ime.lowercase()) {
+                val i = cirilica.indexOf(z)
+                when {
+                    i >= 0 -> append(latinica[i])
+                    z == 'đ' -> append("dj")
+                    z == 'č' || z == 'ć' -> append('c')
+                    z == 'š' -> append('s')
+                    z == 'ž' -> append('z')
+                    z.isLetterOrDigit() -> append(z)
+                }
+            }
+        }
     }
 
     private fun bezKucnogBroja(adresa: String): String =
