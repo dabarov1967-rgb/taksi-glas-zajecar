@@ -68,7 +68,9 @@ class UpravljacVoznji(
     /** Poziva se kad je nova vožnja upisana i sačuvana (glasom, ručno ili dugmetom DODAJ). */
     private val naNovaVoznja: (Voznja) -> Unit = {},
     /** Pamti da li je vožnja plaćena. Kad nije zadat, o plaćanju se ne pita. */
-    private val naPlaceno: ((Voznja, Boolean) -> Unit)? = null
+    private val naPlaceno: ((Voznja, Boolean) -> Unit)? = null,
+    /** Spisak ulica za proveru izgovorene adrese. Prazan spisak znači bez provere. */
+    private val ulice: List<String> = emptyList()
 ) {
 
     private sealed class Cekanje {
@@ -504,8 +506,10 @@ class UpravljacVoznji(
         naPromena()
     }
 
-    private fun primiAdresu(adresa: String, p: Prepoznato) {
-        if (nepouzdano(p)) {
+    private fun primiAdresu(prepoznata: String, p: Prepoznato) {
+        val izbor = IzborUlice.izaberi(prepoznata, p.alternative, ulice)
+        val adresa = izbor.adresa
+        if (izbor.proveri || nepouzdano(p)) {
             cekanje = Cekanje.PotvrdaAdrese(adresa)
             govor.reci("Da li je tačno: $adresa? Reci da ili ne.")
         } else {

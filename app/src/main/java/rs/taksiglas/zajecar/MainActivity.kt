@@ -550,6 +550,7 @@ class MainActivity : ComponentActivity() {
             govor = govor,
             skladiste = s,
             sat = { System.currentTimeMillis() },
+            ulice = UliceZajecar.SVE,
             naPlaceno = { v, placeno ->
                 if (placeno) Dug.oznaciPlaceno(applicationContext, v)
                 else Dug.postavi(applicationContext, v, true)
