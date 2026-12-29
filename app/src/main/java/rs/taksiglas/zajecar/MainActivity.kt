@@ -2223,6 +2223,37 @@ private fun EkKarticaVoznje(
             )
         }
     }
+    // Ko je započeo vožnju; dodir je prebacuje vozač <-> dispečar.
+    if (!CekanjeSat.jeCekanje(v.adresa)) {
+        val poreklo = PorekloVoznji.poreklo(kontekst, v.vremeUnosa)
+        val boja = when (poreklo) {
+            "V" -> Color(0xFFFFC400)
+            "D" -> Color(0xFF1E6BFF)
+            else -> EK_OKVIR
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Button(
+            onClick = { PorekloVoznji.prebaci(kontekst, v.vremeUnosa) },
+            modifier = Modifier.fillMaxWidth().height(44.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = boja,
+                contentColor = if (poreklo == "V") CRNA else Color.White
+            ),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+        ) {
+            Text(
+                text = when (poreklo) {
+                    "V" -> "VOZAČ  ⇄  prebaci na dispečara"
+                    "D" -> "DISPEČAR  ⇄  prebaci na vozača"
+                    else -> "BEZ OZNAKE  ⇄  upiši vozača"
+                },
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
+    }
     Spacer(modifier = Modifier.height(10.dp))
     DugKontrole(v, false, naObrisi)
     // Vođenje samo za tekuću vožnju (još nema cenu).

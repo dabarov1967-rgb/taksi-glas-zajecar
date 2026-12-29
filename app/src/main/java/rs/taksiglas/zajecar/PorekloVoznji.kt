@@ -1,6 +1,9 @@
 package rs.taksiglas.zajecar
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /**
  * Pamti kojim dugmetom je vožnja započeta: DISPEČAR START ili VOZAČ START.
@@ -9,6 +12,9 @@ import android.content.Context
  * Vožnje bez zapisa (starije od ove izmene) ne ulaze ni u jedan broj.
  */
 object PorekloVoznji {
+
+    /** Povećava se pri svakom prebacivanju, da ekran odmah osveži brojeve i oznake. */
+    private var verzija by mutableStateOf(0)
 
     private fun postavke(context: Context) =
         context.applicationContext.getSharedPreferences("taksi_glas_poreklo", Context.MODE_PRIVATE)
@@ -22,11 +28,24 @@ object PorekloVoznji {
     }
 
     /** "D" ako je vožnja počela dugmetom DISPEČAR START, "V" ako VOZAČ START, inače null. */
-    fun poreklo(context: Context, vremeUnosa: Long): String? =
-        postavke(context).getString("p_$vremeUnosa", null)
+    fun poreklo(context: Context, vremeUnosa: Long): String? {
+        verzija // ekran prati promene
+        return postavke(context).getString("p_$vremeUnosa", null)
+    }
+
+    /**
+     * Prebacuje vožnju sa vozača na dispečara i obratno.
+     * Vožnja bez zapisa prvo dobija vozača.
+     */
+    fun prebaci(context: Context, vremeUnosa: Long) {
+        val novo = if (poreklo(context, vremeUnosa) == "V") "D" else "V"
+        postavke(context).edit().putString("p_$vremeUnosa", novo).apply()
+        verzija++
+    }
 
     /** Par (dispečar, vozač): koliko vožnji iz liste je počelo kojim dugmetom. */
     fun brojevi(context: Context, voznje: List<Voznja>): Pair<Int, Int> {
+        verzija // ekran prati promene
         val p = postavke(context)
         var dispecar = 0
         var vozac = 0
