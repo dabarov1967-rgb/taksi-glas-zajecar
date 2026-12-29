@@ -2723,15 +2723,25 @@ private fun Ekran(
                 color = EK_BLEDO,
                 modifier = Modifier.fillMaxWidth()
             )
+            // Završena vožnja (ima cenu) je kratak red. Dodir otvara celu karticu.
+            var otvorena by remember { mutableStateOf<Long?>(null) }
             voznje.forEach { v ->
-                EkKarticaVoznje(
-                    v,
-                    v.broj == brojPoslednje,
-                    naUpisiCenu = { naCenuVoznje(v) },
-                    naObrisi = { naObrisiVoznju(v) },
-                    naIspraviCenu = { naIspraviCenu(v) },
-                    siroko = pregledni
-                )
+                val zavrsena = v.cena != null
+                if (zavrsena) {
+                    RedZavrseneVoznje(v, otvorena == v.vremeUnosa) {
+                        otvorena = if (otvorena == v.vremeUnosa) null else v.vremeUnosa
+                    }
+                }
+                if (!zavrsena || otvorena == v.vremeUnosa) {
+                    EkKarticaVoznje(
+                        v,
+                        v.broj == brojPoslednje,
+                        naUpisiCenu = { naCenuVoznje(v) },
+                        naObrisi = { naObrisiVoznju(v) },
+                        naIspraviCenu = { naIspraviCenu(v) },
+                        siroko = pregledni
+                    )
+                }
             }
             Button(
                 onClick = naZavrsiDan,
@@ -2909,5 +2919,37 @@ private fun SmenaKrug(broj: Int, radi: Boolean, naPritisak: () -> Unit) {
             fontSize = 11.sp,
             color = Color(0xFFBDBDBD)
         )
+    }
+}
+
+/** Broj, adresa i cena. Zeleni okvir je naplaćena, crvena slova su neplaćena vožnja. */
+@Composable
+private fun RedZavrseneVoznje(v: Voznja, otvorena: Boolean, naKlik: () -> Unit) {
+    val placeno = Dug.jePlacenoNaknadno(v)
+    val boja = if (Dug.jeDug(v)) Color(0xFFFF4D4D) else Color.White
+    val oblik = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(oblik)
+            .background(EK_POVRSINA)
+            .border(if (placeno) 2.dp else 1.dp, if (placeno) Color(0xFF4CAF50) else EK_OKVIR, oblik)
+            .clickable { naKlik() }
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("${v.broj}.", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ZLATNA)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            v.adresa,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = boja,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text("${v.cena} RSD", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = boja, maxLines = 1)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(if (otvorena) "▲" else "▼", fontSize = 12.sp, color = EK_BLEDO)
     }
 }
