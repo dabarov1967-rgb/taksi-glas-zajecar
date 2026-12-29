@@ -66,7 +66,9 @@ class UpravljacVoznji(
     private val otvoriNavigaciju: (String) -> Unit = {},
     private val lokacija: LokacijaIzvor = LokacijaPodrska.izvor,
     /** Poziva se kad je nova vožnja upisana i sačuvana (glasom, ručno ili dugmetom DODAJ). */
-    private val naNovaVoznja: (Voznja) -> Unit = {}
+    private val naNovaVoznja: (Voznja) -> Unit = {},
+    /** Pamti da li je vožnja plaćena. Kad nije zadat, o plaćanju se ne pita. */
+    private val naPlaceno: ((Voznja, Boolean) -> Unit)? = null
 ) {
 
     private sealed class Cekanje {
@@ -79,6 +81,7 @@ class UpravljacVoznji(
         data class PotvrdaIspravkeAdrese(val broj: Int, val adresa: String) : Cekanje()
         data class PotvrdaKraja(val broj: Int, val sat: Int, val minut: Int) : Cekanje()
         object PotvrdaZavrsetkaDana : Cekanje()
+        data class PotvrdaPlacanja(val broj: Int) : Cekanje()
     }
 
     private enum class Odgovor { DA, NE, NIJE_ODGOVOR }
@@ -264,12 +267,20 @@ class UpravljacVoznji(
                 }
                 Odgovor.NE -> {
                     cekanje = null
-                    govor.reci("U redu, odbačeno.")
+                    if (cek is Cekanje.PotvrdaPlacanja) {
+                        oznaciPlacanje(cek.broj, false)
+                    } else {
+                        govor.reci("U redu, odbačeno.")
+                    }
                 }
                 Odgovor.NIJE_ODGOVOR -> {
                     val novaCena =
                         if (cek is Cekanje.PotvrdaCene) CenaParser.razumi(p.tekst, true) else null
-                    if (novaCena != null) {
+                    if (cek is Cekanje.PotvrdaPlacanja) {
+                        // Nije odgovor: pitanje se odbacuje, a izgovoreno se obrađuje kao komanda.
+                        cekanje = null
+                        obradiKomandu(p)
+                    } else if (novaCena != null) {
                         cekanje = null
                         obradiCenu(novaCena, p)
                     } else if (KomandaParser.razumi(p.tekst) is Komanda.NovaAdresa) {
@@ -287,6 +298,7 @@ class UpravljacVoznji(
     }
 
     private fun obradiKomandu(p: Prepoznato) {
+        if (obradiPlacanje(p.tekst)) return
         val korekcija = KorekcijaParser.razumi(p.tekst)
         if (korekcija != null) {
             obradiKorekciju(korekcija, p)
@@ -421,7 +433,9 @@ class UpravljacVoznji(
      * Vraća poruku o grešci ili null ako je upisano.
      */
     fun upisiCekanje(broj: Int, minuti: Int, iznos: Int): String? {
-        cekanje = null
+        // Pitanje o plaćanju ostaje i kad se posle cene doda čekanje.
+        val pitaPlacanje = cekanje is Cekanje.PotvrdaPlacanja
+        if (!pitaPlacanje) cekanje = null
         cekamCenu = false
         val oznaka = smena?.oznaka ?: return "Čekanje nije upisano."
         val pre = red.sve()
@@ -434,7 +448,8 @@ class UpravljacVoznji(
         }
         zapamtiRadnju(pre, "Vožnja $broj, čekanje je uklonjeno.")
         val ukupno = izmenjena.cena?.let { " Ukupno $it dinara." } ?: ""
-        govor.reci("Vožnja $broj, čekanje $minuti minuta, $iznos dinara, upisano.$ukupno")
+        val pitanje = if (pitaPlacanje) " Da li je vožnja plaćena?" else ""
+        govor.reci("Vožnja $broj, čekanje $minuti minuta, $iznos dinara, upisano.$ukupno$pitanje")
         naPromena()
         return null
     }
@@ -794,6 +809,14 @@ class UpravljacVoznji(
                     } else {
                         govor.reci(if (najava != null) osnova.trimEnd('.') + ". " + najava else osnova)
                     }
+                    val poslednja = red.sve()
+                        .filter { !CekanjeSat.jeCekanje(it.adresa) }.maxByOrNull { it.broj }
+                    if (naPlaceno != null && rezultat.prethodnaCena == null &&
+                        poslednja?.broj == voznja.broj
+                    ) {
+                        cekanje = Cekanje.PotvrdaPlacanja(voznja.broj)
+                        govor.reci("Da li je vožnja plaćena? Reci da ili ne.")
+                    }
                 }
             }
             is CenaRezultat.NemaVoznjeBezCene -> govor.reci("Nema vožnje bez cene.")
@@ -809,8 +832,35 @@ class UpravljacVoznji(
         return "Zapamćena cena za $adresa."
     }
 
+    /** "Vožnja 27 plaćena" ili "vožnja 27 neplaćena". Vraća false ako to nije ta komanda. */
+    private fun obradiPlacanje(tekst: String): Boolean {
+        if (naPlaceno == null) return false
+        var t = tekst.lowercase().replace("ž", "z").replace("ć", "c").replace("č", "c")
+        listOf(
+            "jedan", "dva", "tri", "cetiri", "pet", "sest", "sedam", "osam", "devet", "deset"
+        ).forEachIndexed { i, rec -> t = t.replace(Regex("\\b$rec\\b"), "${i + 1}") }
+        val nadjeno = Regex(
+            "^\\s*(?:voznj[au]\\s*)?(?:broj\\s*)?(\\d{1,3})\\.?\\s*(?:je\\s+)?(ne\\s*)?plac[a-z]*[.!]?\\s*$"
+        ).find(t) ?: return false
+        oznaciPlacanje(nadjeno.groupValues[1].toInt(), nadjeno.groupValues[2].isEmpty())
+        return true
+    }
+
+    private fun oznaciPlacanje(broj: Int, placeno: Boolean) {
+        val voznja = red.voznja(broj)
+        if (voznja == null) {
+            govor.reci("Ne postoji vožnja $broj.")
+        } else if (voznja.cena == null) {
+            govor.reci("Vožnja $broj nema cenu.")
+        } else {
+            naPlaceno?.invoke(voznja, placeno)
+            govor.reci("Vožnja $broj je ${if (placeno) "plaćena" else "neplaćena"}.")
+        }
+    }
+
     private fun potvrdi(cek: Cekanje) {
         when (cek) {
+            is Cekanje.PotvrdaPlacanja -> oznaciPlacanje(cek.broj, true)
             is Cekanje.PotvrdaAdrese -> dodajAdresu(cek.adresa, false)
             is Cekanje.PotvrdaDuplikata -> dodajAdresu(cek.adresa, true)
             is Cekanje.PotvrdaCene -> postaviCenu(cek.cena)

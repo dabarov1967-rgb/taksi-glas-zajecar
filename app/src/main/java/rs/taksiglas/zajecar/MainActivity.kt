@@ -550,6 +550,10 @@ class MainActivity : ComponentActivity() {
             govor = govor,
             skladiste = s,
             sat = { System.currentTimeMillis() },
+            naPlaceno = { v, placeno ->
+                if (placeno) Dug.oznaciPlaceno(applicationContext, v)
+                else Dug.postavi(applicationContext, v, true)
+            },
             naPromena = {
                 upravljac?.let {
                     posleCene(voznje, it.voznje)
