@@ -522,6 +522,9 @@ class MainActivity : ComponentActivity() {
     private fun posleCene(pre: List<Voznja>, sada: List<Voznja>) {
         for (nova in sada) {
             val stara = pre.firstOrNull { it.vremeUnosa == nova.vremeUnosa } ?: continue
+            if (stara.adresa != nova.adresa) {
+                IzborUlice.zapamti(applicationContext, stara.adresa, nova.adresa, UliceZajecar.SVE)
+            }
             if (stara.cena != null || nova.cena == null) continue
             ugasiVodjenje(nova.adresa)
             if (!CekanjeSat.radi(this) || CekanjeSat.voznja(this) != nova.vremeUnosa) continue
@@ -550,7 +553,7 @@ class MainActivity : ComponentActivity() {
             govor = govor,
             skladiste = s,
             sat = { System.currentTimeMillis() },
-            ulice = UliceZajecar.SVE,
+            ulice = UliceZajecar.SVE.also { IzborUlice.ucitaj(applicationContext) },
             naPlaceno = { v, placeno ->
                 if (placeno) Dug.oznaciPlaceno(applicationContext, v)
                 else Dug.postavi(applicationContext, v, true)
@@ -1403,6 +1406,9 @@ class MainActivity : ComponentActivity() {
                     false
                 }
                 if (sacuvano) {
+                    IzborUlice.zapamti(
+                        applicationContext, stara.adresa, rezultat.voznja.adresa, UliceZajecar.SVE
+                    )
                     otvoriDan(oznaka)
                     null
                 } else {
@@ -2220,37 +2226,6 @@ private fun EkKarticaVoznje(
                 } else {
                     Modifier
                 }
-            )
-        }
-    }
-    // Ko je započeo vožnju; dodir je prebacuje vozač <-> dispečar.
-    if (!CekanjeSat.jeCekanje(v.adresa)) {
-        val poreklo = PorekloVoznji.poreklo(kontekst, v.vremeUnosa)
-        val boja = when (poreklo) {
-            "V" -> Color(0xFFFFC400)
-            "D" -> Color(0xFF1E6BFF)
-            else -> EK_OKVIR
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Button(
-            onClick = { PorekloVoznji.prebaci(kontekst, v.vremeUnosa) },
-            modifier = Modifier.fillMaxWidth().height(44.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = boja,
-                contentColor = if (poreklo == "V") CRNA else Color.White
-            ),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
-        ) {
-            Text(
-                text = when (poreklo) {
-                    "V" -> "VOZAČ  ⇄  prebaci na dispečara"
-                    "D" -> "DISPEČAR  ⇄  prebaci na vozača"
-                    else -> "BEZ OZNAKE  ⇄  upiši vozača"
-                },
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
             )
         }
     }

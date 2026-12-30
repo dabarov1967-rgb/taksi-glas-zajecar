@@ -1,5 +1,7 @@
 package rs.taksiglas.zajecar
 
+import android.content.Context
+
 /**
  * Upoređuje prepoznatu adresu sa spiskom ulica. Gleda i ostale ponude prepoznavača,
  * a ako nijedna nije tačna, traži najsličniju ulicu.
@@ -10,6 +12,37 @@ object IzborUlice {
     class Izbor(val adresa: String, val proveri: Boolean)
 
     private class Delovi(val ulica: String, val broj: String)
+
+    private const val POSTAVKE = "naucene_ulice"
+
+    /** Ključ pogrešno čutog imena -> tačna ulica, naučeno iz ručnih ispravki. */
+    private val naucene = HashMap<String, String>()
+
+    fun ucitaj(context: Context) {
+        naucene.clear()
+        context.getSharedPreferences(POSTAVKE, Context.MODE_PRIVATE).all.forEach { (k, v) ->
+            if (v is String) naucene[k] = v
+        }
+    }
+
+    /**
+     * Pamti ispravku samo kad staro ime ne postoji u spisku, novo postoji i imena su slična.
+     * Tako se promena odredišta (druga prava ulica) ne pamti kao greška u slušanju.
+     */
+    fun zapamti(context: Context, staraAdresa: String, novaAdresa: String, ulice: List<String>) {
+        val stara = kljuc(razdvoji(staraAdresa).ulica)
+        val nova = razdvoji(novaAdresa).ulica
+        val novaKljuc = kljuc(nova)
+        if (stara == novaKljuc) return
+        val postavke = context.getSharedPreferences(POSTAVKE, Context.MODE_PRIVATE)
+        // Vraćeno na staro ime: ono što je ranije naučeno za njega se zaboravlja.
+        if (naucene.remove(novaKljuc) != null) postavke.edit().remove(novaKljuc).apply()
+        if (stara.length < 4 || ulice.any { kljuc(it) == stara }) return
+        val tacna = ulice.firstOrNull { kljuc(it) == novaKljuc } ?: return
+        if (razlika(stara, novaKljuc) > maxOf(stara.length, novaKljuc.length) / 2) return
+        naucene[stara] = tacna
+        postavke.edit().putString(stara, tacna).apply()
+    }
 
     private fun kljuc(tekst: String): String =
         TekstLatinica.bezDijakritika(tekst).lowercase()
@@ -33,6 +66,8 @@ object IzborUlice {
 
         val prva = razdvoji(adresa)
         poKljucu[kljuc(prva.ulica)]?.let { return Izbor(spoji(it, prva.broj), false) }
+
+        naucene[kljuc(prva.ulica)]?.let { return Izbor(spoji(it, prva.broj), false) }
 
         val ostale = ostalePonude.mapNotNull { tekst ->
             val komanda = KomandaParser.razumi(tekst) as? Komanda.NovaAdresa
