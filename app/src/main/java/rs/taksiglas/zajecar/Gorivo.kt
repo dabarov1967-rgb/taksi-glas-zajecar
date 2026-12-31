@@ -174,3 +174,23 @@ fun GorivoProzor(naZatvori: () -> Unit) {
         confirmButton = { TextButton(onClick = naZatvori) { Text("ZATVORI") } }
     )
 }
+
+/** Potrošnja za popis i izveštaj: poslednji obračun iz dugmeta GORIVO. */
+object GorivoObracun {
+    private var sipanja: List<Pair<Long, Triple<Int, Int, Double>>> = emptyList()
+
+    fun ucitaj(context: Context) {
+        sipanja = rs.taksiglas.zajecar.ucitaj(context).zipWithNext { a, b ->
+            b.vreme to Triple(a.km, b.km, b.litara * 100 / (b.km - a.km))
+        }
+    }
+
+    /** Poslednji obračun zaključno sa danom iz [vreme]; "—" dok nema dva sipanja. */
+    fun tekst(vreme: Long): String {
+        val dan = SimpleDateFormat("yyyyMMdd", Locale.GERMANY)
+        val granica = dan.format(Date(vreme))
+        val s = sipanja.lastOrNull { dan.format(Date(it.first)) <= granica } ?: return "—"
+        val (od, doKm, na100) = s.second
+        return "$od → $doKm km · ${dve(na100)} l na 100 km"
+    }
+}
