@@ -175,22 +175,39 @@ fun GorivoProzor(naZatvori: () -> Unit) {
     )
 }
 
-/** Potrošnja za popis i izveštaj: poslednji obračun iz dugmeta GORIVO. */
+/** Potrošnja za popis i izveštaj: kilometri i plin iz popisa smene. */
 object GorivoObracun {
-    private var sipanja: List<Pair<Long, Triple<Int, Int, Double>>> = emptyList()
+    private var cenaPlina: Double? = null
+    private var popisi: List<Pair<String, PopisPodaci>> = emptyList()
 
     fun ucitaj(context: Context) {
-        sipanja = rs.taksiglas.zajecar.ucitaj(context).zipWithNext { a, b ->
-            b.vreme to Triple(a.km, b.km, b.litara * 100 / (b.km - a.km))
-        }
+        cenaPlina = broj(
+            context.getSharedPreferences(POSTAVKE_GORIVO, Context.MODE_PRIVATE)
+                .getString("cena", "").orEmpty()
+        )?.takeIf { it > 0 }
+        val skladiste = PopisSkladiste(context)
+        popisi = context.getSharedPreferences("taksi_glas_popis", Context.MODE_PRIVATE)
+            .all.keys
+            .filter { it.startsWith("popis_") }
+            .map { it.removePrefix("popis_") }
+            .sorted()
+            .map { it to skladiste.ucitaj(it) }
     }
 
-    /** Poslednji obračun zaključno sa danom iz [vreme]; "—" dok nema dva sipanja. */
+    /** Popis smene počete najviše 24 sata pre [vreme]; "—" dok nema podataka. */
     fun tekst(vreme: Long): String {
-        val dan = SimpleDateFormat("yyyyMMdd", Locale.GERMANY)
-        val granica = dan.format(Date(vreme))
-        val s = sipanja.lastOrNull { dan.format(Date(it.first)) <= granica } ?: return "—"
-        val (od, doKm, na100) = s.second
-        return "$od → $doKm km · ${dve(na100)} l na 100 km"
+        val od = SmenaPravilo.oznakaZa(vreme - 24L * 60L * 60L * 1000L)
+        val kraj = SmenaPravilo.oznakaZa(vreme)
+        val popis = popisi.lastOrNull { it.first >= od && it.first <= kraj }?.second ?: return "—"
+        val pocetna = popis.pocetnaKm ?: return "—"
+        val zavrsna = popis.zavrsnaKm ?: return "—"
+        val km = zavrsna - pocetna
+        if (km <= 0 || (popis.plin <= 0 && popis.plinLitara <= 0.0)) return "—"
+        val litara = if (popis.plinLitara > 0) {
+            popis.plinLitara
+        } else {
+            popis.plin / (cenaPlina ?: return "upiši cenu plina u GORIVO")
+        }
+        return "${dve(litara)} l na $km km = ${dve(litara * 100 / km)} l na 100 km"
     }
 }
