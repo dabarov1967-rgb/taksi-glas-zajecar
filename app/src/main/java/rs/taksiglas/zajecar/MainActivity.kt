@@ -2123,8 +2123,10 @@ private fun EkKarticaVoznje(
             .background(if (poslednja) EK_ZLATNA_POZ else EK_POVRSINA)
             // Potvrđeno naplaćena vožnja dobija deblji zeleni okvir.
             .border(
-                if (Dug.jePlacenoNaknadno(v)) 3.dp else if (poslednja) 1.5.dp else 1.dp,
-                if (Dug.jePlacenoNaknadno(v)) Color(0xFF4CAF50) else if (poslednja) ZLATNA else EK_OKVIR,
+                if (Dug.jePlacenoNaknadno(v) || Dug.jeDug(v)) 3.dp else if (poslednja) 1.5.dp else 1.dp,
+                if (Dug.jePlacenoNaknadno(v)) Color(0xFF4CAF50)
+                else if (Dug.jeDug(v)) Color(0xFFFF4D4D)
+                else if (poslednja) ZLATNA else EK_OKVIR,
                 oblik
             )
             .padding(horizontal = 16.dp, vertical = 14.dp)
@@ -2944,7 +2946,11 @@ private fun RedZavrseneVoznje(v: Voznja, otvorena: Boolean, naKlik: () -> Unit) 
             .fillMaxWidth()
             .clip(oblik)
             .background(EK_POVRSINA)
-            .border(if (placeno) 2.dp else 1.dp, if (placeno) Color(0xFF4CAF50) else EK_OKVIR, oblik)
+            .border(
+                if (placeno || Dug.jeDug(v)) 2.dp else 1.dp,
+                if (placeno) Color(0xFF4CAF50) else if (Dug.jeDug(v)) Color(0xFFFF4D4D) else EK_OKVIR,
+                oblik
+            )
             .clickable { naKlik() }
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically

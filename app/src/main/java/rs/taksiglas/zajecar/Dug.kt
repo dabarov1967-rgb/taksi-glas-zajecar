@@ -153,22 +153,19 @@ fun DugKontrole(v: Voznja, pokaziDugme: Boolean, naObrisi: (() -> Unit)? = null)
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val dodir = { faza = if (v.cena == null) 4 else 1 }
-            if (dug) {
-                OkvirDugme("NEPLAĆENO", CRVENA_DUG, Modifier.weight(1.25f), dodir)
-                OkvirDugme("PLAĆENO", ZELENA_DUG, Modifier.weight(1f), dodir)
-            } else if (placeno) {
+            // Jedan dodir na PLAĆENO je dovoljan. Greška se ispravlja preko ISPRAVI (PIN).
+            if (placeno) {
                 OkvirDugme("PLAĆENO", ZELENA_DUG, Modifier.weight(1f), null)
                 OkvirDugme("ISPRAVI (PIN)", ZELENA_DUG, Modifier.weight(1f)) { faza = 2 }
-            } else if (pokaziDugme && v.cena != null) {
-                OkvirDugme("NEPLAĆENO", CRVENA_DUG, Modifier.weight(1f)) {
-                    Dug.postavi(kontekst, v, true)
+            } else if (dug && v.cena != null) {
+                OkvirDugme("PLAĆENO", ZELENA_DUG, Modifier.weight(1f)) {
+                    Dug.oznaciPlaceno(kontekst, v)
                 }
                 Spacer(modifier = Modifier.weight(1f))
             } else {
                 Spacer(modifier = Modifier.weight(2f))
             }
-            OkvirDugme("OBRIŠI", CRVENA_DUG, Modifier.weight(if (dug) 0.75f else 1f), naObrisi)
+            OkvirDugme("OBRIŠI", CRVENA_DUG, Modifier.weight(1f), naObrisi)
         }
     } else Column {
         if (dug) {
