@@ -207,6 +207,11 @@ fun PopisDijalog(
     )
     val ostaliIznos = PopisPravilo.saberi(ostali) ?: 0
     val gorivo = (PopisPravilo.saberi(plin) ?: 0) + (PopisPravilo.saberi(benzin) ?: 0)
+    val potrosnja = Potrosnja.tekst(
+        PopisPravilo.saberiLitre(plinL) ?: 0.0,
+        PopisPravilo.saberiLitre(benzinL) ?: 0.0,
+        pregled.predjeno
+    )
 
     val izvrsi: ((PopisPodaci) -> String?) -> Unit = { akcija ->
         val provera = proveriPopis(
@@ -463,6 +468,13 @@ fun PopisDijalog(
                 if (kmVoznje > 0.0) {
                     Text(
                         text = "Po vožnjama (izmereno): " + Merac.kilometri(kmVoznje) + " km",
+                        fontSize = 16.sp,
+                        color = ZLATNA_POPIS
+                    )
+                }
+                if (potrosnja.isNotEmpty()) {
+                    Text(
+                        text = "Potrošnja: $potrosnja",
                         fontSize = 16.sp,
                         color = ZLATNA_POPIS
                     )
