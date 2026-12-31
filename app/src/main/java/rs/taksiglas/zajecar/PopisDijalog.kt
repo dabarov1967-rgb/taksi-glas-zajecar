@@ -162,7 +162,13 @@ fun PopisDijalog(
 ) {
     var vozac by remember { mutableStateOf(podaci.vozac) }
     var dispicarka by remember { mutableStateOf(podaci.dispicarka) }
-    var pocetna by remember { mutableStateOf(podaci.pocetnaKm?.toString() ?: "") }
+    // Nova smena počinje od završne kilometraže prošle smene.
+    val kontekstKm = androidx.compose.ui.platform.LocalContext.current
+    var pocetna by remember {
+        mutableStateOf(
+            (podaci.pocetnaKm ?: PopisSkladiste(kontekstKm).poslednjaKm())?.toString() ?: ""
+        )
+    }
     var zavrsna by remember { mutableStateOf(podaci.zavrsnaKm?.toString() ?: "") }
     var plin by remember { mutableStateOf(if (podaci.plin > 0) podaci.plin.toString() else "") }
     var benzin by remember {
@@ -207,11 +213,11 @@ fun PopisDijalog(
     )
     val ostaliIznos = PopisPravilo.saberi(ostali) ?: 0
     val gorivo = (PopisPravilo.saberi(plin) ?: 0) + (PopisPravilo.saberi(benzin) ?: 0)
-    val potrosnja = Potrosnja.tekst(
-        PopisPravilo.saberiLitre(plinL) ?: 0.0,
-        PopisPravilo.saberiLitre(benzinL) ?: 0.0,
-        pregled.predjeno
-    )
+    val kontekstGoriva = androidx.compose.ui.platform.LocalContext.current
+    val potrosnja = remember {
+        GorivoObracun.ucitaj(kontekstGoriva)
+        GorivoObracun.tekst(System.currentTimeMillis())
+    }
 
     val izvrsi: ((PopisPodaci) -> String?) -> Unit = { akcija ->
         val provera = proveriPopis(
