@@ -83,6 +83,12 @@ fun PodesavanjeDijalog(
         title = { Text(text = "Podešavanje") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                var gorivoProzor by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(false)
+                }
+                DugmePodesavanja("GORIVO") { gorivoProzor = true }
+                if (gorivoProzor) GorivoProzor { gorivoProzor = false }
+                Spacer(modifier = Modifier.height(8.dp))
                 DugmePodesavanja("GLAS GOVORA", naGlas)
                 Spacer(modifier = Modifier.height(8.dp))
                 DugmePodesavanja("KOMANDE", naKomande)
@@ -94,12 +100,6 @@ fun PodesavanjeDijalog(
                 DugmePodesavanja("CENA ČEKANJA") { cekanjeProzor = true }
                 Spacer(modifier = Modifier.height(8.dp))
                 DugmePodesavanja("PODSETNICI ZA AUTO") { podsetniciProzor = true }
-                Spacer(modifier = Modifier.height(8.dp))
-                var gorivoProzor by androidx.compose.runtime.remember {
-                    androidx.compose.runtime.mutableStateOf(false)
-                }
-                DugmePodesavanja("GORIVO") { gorivoProzor = true }
-                if (gorivoProzor) GorivoProzor { gorivoProzor = false }
                 Spacer(modifier = Modifier.height(8.dp))
                 DugmePodesavanja("VRATI PRETHODNU SMENU", naVratiSmenu)
                 Spacer(modifier = Modifier.height(8.dp))
