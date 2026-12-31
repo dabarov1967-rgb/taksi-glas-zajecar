@@ -352,10 +352,21 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         obrisiVoznjaBroj?.let { brojVoznje ->
-                            PinDijalog(
-                                nazivDana = "Brisanje vožnje ",
-                                naPotvrdi = { potvrdiBrisanje() },
-                                naZatvori = { zatvoriBrisanje() }
+                            val zaBrisanje = voznje.firstOrNull { it.broj == brojVoznje }
+                            androidx.compose.material3.AlertDialog(
+                                onDismissRequest = { zatvoriBrisanje() },
+                                title = { Text("Obrisati vožnju $brojVoznje?") },
+                                text = { Text(zaBrisanje?.adresa.orEmpty(), fontSize = 20.sp) },
+                                confirmButton = {
+                                    androidx.compose.material3.TextButton(onClick = { potvrdiBrisanje() }) {
+                                        Text("DA, OBRIŠI", fontSize = 18.sp, color = Color(0xFFFF4D4D))
+                                    }
+                                },
+                                dismissButton = {
+                                    androidx.compose.material3.TextButton(onClick = { zatvoriBrisanje() }) {
+                                        Text("NE", fontSize = 18.sp)
+                                    }
+                                }
                             )
                         }
                         if (pinPonisti) {
@@ -1160,7 +1171,7 @@ class MainActivity : ComponentActivity() {
         if (imaDozvolu && ekran == EkranTip.GLAVNI) kontroler.pocni()
     }
 
-    /** Posle tačnog PIN-a vožnja se briše. Brisanje može da se poništi dugmetom PONIŠTI. */
+    /** Posle potvrde vožnja se briše. Brisanje može da se poništi dugmetom PONIŠTI. */
     private fun potvrdiBrisanje() {
         val broj = obrisiVoznjaBroj
         obrisiVoznjaBroj = null
