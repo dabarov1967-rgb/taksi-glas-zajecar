@@ -39,6 +39,7 @@ object PopisPdf {
         smena: Int? = null,
         kmVoznje: Double = 0.0
     ) {
+        GorivoObracun.ucitaj(context)
         val upravljac = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
         val atributi = PrintAttributes.Builder()
             .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
@@ -63,6 +64,7 @@ object PopisPdf {
         smena: Int? = null,
         kmVoznje: Double = 0.0
     ) {
+        GorivoObracun.ucitaj(context)
         val vrednosti = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, "$imeDokumenta.pdf")
             put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
@@ -301,8 +303,8 @@ private class PopisCrtez(
 
         red(
             platno, levo, desno, y, visinaReda,
-            "Potrošnja na 100 km",
-            Potrosnja.tekst(podaci.plinLitara, podaci.benzinLitara, obracun.predjeno),
+            "Potrošnja plina",
+            GorivoObracun.tekst(System.currentTimeMillis()),
             false
         )
         y += visinaReda
