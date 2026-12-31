@@ -89,6 +89,9 @@ fun PodesavanjeDijalog(
                 DugmePodesavanja("GORIVO") { gorivoProzor = true }
                 if (gorivoProzor) GorivoProzor { gorivoProzor = false }
                 Spacer(modifier = Modifier.height(8.dp))
+                val kontekstIzvestaja = androidx.compose.ui.platform.LocalContext.current
+                DugmePodesavanja("TEKUĆI IZVEŠTAJ") { TekuciIzvestaj.stampaj(kontekstIzvestaja) }
+                Spacer(modifier = Modifier.height(8.dp))
                 DugmePodesavanja("GLAS GOVORA", naGlas)
                 Spacer(modifier = Modifier.height(8.dp))
                 DugmePodesavanja("KOMANDE", naKomande)
