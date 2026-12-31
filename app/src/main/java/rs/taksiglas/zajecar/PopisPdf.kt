@@ -247,7 +247,7 @@ private class PopisCrtez(
         val gore = 48f
         val visinaNaslova = 64f
         val dostupno = visina - gore - visinaNaslova - 60f
-        val visinaReda = minOf(40f, dostupno / 13.15f)
+        val visinaReda = minOf(40f, dostupno / 14.15f)
         val visinaOstalo = visinaReda * 1.15f
 
         var y = gore
@@ -297,6 +297,14 @@ private class PopisCrtez(
             IzvozPdf.iznos(podaci.benzin) + (if (podaci.benzinLitara > 0)
                 "  ·  " + PopisPravilo.litri(podaci.benzinLitara) + " l" else ""),
             false)
+        y += visinaReda
+
+        red(
+            platno, levo, desno, y, visinaReda,
+            "Potrošnja na 100 km",
+            Potrosnja.tekst(podaci.plinLitara, podaci.benzinLitara, obracun.predjeno),
+            false
+        )
         y += visinaReda
 
         red(
