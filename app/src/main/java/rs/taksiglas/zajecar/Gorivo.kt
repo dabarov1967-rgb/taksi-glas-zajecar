@@ -151,6 +151,7 @@ fun GorivoProzor(naZatvori: () -> Unit) {
     val context = LocalContext.current
     val postavke = context.getSharedPreferences(POSTAVKE_GORIVO, Context.MODE_PRIVATE)
     var lista by remember { mutableStateOf(ucitaj(context)) }
+    val kmIzPopisa = remember { PopisSkladiste(context).poslednjaKm() }
     var cena by remember { mutableStateOf(postavke.getString("cena", "").orEmpty()) }
     var pocetna by remember { mutableStateOf("") }
     var kmSipanja by remember { mutableStateOf("") }
@@ -209,7 +210,7 @@ fun GorivoProzor(naZatvori: () -> Unit) {
                     cena = it
                     postavke.edit().putString("cena", it).apply()
                 }
-                lista.lastOrNull()?.let { Text("Poslednja upisana: ${it.km} km") }
+                kmIzPopisa?.let { Text("Završna km iz popisa: $it km") }
                 Polje(pocetna, "1. Početna km (samo ako preuzimaš auto)") { pocetna = it }
                 Polje(kmSipanja, "2. Km kad si sipao") { kmSipanja = it }
                 Polje(iznos, "Sipano (dinara)") { iznos = it }
