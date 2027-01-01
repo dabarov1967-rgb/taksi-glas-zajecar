@@ -61,16 +61,16 @@ private fun sacuvaj(context: Context, lista: List<Unos>) {
         .apply()
 }
 
-/** Periodi između dva sipanja (litri, km); razmak u kome je vozio kolega se preskače. */
-private fun periodi(lista: List<Unos>): List<Pair<Double, Int>> {
+/** Za svako sipanje: pređeni km od prethodnog; razmak u kome je vozio kolega se preskače. */
+private fun periodi(lista: List<Unos>): List<Pair<Unos, Int>> {
     var poslednji: Int? = null
     var sipanje: Int? = null
-    val rezultat = mutableListOf<Pair<Double, Int>>()
+    val rezultat = mutableListOf<Pair<Unos, Int>>()
     for (u in lista) {
         if (u.tip == "P" && u.km > (poslednji ?: u.km)) sipanje = null
         if (u.tip == "S") {
             val od = sipanje
-            if (od != null && u.km > od) rezultat.add(u.litara to u.km - od)
+            if (od != null && u.km > od) rezultat.add(u to u.km - od)
             sipanje = u.km
         }
         poslednji = u.km
@@ -80,11 +80,11 @@ private fun periodi(lista: List<Unos>): List<Pair<Double, Int>> {
 
 private fun prosek(lista: List<Unos>): Double? {
     val p = periodi(lista)
-    return if (p.isEmpty()) null else p.sumOf { it.first } * 100 / p.sumOf { it.second }
+    return if (p.isEmpty()) null else p.sumOf { it.first.litara } * 100 / p.sumOf { it.second }
 }
 
 private fun poslednjeSipanje(lista: List<Unos>): Double? =
-    periodi(lista).lastOrNull()?.let { it.first * 100 / it.second }
+    periodi(lista).lastOrNull()?.let { it.first.litara * 100 / it.second }
 
 /** Za svaku završenu smenu: unos završne kilometraže i pređeni kilometri. */
 private fun smene(lista: List<Unos>): List<Pair<Unos, Int>> {
@@ -106,17 +106,22 @@ private fun smene(lista: List<Unos>): List<Pair<Unos, Int>> {
 private fun istorija(lista: List<Unos>): List<String> {
     if (lista.isEmpty()) return listOf("Još nema unosa.")
     val datum = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY)
+    val predjeno = periodi(lista).toMap()
     val redovi = lista.asReversed().map {
         val opis = when (it.tip) {
-            "P" -> "Početna"
-            "K" -> "Završna"
-            else -> "Sipanje ${dve(it.iznos)} din = ${dve(it.litara)} l"
+            "P" -> "Početna: ${it.km} km"
+            "K" -> "Završna: ${it.km} km"
+            else -> {
+                val km = predjeno[it]
+                val obracun = if (km == null) "Početak merenja"
+                else "Od prošlog sipanja: $km km\nPotrošnja: ${dve(it.litara * 100 / km)} l na 100 km"
+                "Sipanje na ${it.km} km\n${dve(it.iznos)} din = ${dve(it.litara)} l\n$obracun"
+            }
         }
-        "${datum.format(Date(it.vreme))}\n$opis, ${it.km} km"
+        "${datum.format(Date(it.vreme))}\n$opis"
     }
     val p = prosek(lista) ?: return redovi
-    val zadnje = poslednjeSipanje(lista) ?: return redovi
-    return listOf("Poslednje sipanje: ${dve(zadnje)} l na 100 km\nPROSEK: ${dve(p)} l na 100 km") + redovi
+    return listOf("PROSEK: ${dve(p)} l na 100 km") + redovi
 }
 
 private var stampac: WebView? = null
