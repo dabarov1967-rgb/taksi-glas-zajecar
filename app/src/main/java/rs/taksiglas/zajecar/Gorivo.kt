@@ -218,4 +218,46 @@ fun GorivoProzor(naZatvori: () -> Unit) {
                 if (poruka.isNotEmpty()) Text(poruka)
                 istorija(lista).forEach { Text(it, fontSize = 15.sp) }
                 if (lista.isNotEmpty()) {
-                    TextButton(onClick = { stampaj(context, istorija(lista)) }) { Text("
+                    TextButton(onClick = { stampaj(context, istorija(lista)) }) { Text("ŠTAMPAJ ISTORIJU") }
+                    TextButton(onClick = {
+                        if (brisanje) {
+                            lista = lista.dropLast(1)
+                            sacuvaj(context, lista)
+                        }
+                        brisanje = !brisanje
+                    }) { Text(if (brisanje) "DA, OBRIŠI POSLEDNJI" else "OBRIŠI POSLEDNJI UNOS") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = naZatvori) { Text("ZATVORI") } }
+    )
+}
+
+/** Dnevna potrošnja za popis i PDF. */
+object GorivoObracun {
+    private var lista: List<Unos> = emptyList()
+    private var cena: Double? = null
+
+    fun ucitaj(context: Context) {
+        lista = rs.taksiglas.zajecar.ucitaj(context)
+        cena = broj(
+            context.getSharedPreferences(POSTAVKE_GORIVO, Context.MODE_PRIVATE)
+                .getString("cena", "").orEmpty()
+        )
+    }
+
+    fun tekst(vreme: Long): String {
+        val smena = smene(lista)
+            .minByOrNull { Math.abs(it.first.vreme - vreme) }
+            ?.takeIf { Math.abs(it.first.vreme - vreme) <= 18L * 60L * 60L * 1000L }
+        val doKraja = if (smena == null) lista.filter { it.vreme <= vreme }
+        else lista.take(lista.indexOf(smena.first) + 1)
+        val p = prosek(doKraja)
+        if (smena == null) return if (p == null) "—" else "prosek ${dve(p)} l/100 km"
+        val km = smena.second
+        if (p == null) return "$km km, prosek posle 2. sipanja"
+        val litara = km * p / 100
+        val din = cena?.let { " · ${Math.round(litara * it)} din" }.orEmpty()
+        return "$km km · ${dve(litara)} l$din · ${dve(p)} l/100 km"
+    }
+}
