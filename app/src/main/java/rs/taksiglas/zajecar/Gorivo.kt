@@ -61,26 +61,30 @@ private fun sacuvaj(context: Context, lista: List<Unos>) {
         .apply()
 }
 
-/** Litri na 100 km između sipanja; razmak u kome je vozio kolega se preskače. */
-private fun prosek(lista: List<Unos>): Double? {
+/** Periodi između dva sipanja (litri, km); razmak u kome je vozio kolega se preskače. */
+private fun periodi(lista: List<Unos>): List<Pair<Double, Int>> {
     var poslednji: Int? = null
     var sipanje: Int? = null
-    var litara = 0.0
-    var km = 0
+    val rezultat = mutableListOf<Pair<Double, Int>>()
     for (u in lista) {
         if (u.tip == "P" && u.km > (poslednji ?: u.km)) sipanje = null
         if (u.tip == "S") {
             val od = sipanje
-            if (od != null && u.km > od) {
-                litara += u.litara
-                km += u.km - od
-            }
+            if (od != null && u.km > od) rezultat.add(u.litara to u.km - od)
             sipanje = u.km
         }
         poslednji = u.km
     }
-    return if (km > 0) litara * 100 / km else null
+    return rezultat
 }
+
+private fun prosek(lista: List<Unos>): Double? {
+    val p = periodi(lista)
+    return if (p.isEmpty()) null else p.sumOf { it.first } * 100 / p.sumOf { it.second }
+}
+
+private fun poslednjeSipanje(lista: List<Unos>): Double? =
+    periodi(lista).lastOrNull()?.let { it.first * 100 / it.second }
 
 /** Za svaku završenu smenu: unos završne kilometraže i pređeni kilometri. */
 private fun smene(lista: List<Unos>): List<Pair<Unos, Int>> {
@@ -111,7 +115,8 @@ private fun istorija(lista: List<Unos>): List<String> {
         "${datum.format(Date(it.vreme))}\n$opis, ${it.km} km"
     }
     val p = prosek(lista) ?: return redovi
-    return listOf("PROSEK: ${dve(p)} l na 100 km") + redovi
+    val zadnje = poslednjeSipanje(lista) ?: return redovi
+    return listOf("Poslednje sipanje: ${dve(zadnje)} l na 100 km\nPROSEK: ${dve(p)} l na 100 km") + redovi
 }
 
 private var stampac: WebView? = null
@@ -254,11 +259,15 @@ object GorivoObracun {
         val doKraja = if (smena == null) lista.filter { it.vreme <= vreme }
         else lista.take(lista.indexOf(smena.first) + 1)
         val p = prosek(doKraja)
-        if (smena == null) return if (p == null) "—" else "prosek ${dve(p)} l/100 km"
+        val zadnje = poslednjeSipanje(doKraja)
+        if (p == null || zadnje == null) {
+            return if (smena == null) "—" else "${smena.second} km, prosek posle 2. sipanja"
+        }
+        val oba = "posl. sipanje ${dve(zadnje)} · prosek ${dve(p)} l/100 km"
+        if (smena == null) return oba
         val km = smena.second
-        if (p == null) return "$km km, prosek posle 2. sipanja"
         val litara = km * p / 100
         val din = cena?.let { " · ${Math.round(litara * it)} din" }.orEmpty()
-        return "$km km · ${dve(litara)} l$din · ${dve(p)} l/100 km"
+        return "$km km · ${dve(litara)} l$din · $oba"
     }
 }
