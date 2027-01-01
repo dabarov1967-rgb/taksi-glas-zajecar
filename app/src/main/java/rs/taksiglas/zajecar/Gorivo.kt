@@ -28,9 +28,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private class Sipanje(val vreme: Long, val km: Int, val cena: Double, val iznos: Double) {
-    val litara: Double get() = iznos / cena
-}
+// tip: P = početna, S = sipanje, K = završna
+private class Unos(val vreme: Long, val tip: String, val km: Int, val litara: Double, val iznos: Double)
 
 private const val POSTAVKE_GORIVO = "gorivo"
 
@@ -38,42 +37,81 @@ private fun broj(tekst: String): Double? = tekst.trim().replace(",", ".").toDoub
 
 private fun dve(x: Double): String = String.format(Locale.GERMANY, "%.2f", x)
 
-private fun ucitaj(context: Context): List<Sipanje> =
-    context.getSharedPreferences(POSTAVKE_GORIVO, Context.MODE_PRIVATE)
-        .getString("sipanja", "").orEmpty().lines().mapNotNull { red ->
+private fun ucitaj(context: Context): List<Unos> {
+    val p = context.getSharedPreferences(POSTAVKE_GORIVO, Context.MODE_PRIVATE)
+    val novi = p.getString("unosi", null)
+    if (novi != null) {
+        return novi.lines().mapNotNull { red ->
             val d = red.split(";")
-            if (d.size != 4) null else try {
-                Sipanje(d[0].toLong(), d[1].toInt(), d[2].toDouble(), d[3].toDouble())
-            } catch (e: NumberFormatException) {
-                null
-            }
+            if (d.size != 5) null
+            else Unos(d[0].toLong(), d[1], d[2].toInt(), d[3].toDouble(), d[4].toDouble())
         }
+    }
+    // stara sipanja: vreme;km;cena;iznos
+    return p.getString("sipanja", "").orEmpty().lines().mapNotNull { red ->
+        val d = red.split(";")
+        if (d.size != 4) null
+        else Unos(d[0].toLong(), "S", d[1].toInt(), d[3].toDouble() / d[2].toDouble(), d[3].toDouble())
+    }
+}
 
-private fun sacuvaj(context: Context, lista: List<Sipanje>) {
+private fun sacuvaj(context: Context, lista: List<Unos>) {
     context.getSharedPreferences(POSTAVKE_GORIVO, Context.MODE_PRIVATE).edit()
-        .putString("sipanja", lista.joinToString("\n") { "${it.vreme};${it.km};${it.cena};${it.iznos}" })
+        .putString("unosi", lista.joinToString("\n") { "${it.vreme};${it.tip};${it.km};${it.litara};${it.iznos}" })
         .apply()
 }
 
-/** Jedan opis po sipanju, najnovije prvo, pa prosek na vrhu. */
-private fun istorija(lista: List<Sipanje>): List<String> {
-    if (lista.isEmpty()) return listOf("Još nema upisanih sipanja.")
-    val datum = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY)
-    val redovi = lista.mapIndexed { i, s ->
-        var red = "${datum.format(Date(s.vreme))}\nKilometraža: ${s.km} km\n" +
-            "${dve(s.iznos)} din (${dve(s.cena)} din/l) = ${dve(s.litara)} l"
-        if (i > 0) {
-            val predjeno = s.km - lista[i - 1].km
-            red += "\nPređeno: $predjeno km, potrošnja: ${dve(s.litara * 100 / predjeno)} l na 100 km"
+/** Litri na 100 km između sipanja; razmak u kome je vozio kolega se preskače. */
+private fun prosek(lista: List<Unos>): Double? {
+    var poslednji: Int? = null
+    var sipanje: Int? = null
+    var litara = 0.0
+    var km = 0
+    for (u in lista) {
+        if (u.tip == "P" && u.km > (poslednji ?: u.km)) sipanje = null
+        if (u.tip == "S") {
+            val od = sipanje
+            if (od != null && u.km > od) {
+                litara += u.litara
+                km += u.km - od
+            }
+            sipanje = u.km
         }
-        red
-    }.asReversed()
-    if (lista.size < 2) return redovi
-    val km = lista.last().km - lista.first().km
-    val posle = lista.drop(1)
-    val prosek = "PROSEK: ${dve(posle.sumOf { it.litara } * 100 / km)} l na 100 km\n" +
-        "${dve(posle.sumOf { it.iznos } / km)} din po kilometru ($km km)"
-    return listOf(prosek) + redovi
+        poslednji = u.km
+    }
+    return if (km > 0) litara * 100 / km else null
+}
+
+/** Za svaku završenu smenu: unos završne kilometraže i pređeni kilometri. */
+private fun smene(lista: List<Unos>): List<Pair<Unos, Int>> {
+    var pocetna: Int? = null
+    var zavrsna: Int? = null
+    val rezultat = mutableListOf<Pair<Unos, Int>>()
+    for (u in lista) {
+        if (u.tip == "P") pocetna = u.km
+        if (u.tip == "K") {
+            val od = pocetna ?: zavrsna
+            if (od != null) rezultat.add(u to u.km - od)
+            zavrsna = u.km
+            pocetna = null
+        }
+    }
+    return rezultat
+}
+
+private fun istorija(lista: List<Unos>): List<String> {
+    if (lista.isEmpty()) return listOf("Još nema unosa.")
+    val datum = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY)
+    val redovi = lista.asReversed().map {
+        val opis = when (it.tip) {
+            "P" -> "Početna"
+            "K" -> "Završna"
+            else -> "Sipanje ${dve(it.iznos)} din = ${dve(it.litara)} l"
+        }
+        "${datum.format(Date(it.vreme))}\n$opis, ${it.km} km"
+    }
+    val p = prosek(lista) ?: return redovi
+    return listOf("PROSEK: ${dve(p)} l na 100 km") + redovi
 }
 
 private var stampac: WebView? = null
@@ -92,9 +130,7 @@ private fun stampaj(context: Context, redovi: List<String>) {
         }
     }
     val telo = redovi.joinToString("") { "<p>" + it.replace("\n", "<br>") + "</p><hr>" }
-    web.loadDataWithBaseURL(
-        null, "<meta charset=\"utf-8\"><h2>Istorija sipanja</h2>$telo", "text/html", "utf-8", null
-    )
+    web.loadDataWithBaseURL(null, "<meta charset=\"utf-8\"><h2>Gorivo</h2>$telo", "text/html", "utf-8", null)
     stampac = web
 }
 
@@ -116,10 +152,50 @@ fun GorivoProzor(naZatvori: () -> Unit) {
     val postavke = context.getSharedPreferences(POSTAVKE_GORIVO, Context.MODE_PRIVATE)
     var lista by remember { mutableStateOf(ucitaj(context)) }
     var cena by remember { mutableStateOf(postavke.getString("cena", "").orEmpty()) }
-    var km by remember { mutableStateOf("") }
+    var pocetna by remember { mutableStateOf("") }
+    var kmSipanja by remember { mutableStateOf("") }
     var iznos by remember { mutableStateOf("") }
+    var zavrsna by remember { mutableStateOf("") }
     var poruka by remember { mutableStateOf("") }
     var brisanje by remember { mutableStateOf(false) }
+
+    fun upisi() {
+        val novi = lista.toMutableList()
+        val sada = System.currentTimeMillis()
+        for ((tip, tekst) in listOf("P" to pocetna, "S" to kmSipanja, "K" to zavrsna)) {
+            if (tekst.isBlank() && !(tip == "S" && iznos.isNotBlank())) continue
+            val km = tekst.trim().toIntOrNull()
+            val prosli = novi.lastOrNull()?.km ?: 0
+            if (km == null || km < prosli) {
+                poruka = "Kilometraža mora biti broj, najmanje $prosli."
+                return
+            }
+            var litara = 0.0
+            var din = 0.0
+            if (tip == "S") {
+                val c = broj(cena)
+                val d = broj(iznos)
+                if (c == null || c <= 0 || d == null || d <= 0) {
+                    poruka = "Upiši cenu i iznos sipanja."
+                    return
+                }
+                litara = d / c
+                din = d
+            }
+            novi.add(Unos(sada, tip, km, litara, din))
+        }
+        if (novi.size == lista.size) {
+            poruka = "Upiši bar jedno polje."
+            return
+        }
+        lista = novi
+        sacuvaj(context, novi)
+        pocetna = ""
+        kmSipanja = ""
+        iznos = ""
+        zavrsna = ""
+        poruka = "Sačuvano."
+    }
 
     AlertDialog(
         onDismissRequest = naZatvori,
@@ -133,81 +209,13 @@ fun GorivoProzor(naZatvori: () -> Unit) {
                     cena = it
                     postavke.edit().putString("cena", it).apply()
                 }
-                lista.lastOrNull()?.let { Text("Prošlo sipanje: ${it.km} km") }
-                Polje(km, "Kilometraža sada (na satu)") { km = it }
+                lista.lastOrNull()?.let { Text("Poslednja upisana: ${it.km} km") }
+                Polje(pocetna, "1. Početna km (samo ako preuzimaš auto)") { pocetna = it }
+                Polje(kmSipanja, "2. Km kad si sipao") { kmSipanja = it }
                 Polje(iznos, "Sipano (dinara)") { iznos = it }
-                Button(
-                    onClick = {
-                        val c = broj(cena)
-                        val k = km.trim().toIntOrNull()
-                        val d = broj(iznos)
-                        val prosli = lista.lastOrNull()?.km ?: 0
-                        if (c == null || c <= 0 || k == null || d == null || d <= 0) {
-                            poruka = "Popuni sva tri polja brojevima."
-                        } else if (k <= prosli) {
-                            poruka = "Kilometraža mora biti veća od $prosli."
-                        } else {
-                            lista = lista + Sipanje(System.currentTimeMillis(), k, c, d)
-                            sacuvaj(context, lista)
-                            km = ""
-                            iznos = ""
-                            poruka = "Sačuvano."
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("SAČUVAJ SIPANJE") }
+                Polje(zavrsna, "3. Završna km") { zavrsna = it }
+                Button(onClick = { upisi() }, modifier = Modifier.fillMaxWidth()) { Text("SAČUVAJ") }
                 if (poruka.isNotEmpty()) Text(poruka)
-                Text("Potrošnja je tačna kad sipaš do vrha.", fontSize = 13.sp)
                 istorija(lista).forEach { Text(it, fontSize = 15.sp) }
                 if (lista.isNotEmpty()) {
-                    TextButton(onClick = { stampaj(context, istorija(lista)) }) { Text("ŠTAMPAJ ISTORIJU") }
-                    TextButton(onClick = {
-                        if (brisanje) {
-                            lista = lista.dropLast(1)
-                            sacuvaj(context, lista)
-                        }
-                        brisanje = !brisanje
-                    }) { Text(if (brisanje) "DA, OBRIŠI POSLEDNJE" else "OBRIŠI POSLEDNJE SIPANJE") }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = naZatvori) { Text("ZATVORI") } }
-    )
-}
-
-/** Potrošnja za popis i izveštaj: kilometri i plin iz popisa smene. */
-object GorivoObracun {
-    private var cenaPlina: Double? = null
-    private var popisi: List<Pair<String, PopisPodaci>> = emptyList()
-
-    fun ucitaj(context: Context) {
-        cenaPlina = broj(
-            context.getSharedPreferences(POSTAVKE_GORIVO, Context.MODE_PRIVATE)
-                .getString("cena", "").orEmpty()
-        )?.takeIf { it > 0 }
-        val skladiste = PopisSkladiste(context)
-        popisi = context.getSharedPreferences("taksi_glas_popis", Context.MODE_PRIVATE)
-            .all.keys
-            .filter { it.startsWith("popis_") }
-            .map { it.removePrefix("popis_") }
-            .sorted()
-            .map { it to skladiste.ucitaj(it) }
-    }
-
-    /** Popis smene počete najviše 24 sata pre [vreme]; "—" dok nema podataka. */
-    fun tekst(vreme: Long): String {
-        val od = SmenaPravilo.oznakaZa(vreme - 24L * 60L * 60L * 1000L)
-        val kraj = SmenaPravilo.oznakaZa(vreme)
-        val popis = popisi.lastOrNull { it.first >= od && it.first <= kraj }?.second ?: return "—"
-        val pocetna = popis.pocetnaKm ?: return "—"
-        val zavrsna = popis.zavrsnaKm ?: return "—"
-        val km = zavrsna - pocetna
-        if (km <= 0 || (popis.plin <= 0 && popis.plinLitara <= 0.0)) return "—"
-        val litara = if (popis.plinLitara > 0) {
-            popis.plinLitara
-        } else {
-            popis.plin / (cenaPlina ?: return "upiši cenu plina u GORIVO")
-        }
-        return "${dve(litara)} l na $km km = ${dve(litara * 100 / km)} l na 100 km"
-    }
-}
+                    TextButton(onClick = { stampaj(context, istorija(lista)) }) { Text("
