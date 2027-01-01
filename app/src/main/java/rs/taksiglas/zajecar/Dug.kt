@@ -95,6 +95,7 @@ object Dug {
 
 private val CRVENA_DUG = Color(0xFFFF4D4D)
 private val ZELENA_DUG = Color(0xFF4CAF50)
+private val ZLATNA_POREKLO = Color(0xFFFFC400)
 
 /** Uokvireno dugme iste visine i oblika kao OBRIŠI. Bez naPritisak je samo oznaka u okviru. */
 @Composable
@@ -138,6 +139,7 @@ private fun OkvirDugme(tekst: String, boja: Color, modifier: Modifier, naPritisa
  * Nova vožnja kreće kao NEPLAĆENO. Dodir na oznaku (ili na dugme PLAĆENO) pita "Putnik je platio?".
  * Ispravka zelene oznake traži PIN.
  * Za vožnju bez oznake prikazuje dugme NEPLAĆENO samo ako je pokaziDugme tačno.
+ * Na dnu je prebacivanje vožnje između vozača i dispečara (PIN).
  */
 @Composable
 fun DugKontrole(v: Voznja, pokaziDugme: Boolean, naObrisi: (() -> Unit)? = null) {
@@ -145,6 +147,11 @@ fun DugKontrole(v: Voznja, pokaziDugme: Boolean, naObrisi: (() -> Unit)? = null)
     var faza by remember(v.vremeUnosa) { mutableStateOf(0) }
     val dug = Dug.jeNeplaceno(v)
     val placeno = Dug.jePlacenoNaknadno(v)
+    val tekstPorekla = when (PorekloVoznji.poreklo(kontekst, v.vremeUnosa)) {
+        "V" -> "VOZAČ · PREBACI NA DISPEČARA"
+        "D" -> "DISPEČAR · PREBACI NA VOZAČA"
+        else -> "OZNAČI KAO VOZAČA"
+    }
 
     if (naObrisi != null) {
         // Tri uokvirena dugmeta u istom redu: oznaka, PLAĆENO / ISPRAVI, OBRIŠI.
@@ -167,6 +174,8 @@ fun DugKontrole(v: Voznja, pokaziDugme: Boolean, naObrisi: (() -> Unit)? = null)
             }
             OkvirDugme("OBRIŠI", CRVENA_DUG, Modifier.weight(1f), naObrisi)
         }
+        Spacer(modifier = Modifier.height(6.dp))
+        OkvirDugme(tekstPorekla, ZLATNA_POREKLO, Modifier.fillMaxWidth()) { faza = 5 }
     } else Column {
         if (dug) {
             Text(
@@ -193,6 +202,9 @@ fun DugKontrole(v: Voznja, pokaziDugme: Boolean, naObrisi: (() -> Unit)? = null)
             TextButton(onClick = { Dug.postavi(kontekst, v, true) }) {
                 Text("NEPLAĆENO", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = CRVENA_DUG)
             }
+        }
+        TextButton(onClick = { faza = 5 }) {
+            Text(tekstPorekla, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ZLATNA_POREKLO)
         }
     }
 
@@ -259,6 +271,16 @@ fun DugKontrole(v: Voznja, pokaziDugme: Boolean, naObrisi: (() -> Unit)? = null)
                     faza = 0
                 }) { Text("SKINI OZNAKU", fontSize = 16.sp, color = Color(0xFFF3EFE4)) }
             }
+        )
+    }
+    if (faza == 5) {
+        PinDijalog(
+            nazivDana = "Prebacivanje vožnje",
+            naPotvrdi = {
+                PorekloVoznji.prebaci(kontekst, v.vremeUnosa)
+                faza = 0
+            },
+            naZatvori = { faza = 0 }
         )
     }
 }
