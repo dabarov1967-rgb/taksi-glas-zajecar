@@ -225,18 +225,23 @@ fun GorivoProzor(naZatvori: () -> Unit) {
                 istorija(lista).forEach { Text(it, fontSize = 15.sp) }
                 if (lista.isNotEmpty()) {
                     TextButton(onClick = { stampaj(context, istorija(lista)) }) { Text("ŠTAMPAJ ISTORIJU") }
-                    TextButton(onClick = {
-                        if (brisanje) {
-                            lista = lista.dropLast(1)
-                            sacuvaj(context, lista)
-                        }
-                        brisanje = !brisanje
-                    }) { Text(if (brisanje) "DA, OBRIŠI POSLEDNJI" else "OBRIŠI POSLEDNJI UNOS") }
+                    TextButton(onClick = { brisanje = true }) { Text("PONIŠTI POSLEDNJI UNOS") }
                 }
             }
         },
         confirmButton = { TextButton(onClick = naZatvori) { Text("ZATVORI") } }
     )
+
+    if (brisanje) {
+        PinPonistiDijalog(
+            naPotvrdi = {
+                lista = lista.dropLast(1)
+                sacuvaj(context, lista)
+                brisanje = false
+            },
+            naZatvori = { brisanje = false }
+        )
+    }
 }
 
 /** Dnevna potrošnja za popis i PDF. */
