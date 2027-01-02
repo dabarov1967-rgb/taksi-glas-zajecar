@@ -134,6 +134,21 @@ private fun IstorijaSadrzaj(
     var pinZaDan by remember { mutableStateOf<String?>(null) }
     var datumProzor by remember { mutableStateOf(false) }
 
+    // Dani su spakovani: godina -> mesec -> dani. Prošle godine se otvaraju PIN-om.
+    var godina by remember { mutableStateOf<String?>(null) }
+    var mesec by remember { mutableStateOf<String?>(null) }
+    var pinZaGodinu by remember { mutableStateOf<String?>(null) }
+    val ovaGodina = java.time.LocalDate.now().year.toString()
+    val nazivi = listOf(
+        "JANUAR", "FEBRUAR", "MART", "APRIL", "MAJ", "JUN",
+        "JUL", "AVGUST", "SEPTEMBAR", "OKTOBAR", "NOVEMBAR", "DECEMBAR"
+    )
+    fun imeMeseca(m: String): String = nazivi.getOrElse((m.toIntOrNull() ?: 0) - 1) { m }
+    val nazad: () -> Unit = {
+        if (mesec != null) mesec = null else godina = null
+    }
+    if (izabraniDan == null && godina != null) BackHandler { nazad() }
+
     // Zaključan dan se otvara tek posle PIN-a, a ostali odmah.
     val klikDana: (String) -> Unit = { oznaka ->
         if (stanjeDana(oznaka) == StanjeKatanca.ZAKLJUCAN) pinZaDan = oznaka else naDan(oznaka)
@@ -147,7 +162,7 @@ private fun IstorijaSadrzaj(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Button(
-                onClick = naNazad,
+                onClick = { if (izabraniDan == null && godina != null) nazad() else naNazad() },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ZLATNA_BOJA,
                     contentColor = CRNA_BOJA
@@ -157,7 +172,8 @@ private fun IstorijaSadrzaj(
             }
             Spacer(modifier = Modifier.width(16.dp))
             Text(
-                text = if (izabraniDan == null) "Istorija" else IzmenaVoznje.lepaOznaka(izabraniDan),
+                text = if (izabraniDan != null) IzmenaVoznje.lepaOznaka(izabraniDan)
+                else listOfNotNull("Istorija", godina, mesec?.let { imeMeseca(it) }).joinToString(" "),
                 fontSize = 24.sp,
                 color = ZLATNA_BOJA
             )
@@ -208,9 +224,45 @@ private fun IstorijaSadrzaj(
             Spacer(modifier = Modifier.height(8.dp))
             if (dani.isEmpty()) {
                 Text(text = "Još nema sačuvanih dana.", fontSize = 18.sp, color = ZLATNA_BOJA)
+            } else if (godina == null || mesec == null) {
+                // Oznaka smene počinje sa "gggg-mm". Prikazuje se samo ono što ima vožnje.
+                val izabranaGodina = godina
+                val dugmad = if (izabranaGodina == null) {
+                    dani.map { it.oznaka.take(4) }.distinct().sortedDescending()
+                } else {
+                    dani.filter { it.oznaka.startsWith(izabranaGodina) }
+                        .map { it.oznaka.substring(5, 7) }.distinct().sorted()
+                }
+                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    items(dugmad) { stavka ->
+                        val zakljucana = izabranaGodina == null && stavka < ovaGodina
+                        val pocetak = if (izabranaGodina == null) stavka else "$izabranaGodina-$stavka"
+                        val unutra = dani.filter { it.oznaka.startsWith(pocetak) }
+                        Button(
+                            onClick = {
+                                if (izabranaGodina != null) mesec = stavka
+                                else if (zakljucana) pinZaGodinu = stavka
+                                else godina = stavka
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (zakljucana) LINIJA_BOJA else ZLATNA_BOJA,
+                                contentColor = if (zakljucana) ZLATNA_BOJA else CRNA_BOJA
+                            )
+                        ) {
+                            val naslov = if (izabranaGodina == null) stavka else imeMeseca(stavka)
+                            Text(
+                                text = naslov + (if (zakljucana) "  🔒" else "") +
+                                    "\n${unutra.sumOf { it.brojVoznji }} vožnji · ${unutra.sumOf { it.ukupno }} RSD",
+                                fontSize = 20.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
             } else {
                 LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    items(dani) { dan ->
+                    items(dani.filter { it.oznaka.startsWith("$godina-$mesec") }) { dan ->
                         val stanje = stanjeDana(dan.oznaka)
                         Row(
                             modifier = Modifier
@@ -388,6 +440,17 @@ private fun IstorijaSadrzaj(
                 naDan(pinDan)
             },
             naZatvori = { pinZaDan = null }
+        )
+    }
+
+    pinZaGodinu?.let { g ->
+        PinDijalog(
+            nazivDana = "Godina $g",
+            naPotvrdi = {
+                pinZaGodinu = null
+                godina = g
+            },
+            naZatvori = { pinZaGodinu = null }
         )
     }
 
