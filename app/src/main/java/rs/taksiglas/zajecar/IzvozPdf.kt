@@ -140,7 +140,10 @@ object IzvozPdf {
             for (v in dan.voznje) {
                 PorekloVoznji.poreklo(context, v.vremeUnosa)?.let { poreklo[v.vremeUnosa] = it }
                 Merac.metriVoznje(context, v.vremeUnosa)?.let { km[v.vremeUnosa] = it }
-                Merac.metriDoPutnika(context, v.vremeUnosa)?.let { put[v.vremeUnosa] = it }
+                // Podela kilometara važi samo za vožnje od baze.
+                if (poreklo[v.vremeUnosa] == "D") {
+                    Merac.metriDoPutnika(context, v.vremeUnosa)?.let { put[v.vremeUnosa] = it }
+                }
             }
         }
         GorivoObracun.ucitaj(context)

@@ -41,6 +41,8 @@ object PorekloVoznji {
         val novo = if (poreklo(context, vremeUnosa) == "V") "D" else "V"
         postavke(context).edit().putString("p_$vremeUnosa", novo).apply()
         verzija++
+        // Ako se ta vožnja još meri, pali ili gasi pitanje o putniku.
+        Merac.posleprebacivanja(context, vremeUnosa)
     }
 
     /** Par (dispečar, vozač): koliko vožnji iz liste je počelo kojim dugmetom. */

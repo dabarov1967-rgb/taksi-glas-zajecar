@@ -106,12 +106,37 @@ object Merac {
 
     /** Putnik je ušao: pamti koliko je pređeno do njega. Ukupni kilometri se ne diraju. */
     fun potvrdiPutnika(context: Context) {
-        if (aktivan) postavke(context).edit().putFloat("put_$unos", metri.toFloat()).apply()
+        if (aktivan) upisiDoPutnika(context, unos, metri.toFloat())
         zaustaviPitanje()
+    }
+
+    private var verzijaDoPutnika by mutableStateOf(0)
+
+    /** Ručni upis po sećanju; null briše podatak. Ukupni kilometri vožnje se ne diraju. */
+    fun upisiDoPutnika(context: Context, vremeUnosa: Long, metriDo: Float?) {
+        val izmena = postavke(context).edit()
+        if (metriDo == null) izmena.remove("put_$vremeUnosa")
+        else izmena.putFloat("put_$vremeUnosa", metriDo)
+        izmena.apply()
+        if (vremeUnosa == unos) zaustaviPitanje()
+        verzijaDoPutnika++
+    }
+
+    /** Posle prebacivanja vozač/baza: za vožnju koja se još meri pali ili gasi pitanje. */
+    fun posleprebacivanja(context: Context, vremeUnosa: Long) {
+        if (!aktivan || unos != vremeUnosa) return
+        if (PorekloVoznji.poreklo(context, vremeUnosa) == "D" &&
+            metriDoPutnika(context, vremeUnosa) == null
+        ) {
+            pocniPitanje()
+        } else {
+            zaustaviPitanje()
+        }
     }
 
     /** Metri do ulaska putnika, ili null ako ulazak nije potvrđen. */
     fun metriDoPutnika(context: Context, vremeUnosa: Long): Float? {
+        verzijaDoPutnika // ekran prati ručne ispravke
         val m = postavke(context).getFloat("put_$vremeUnosa", -1f)
         return if (m < 0f) null else m
     }
@@ -496,6 +521,59 @@ fun PitanjePutnika() {
             }
         }
     }
+}
+
+/** Dugme na vožnji od baze: ručni upis ili ispravka kilometara do putnika. */
+@Composable
+fun DoPutnikaDugme(vremeUnosa: Long, ukupnoMetri: Double) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val postojece = Merac.metriDoPutnika(context, vremeUnosa)
+    var otvoreno by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var tekst by androidx.compose.runtime.remember { mutableStateOf("") }
+    var greska by androidx.compose.runtime.remember { mutableStateOf("") }
+    TextButton(onClick = {
+        tekst = postojece?.let { Merac.kilometri(it.toDouble()) } ?: ""
+        greska = ""
+        otvoreno = true
+    }) {
+        Text(if (postojece == null) "UPIŠI KM DO PUTNIKA" else "ISPRAVI KM DO PUTNIKA")
+    }
+    if (!otvoreno) return
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { otvoreno = false },
+        title = { Text("Kilometri do putnika") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Cela vožnja: ${Merac.kilometri(ukupnoMetri)} km. Prazno polje briše podatak.")
+                androidx.compose.material3.OutlinedTextField(
+                    value = tekst,
+                    onValueChange = { tekst = it },
+                    singleLine = true,
+                    label = { Text("km, npr. 2,0") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
+                    )
+                )
+                if (greska.isNotEmpty()) Text(greska, color = Color(0xFFFF4D4D))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val uneto = tekst.trim().replace(',', '.')
+                val km = uneto.toFloatOrNull()
+                if (uneto.isEmpty()) {
+                    Merac.upisiDoPutnika(context, vremeUnosa, null)
+                    otvoreno = false
+                } else if (km == null || !(km >= 0f) || km * 1000f > ukupnoMetri + 50) {
+                    greska = "Upiši broj od 0 do ${Merac.kilometri(ukupnoMetri)}."
+                } else {
+                    Merac.upisiDoPutnika(context, vremeUnosa, km * 1000f)
+                    otvoreno = false
+                }
+            }) { Text("SAČUVAJ") }
+        },
+        dismissButton = { TextButton(onClick = { otvoreno = false }) { Text("ODUSTANI") } }
+    )
 }
 
 /**

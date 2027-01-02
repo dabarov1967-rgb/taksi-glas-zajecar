@@ -2201,7 +2201,8 @@ private fun EkKarticaVoznje(
                 )
             }
             val doPutnika = Merac.metriDoPutnika(kontekst, v.vremeUnosa)
-            if (doPutnika != null && metriVoznje != null) {
+            val odBaze = PorekloVoznji.poreklo(kontekst, v.vremeUnosa) == "D"
+            if (odBaze && doPutnika != null && metriVoznje != null) {
                 Text(
                     text = "Do putnika: ${Merac.kilometri(doPutnika.toDouble())} km · sa putnikom: " +
                         "${Merac.kilometri((metriVoznje - doPutnika).coerceAtLeast(0.0))} km",
@@ -2209,6 +2210,7 @@ private fun EkKarticaVoznje(
                     color = EK_BLEDO
                 )
             }
+            if (odBaze && metriVoznje != null) DoPutnikaDugme(v.vremeUnosa, metriVoznje)
             if (siroko) {
                 Text(
                     text = cena,
