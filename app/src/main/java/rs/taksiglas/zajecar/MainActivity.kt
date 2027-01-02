@@ -77,6 +77,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -2911,7 +2913,11 @@ private fun PotpisJedanRed(tekst: String, modifier: Modifier = Modifier) {
 @Composable
 private fun SmenaKrug(broj: Int, radi: Boolean, naPritisak: () -> Unit) {
     val boja = if (radi) Color(0xFF43A047) else Color(0xFFE53935)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        // Pamti gde su krugovi, da kocka sa pitanjem legne preko njih.
+        modifier = Modifier.onGloballyPositioned { vrhSmenaPx = it.positionInWindow().y },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Box(
             modifier = Modifier
                 .size(58.dp)

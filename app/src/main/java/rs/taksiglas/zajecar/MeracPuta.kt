@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -516,7 +519,38 @@ class MeracServis : Service(), LocationListener {
     }
 }
 
-/** Okvir na vrhu ekrana koji stoji dok se ne potvrdi da je putnik ušao. */
+/** Gornja ivica krugova 1 i 2 na ekranu, u pikselima. */
+var vrhSmenaPx by mutableStateOf(0f)
+
+/** Stavlja kocku preko krugova smena i mikrofona, a da ne izađe iz ekrana. */
+@Composable
+private fun PrekoSmena(sadrzaj: @Composable (Modifier) -> Unit) {
+    var vrhOkvira by androidx.compose.runtime.remember { mutableStateOf(0f) }
+    var visinaOkvira by androidx.compose.runtime.remember { mutableStateOf(0) }
+    var visinaKocke by androidx.compose.runtime.remember { mutableStateOf(0) }
+    val iznad = with(androidx.compose.ui.platform.LocalDensity.current) { 11.dp.toPx() }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(12.dp)
+            .onGloballyPositioned {
+                vrhOkvira = it.positionInWindow().y
+                visinaOkvira = it.size.height
+            },
+        contentAlignment = Alignment.TopCenter
+    ) {
+        val najnize = (visinaOkvira - visinaKocke).coerceAtLeast(0)
+        val pomak = (vrhSmenaPx - vrhOkvira - iznad).toInt().coerceIn(0, najnize)
+        sadrzaj(
+            Modifier
+                .offset { androidx.compose.ui.unit.IntOffset(0, pomak) }
+                .onGloballyPositioned { visinaKocke = it.size.height }
+        )
+    }
+}
+
+/** Okvir preko krugova smena koji stoji dok se ne potvrdi da je putnik ušao. */
 @Composable
 fun PitanjePutnika() {
     if (Merac.biraSeZa != 0L) {
@@ -526,12 +560,9 @@ fun PitanjePutnika() {
     if (!Merac.pitajPutnika) return
     val context = androidx.compose.ui.platform.LocalContext.current
     val zlatna = Color(0xFFD4AF37)
-    Box(
-        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(12.dp),
-        contentAlignment = Alignment.TopCenter
-    ) {
+    PrekoSmena { polozaj ->
         Column(
-            modifier = Modifier
+            modifier = polozaj
                 .fillMaxWidth()
                 .background(Color.Black, RoundedCornerShape(18.dp))
                 .border(2.dp, zlatna, RoundedCornerShape(18.dp))
@@ -560,12 +591,9 @@ fun PitanjePutnika() {
 private fun IzborPorekla() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val zlatna = Color(0xFFD4AF37)
-    Box(
-        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(12.dp),
-        contentAlignment = Alignment.TopCenter
-    ) {
+    PrekoSmena { polozaj ->
         Column(
-            modifier = Modifier
+            modifier = polozaj
                 .fillMaxWidth()
                 .background(Color.Black, RoundedCornerShape(18.dp))
                 .border(2.dp, zlatna, RoundedCornerShape(18.dp))
