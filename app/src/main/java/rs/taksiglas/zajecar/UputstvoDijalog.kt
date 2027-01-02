@@ -104,6 +104,18 @@ private val ODELJCI = listOf(
         "Svaka vožnja u spisku ima svoju karticu: broj, adresa, cena, vreme od–do i ispod toga „Pređeno: 5,0 km“. Dok se vožnja još meri piše „(meri se)“.\nDodir na cenu vožnje koja je već ima otvara ispravku cene (traži PIN).\nNa dnu kartice je red od tri uokvirena dugmeta, jedno pored drugog:\n[NEPLAĆENO] i [PLAĆENO]: pogledaj odeljak „Plaćeno i neplaćeno“. Na vožnji koja je plaćena stoje oznaka [PLAĆENO] i dugme [ISPRAVI].\n[OBRIŠI]: briše celu vožnju. Traži PIN. Ako pogrešiš, pritisni [PONIŠTI].\n[UPIŠI CENU]: piše se samo ako vožnja još nema cenu. Ukucaš iznos i pritisneš [UPIŠI].\nIspod je dugme [DALJA VOŽNJA?]. Kad ga uključiš, piše [✓ DALJA VOŽNJA 25%] i dnevnica za tu vožnju se računa 25%. Dodirni ponovo da isključiš."
     ),
     OdeljakUputstva(
+        "Gorivo i potrošnja",
+        "Otvori [Podešavanje], pa [GORIVO]. Cenu plina upiši jednom, pamti se dok je ne promeniš.\n[1. Početna km]: upisuje se samo kad preuzmeš auto od kolege. Ako je prazna, računa se od tvoje prethodne završne kilometraže.\n[2. Km kad si sipao] i [Sipano (dinara)]: upiši pri svakom sipanju, uvek do vrha. Ako sipaš dva puta u smeni, upiši oba puta posebno.\n[3. Završna km]: upiši na kraju smene, pre štampanja izveštaja.\nSvako sipanje poredi se sa prethodnim, i kad je ono bilo u prošloj smeni. Potrošnja se vidi tek od drugog sipanja. Kad preuzmeš auto od kolege, merenje kreće od tvog sledećeg sipanja.\nU popisu i PDF-u smene piše potrošnja poslednjeg sipanja i prosek.\n[ŠTAMPAJ ISTORIJU] štampa sve unose. [PONIŠTI POSLEDNJI UNOS] traži PIN."
+    ),
+    OdeljakUputstva(
+        "Vozač ili dispečar",
+        "Ako je vožnja upisana na pogrešnog, pritisni dugme na dnu kartice: [PREBACI NA DISPEČARA] ili [PREBACI NA VOZAČA]. Traži PIN. Isto dugme je i u Istoriji. Brojevi na krugovima se odmah menjaju."
+    ),
+    OdeljakUputstva(
+        "Tekući izveštaj",
+        "[Podešavanje], pa [TEKUĆI IZVEŠTAJ] otvara štampu izveštaja dok smena još traje."
+    ),
+    OdeljakUputstva(
         "Kilometri (GPS)",
         "Telefon meri kilometre na dva načina odjednom. Lokacija (GPS) mora da bude uključena, a aplikaciji dozvoli Tačnu lokaciju.\nKilometri smene: broj „km u smeni“ na početnom ekranu. Teče non-stop od ulaska u smenu do [ZAVRŠI DAN], i između vožnji, kad voziš prazan.\nKilometri vožnje: mere se od prijave, čim upišeš adresu, do upisa cene. Upisani su na kartici vožnje u redu „Pređeno“. Dugme PUTNIK UŠAO više ne postoji i ne treba ti.\nZa selo sa zapamćenom cenom cena je već tu, pa merenje staje kad pritisneš [Završi merenje] ili kad upišeš sledeću adresu.\nMeri i kad je ekran ugašen. Dok meri, u traci telefona piše „Merenje kilometara je uključeno“.\nGPS koji radi celu smenu dosta troši bateriju, zato je najbolje da je telefon na punjaču.\nAko Android ugasi aplikaciju, samo je ponovo otvori: smena nastavlja od sačuvanih kilometara.\nKilometri su procena iz GPS-a i obično su malo manji od kilometar-sata u kolima. U popis kilometraže upisuješ sa kilometar-sata.\nAko je GPS isključen, piše poruka da se kilometri ne mere, a sve ostalo radi kao i pre."
     ),
@@ -157,7 +169,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Podešavanje",
-        "Pritisni [Podešavanje]. Tu su [GLAS GOVORA], [KOMANDE], [IZGLED EKRANA], [KILOMETRI U SMENI], [CENA ČEKANJA], [PODSETNICI ZA AUTO], [VRATI PRETHODNU SMENU] i [UPUTSTVO] (ovaj prozor). Na vrhu uputstva je dugme [POŠALJI PDF] za mejl, Viber ili WhatsApp.\n[IZGLED EKRANA] bira izgled glavnog ekrana: Taksi Sweet (slika taksija i grada, logo i sjajni krugovi) ili Klasičan (crno i zlatno, okrugli dugmići sa brojem vožnji). Izbor se odmah primenjuje i pamti.\n[KILOMETRI U SMENI] ručno ispravlja broj „km u smeni“: upiši novu vrednost u kilometrima i pritisni [SAČUVAJ], ili pritisni [RESETUJ NA 0] (pita za potvrdu). Radi samo dok se smena meri. Kilometri pojedinačnih vožnji se ne menjaju.\n[PODSETNICI ZA AUTO]: upiši datum registracije, tehničkog i atesta plina i kilometražu za mali servis. Aplikacija upozori 30 dana, odnosno 1.000 km, pre roka."
+        "Pritisni [Podešavanje]. Tu su [GORIVO], [TEKUĆI IZVEŠTAJ], [GLAS GOVORA], [KOMANDE], [IZGLED EKRANA], [KILOMETRI U SMENI], [CENA ČEKANJA], [PODSETNICI ZA AUTO], [VRATI PRETHODNU SMENU] i [UPUTSTVO] (ovaj prozor). Na vrhu uputstva je dugme [POŠALJI PDF] za mejl, Viber ili WhatsApp.\n[IZGLED EKRANA] bira izgled glavnog ekrana: Taksi Sweet (slika taksija i grada, logo i sjajni krugovi) ili Klasičan (crno i zlatno, okrugli dugmići sa brojem vožnji). Izbor se odmah primenjuje i pamti.\n[KILOMETRI U SMENI] ručno ispravlja broj „km u smeni“: upiši novu vrednost u kilometrima i pritisni [SAČUVAJ], ili pritisni [RESETUJ NA 0] (pita za potvrdu). Radi samo dok se smena meri. Kilometri pojedinačnih vožnji se ne menjaju.\n[PODSETNICI ZA AUTO]: upiši datum registracije, tehničkog i atesta plina i kilometražu za mali servis. Aplikacija upozori 30 dana, odnosno 1.000 km, pre roka."
     ),
     OdeljakUputstva(
         "Komande",
@@ -177,7 +189,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Gde se traži PIN",
-        "[ZAVRŠI DAN], [PONIŠTI], [OBRIŠI] na kartici, prelazak u drugu smenu dok jedna radi, [VRATI PRETHODNU SMENU], otvaranje zaključanog dana, [ISPRAVI] na zelenoj vožnji, dodir na cenu vožnje (ispravka cene) i [PROMENI DATUM SMENE]."
+        "[ZAVRŠI DAN], [PONIŠTI], [OBRIŠI] na kartici, prelazak u drugu smenu dok jedna radi, [VRATI PRETHODNU SMENU], otvaranje zaključanog dana, [ISPRAVI] na zelenoj vožnji, dodir na cenu vožnje (ispravka cene) [PROMENI DATUM SMENE], prebacivanje vožnje između vozača i dispečara i poništavanje unosa u [GORIVO]."
     ),
     OdeljakUputstva(
         "Ako piše greška",
