@@ -567,7 +567,7 @@ private class Crtac(
         // Iza adrese stoji ko je započeo vožnju: vozač ili dispečar.
         val oznaka = when (poreklo[v.vremeUnosa]) {
             "V" -> "· vozač"
-            "D" -> "· dispečar"
+            "D" -> "· baza"
             else -> null
         }
         val sirinaOznake = if (oznaka != null) oznakaPoreklo.measureText(oznaka) + 6f else 0f

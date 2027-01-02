@@ -29,12 +29,12 @@ enum class IzgledEkrana(val kljuc: String, val naziv: String, val opis: String) 
     SWEET(
         "sweet",
         "Taksi Sweet",
-        "Slika taksija i grada, logo i sjajni krugovi VOZAČ START i DISPEČAR START."
+        "Slika taksija i grada, logo i sjajni krugovi VOZAČ START i BAZA START."
     ),
     KLASICAN(
         "klasican",
         "Klasičan",
-        "Crno i zlatno. Okrugli dugmići VOZAČ START i DISPEČAR START sa brojem vožnji."
+        "Crno i zlatno. Okrugli dugmići VOZAČ START i BAZA START sa brojem vožnji."
     ),
     PREGLEDNI(
         "pregledni",

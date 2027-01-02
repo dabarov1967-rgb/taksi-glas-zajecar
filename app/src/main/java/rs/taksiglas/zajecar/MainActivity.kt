@@ -369,6 +369,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                         }
+                        GlasDodatne.Prozori()
                         if (pinPonisti) {
                             PinPonistiDijalog(
                                 naPotvrdi = { potvrdiPonisti() },
@@ -633,6 +634,12 @@ class MainActivity : ComponentActivity() {
                     return
                 }
             }
+        }
+
+        // „prebaci vožnju 3 na dispečara“ i „gorivo“.
+        if (GlasDodatne.obradi(konacan.tekst, upravljac?.voznje ?: emptyList()) { poslednjaGreska = it }) {
+            komandeProzor = false
+            return
         }
 
         try {
@@ -1997,7 +2004,7 @@ private fun SweetVrh(
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         SweetKrug(
                             ikona = EkIkonaTip.NAV,
-                            naslov = "DISPEČAR\nSTART",
+                            naslov = "BAZA\nSTART",
                             broj = brojDispecar,
                             plava = true,
                             aktivno = porekloAktivne == "D",
@@ -2607,7 +2614,7 @@ private fun Ekran(
                 ) {
                     listOf(
                         Triple("VOZAČ START\n$brojVozac", naVoznju, true),
-                        Triple("DISPEČAR START\n$brojDispecar", naPoPutnika, false)
+                        Triple("BAZA START\n$brojDispecar", naPoPutnika, false)
                     ).forEach { (natpis, akcija, vozac) ->
                         Button(
                             onClick = akcija,
@@ -2637,7 +2644,7 @@ private fun Ekran(
                     )
                     EkOkruglo(
                         ikona = EkIkonaTip.NAV,
-                        naslov = "DISPEČAR\nSTART",
+                        naslov = "BAZA\nSTART",
                         broj = brojDispecar,
                         naKlik = naPoPutnika,
                         modifier = Modifier.weight(1f),

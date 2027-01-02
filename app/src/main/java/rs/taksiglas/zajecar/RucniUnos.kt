@@ -172,7 +172,7 @@ fun RucniUnosDijalog(
                         modifier = Modifier.weight(1f)
                     )
                     IzborRucno(
-                        tekst = "DISPEČAR",
+                        tekst = "BAZA",
                         izabrano = dispecar,
                         naKlik = { dispecar = true },
                         modifier = Modifier.weight(1f)

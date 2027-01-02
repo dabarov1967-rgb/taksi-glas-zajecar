@@ -69,11 +69,11 @@ private class OdeljakUputstva(val naslov: String, val tekst: String)
 private val ODELJCI = listOf(
     OdeljakUputstva(
         "Ukratko: jedan običan dan",
-        "1. Uđi u smenu: pritisni krug sa brojem 1 ili 2 (piše „smena“). Zelen krug znači da smena radi. Smena počne i sama kad upišeš prvu vožnju.\n2. Pritisni [VOZAČ START] (putnik je već u kolima) ili [DISPEČAR START] (ideš po putnika) i reci adresu.\n3. Voziš. Telefon sam meri kilometre cele smene i svake vožnje.\n4. Kad stigneš, pritisni [CENA] i reci koliko košta. Kad putnik plati, dodirni [NEPLAĆENO] i potvrdi.\n5. Kad završiš sve vožnje, uradi [POPIS], pa pritisni [ZAVRŠI DAN].\nSve ostalo u uputstvu je za posebne slučajeve."
+        "1. Uđi u smenu: pritisni krug sa brojem 1 ili 2 (piše „smena“). Zelen krug znači da smena radi. Smena počne i sama kad upišeš prvu vožnju.\n2. Pritisni [VOZAČ START] (putnik je već u kolima) ili [BAZA START] (ideš po putnika) i reci adresu.\n3. Voziš. Telefon sam meri kilometre cele smene i svake vožnje.\n4. Kad stigneš, pritisni [CENA] i reci koliko košta. Kad putnik plati, dodirni [NEPLAĆENO] i potvrdi.\n5. Kad završiš sve vožnje, uradi [POPIS], pa pritisni [ZAVRŠI DAN].\nSve ostalo u uputstvu je za posebne slučajeve."
     ),
     OdeljakUputstva(
         "Šta se vidi na početnom ekranu",
-        "Krugovi [VOZAČ START] i [DISPEČAR START]. Na svakom je broj vožnji u smeni koje su počele na tom dugmetu.\nDva manja kruga smene 1 i 2: zelen radi, crven ne radi.\nZlatni boks sa ulicom u kojoj si (dodirni ga da čuješ ulicu) i dugme zvučnika (odeljak „Ulica na ekranu“).\nBrojevi „Vožnji u smeni“ i „km u smeni“.\nSpisak vožnji, svaka na svojoj kartici.\nDugmad [ZAVRŠI DAN], [NAVIGACIJA], [PONIŠTI] (vidi se samo kad ima šta da se poništi), [Upiši ručno], [Cene sela], [Popis], [Istorija] i [Podešavanje]."
+        "Krugovi [VOZAČ START] i [BAZA START]. Na svakom je broj vožnji u smeni koje su počele na tom dugmetu.\nDva manja kruga smene 1 i 2: zelen radi, crven ne radi.\nZlatni boks sa ulicom u kojoj si (dodirni ga da čuješ ulicu) i dugme zvučnika (odeljak „Ulica na ekranu“).\nBrojevi „Vožnji u smeni“ i „km u smeni“.\nSpisak vožnji, svaka na svojoj kartici.\nDugmad [ZAVRŠI DAN], [NAVIGACIJA], [PONIŠTI] (vidi se samo kad ima šta da se poništi), [Upiši ručno], [Cene sela], [Popis], [Istorija] i [Podešavanje]."
     ),
     OdeljakUputstva(
         "Smena 1 i smena 2",
@@ -81,7 +81,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Nova vožnja",
-        "Pritisni [VOZAČ START] kad putnik uđe u kola na ulici, ili [DISPEČAR START] kad ideš po putnika koga je javio dispečar. Zatim reci adresu, na primer [Durmitorska 62].\nOba dugmeta mere kilometre od trenutka kad upišeš adresu. Razlika je samo u tome na kom krugu se vožnja broji.\nAko aplikacija nije sigurna da je dobro čula, pita „Da li je tačno?“. Reci [da] ili [ne].\nZa selo reci [selo Vrbica 12]."
+        "Pritisni [VOZAČ START] kad putnik uđe u kola na ulici, ili [BAZA START] kad ideš po putnika koga je javila baza. Zatim reci adresu, na primer [Durmitorska 62].\nOba dugmeta mere kilometre od trenutka kad upišeš adresu. Razlika je samo u tome na kom krugu se vožnja broji.\nAko aplikacija nije sigurna da je dobro čula, pita „Da li je tačno?“. Reci [da] ili [ne].\nZa selo reci [selo Vrbica 12]."
     ),
     OdeljakUputstva(
         "Cena",
@@ -97,7 +97,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Upiši ručno",
-        "Kad ne želiš glasom, pritisni [Upiši ručno]. Počni da kucaš adresu i ispod polja se pojave ulice.\nDodirni ulicu, dopiši broj kuće, pa pritisni [UPIŠI].\nAko ne izabereš ulicu sa spiska, upisaće se baš ono što si ukucao. Spisak ulica se zbog toga ne menja.\nCena nije obavezna, možeš je dodati kasnije.\nIzaberi ko je započeo vožnju: [VOZAČ] ili [DISPEČAR]. To određuje na kom krugu se vožnja broji.\nMerenje kilometara: [ODMAH] meri od unosa, a [BEZ MERENJA] ne meri kilometre te vožnje. Izbor [PO PUTNIKA] sada radi isto kao [ODMAH]."
+        "Kad ne želiš glasom, pritisni [Upiši ručno]. Počni da kucaš adresu i ispod polja se pojave ulice.\nDodirni ulicu, dopiši broj kuće, pa pritisni [UPIŠI].\nAko ne izabereš ulicu sa spiska, upisaće se baš ono što si ukucao. Spisak ulica se zbog toga ne menja.\nCena nije obavezna, možeš je dodati kasnije.\nIzaberi ko je započeo vožnju: [VOZAČ] ili [BAZA]. To određuje na kom krugu se vožnja broji.\nMerenje kilometara: [ODMAH] meri od unosa, a [BEZ MERENJA] ne meri kilometre te vožnje. Izbor [PO PUTNIKA] sada radi isto kao [ODMAH]."
     ),
     OdeljakUputstva(
         "Kartica vožnje",
@@ -108,8 +108,8 @@ private val ODELJCI = listOf(
         "Otvori [Podešavanje], pa [GORIVO]. Cenu plina upiši jednom, pamti se dok je ne promeniš.\n[1. Početna km]: upisuje se samo kad preuzmeš auto od kolege. Ako je prazna, računa se od tvoje prethodne završne kilometraže.\n[2. Km kad si sipao] i [Sipano (dinara)]: upiši pri svakom sipanju, uvek do vrha. Ako sipaš dva puta u smeni, upiši oba puta posebno.\n[3. Završna km]: upiši na kraju smene, pre štampanja izveštaja.\nSvako sipanje poredi se sa prethodnim, i kad je ono bilo u prošloj smeni. Potrošnja se vidi tek od drugog sipanja. Kad preuzmeš auto od kolege, merenje kreće od tvog sledećeg sipanja.\nU popisu i PDF-u smene piše potrošnja poslednjeg sipanja i prosek.\n[ŠTAMPAJ ISTORIJU] štampa sve unose. [PONIŠTI POSLEDNJI UNOS] traži PIN."
     ),
     OdeljakUputstva(
-        "Vozač ili dispečar",
-        "Ako je vožnja upisana na pogrešnog, pritisni dugme na dnu kartice: [PREBACI NA DISPEČARA] ili [PREBACI NA VOZAČA]. Traži PIN. Isto dugme je i u Istoriji. Brojevi na krugovima se odmah menjaju."
+        "Vozač ili baza",
+        "Ako je vožnja upisana na pogrešnog, pritisni dugme na dnu kartice: [PREBACI NA BAZU] ili [PREBACI NA VOZAČA]. Traži PIN. Isto dugme je i u Istoriji. Brojevi na krugovima se odmah menjaju."
     ),
     OdeljakUputstva(
         "Tekući izveštaj",
@@ -121,7 +121,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Ulica na ekranu",
-        "Zlatni boks pokazuje ulicu u kojoj se nalaziš, bez kućnog broja. Menja se kako se krećeš, a ako dugo nema GPS signala, boks se isprazni. Radi dok je aplikacija otvorena na glavnom ekranu.\nAplikacija ulicu i izgovara, ali ne na svakoj raskrsnici. Izgovara je tek kad se ista ulica očita dva puta zaredom i kad si skrenuo u nju. Dok voziš pravo, bočne ulice se ne čitaju. Ako put na kome voziš pravo promeni ime, nova ulica se čita posle oko 40 metara.\nDugme zvučnika desno od boksa gasi i pali samo čitanje ulica. Kad je ugašeno, zvučnik je precrtan. Ostali govor aplikacije ostaje isti. Izbor se pamti.\nDodirni sam boks i aplikacija odmah izgovara ulicu naglas, kad god hoćeš. To radi i kad je zvučnik ugašen. Ne radi dok govoriš adresu posle pritiska na [VOZAČ START] ili [DISPEČAR START]."
+        "Zlatni boks pokazuje ulicu u kojoj se nalaziš, bez kućnog broja. Menja se kako se krećeš, a ako dugo nema GPS signala, boks se isprazni. Radi dok je aplikacija otvorena na glavnom ekranu.\nAplikacija ulicu i izgovara, ali ne na svakoj raskrsnici. Izgovara je tek kad se ista ulica očita dva puta zaredom i kad si skrenuo u nju. Dok voziš pravo, bočne ulice se ne čitaju. Ako put na kome voziš pravo promeni ime, nova ulica se čita posle oko 40 metara.\nDugme zvučnika desno od boksa gasi i pali samo čitanje ulica. Kad je ugašeno, zvučnik je precrtan. Ostali govor aplikacije ostaje isti. Izbor se pamti.\nDodirni sam boks i aplikacija odmah izgovara ulicu naglas, kad god hoćeš. To radi i kad je zvučnik ugašen. Ne radi dok govoriš adresu posle pritiska na [VOZAČ START] ili [BAZA START]."
     ),
     OdeljakUputstva(
         "Plaćeno i neplaćeno",
@@ -169,7 +169,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Podešavanje",
-        "Pritisni [Podešavanje]. Tu su [GORIVO], [TEKUĆI IZVEŠTAJ], [GLAS GOVORA], [KOMANDE], [IZGLED EKRANA], [KILOMETRI U SMENI], [CENA ČEKANJA], [PODSETNICI ZA AUTO], [VRATI PRETHODNU SMENU] i [UPUTSTVO] (ovaj prozor). Na vrhu uputstva je dugme [POŠALJI PDF] za mejl, Viber ili WhatsApp.\n[IZGLED EKRANA] bira izgled glavnog ekrana: Taksi Sweet (slika taksija i grada, logo i sjajni krugovi) ili Klasičan (crno i zlatno, okrugli dugmići sa brojem vožnji). Izbor se odmah primenjuje i pamti.\n[KILOMETRI U SMENI] ručno ispravlja broj „km u smeni“: upiši novu vrednost u kilometrima i pritisni [SAČUVAJ], ili pritisni [RESETUJ NA 0] (pita za potvrdu). Radi samo dok se smena meri. Kilometri pojedinačnih vožnji se ne menjaju.\n[PODSETNICI ZA AUTO]: upiši datum registracije, tehničkog i atesta plina i kilometražu za mali servis. Aplikacija upozori 30 dana, odnosno 1.000 km, pre roka."
+        "Pritisni [Podešavanje]. Tu su [GORIVO], [TEKUĆI IZVEŠTAJ], [GLAS GOVORA], [KOMANDE], [IZGLED EKRANA], [KILOMETRI U SMENI], [CENA ČEKANJA], [AUTO ODRŽAVANJE], [VRATI PRETHODNU SMENU] i [UPUTSTVO] (ovaj prozor). Na vrhu uputstva je dugme [POŠALJI PDF] za mejl, Viber ili WhatsApp.\n[IZGLED EKRANA] bira izgled glavnog ekrana: Taksi Sweet (slika taksija i grada, logo i sjajni krugovi) ili Klasičan (crno i zlatno, okrugli dugmići sa brojem vožnji). Izbor se odmah primenjuje i pamti.\n[KILOMETRI U SMENI] ručno ispravlja broj „km u smeni“: upiši novu vrednost u kilometrima i pritisni [SAČUVAJ], ili pritisni [RESETUJ NA 0] (pita za potvrdu). Radi samo dok se smena meri. Kilometri pojedinačnih vožnji se ne menjaju.\n[AUTO ODRŽAVANJE]: upiši datum registracije, tehničkog i atesta plina i kilometražu za mali servis. Aplikacija upozori 30 dana, odnosno 1.000 km, pre roka."
     ),
     OdeljakUputstva(
         "Komande",
@@ -181,7 +181,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Stalno slušanje",
-        "Kad uključiš prekidač, aplikacija sluša stalno, ali reaguje samo posle reči [Piši].\nPrvi način: reci samo [Piši]. Čuješ kratak signal, pa u narednih 10 sekundi reci adresu ili komandu.\nDrugi način: sve u jednoj rečenici, na primer [Piši, nova adresa Durmitorska tri] ili [Piši, cena šeststo].\nSve što se priča bez reči [Piši] aplikacija ignoriše.\nReč [Piši] ne treba kad odgovaraš sa [da] ili [ne] na pitanje aplikacije i kad kažeš cenu posle dugmeta [CENA].\nDugmad [VOZAČ START] i [DISPEČAR START] se tada ne prikazuju, a telefon češće pišti."
+        "Kad uključiš prekidač, aplikacija sluša stalno, ali reaguje samo posle reči [Piši].\nPrvi način: reci samo [Piši]. Čuješ kratak signal, pa u narednih 10 sekundi reci adresu ili komandu.\nDrugi način: sve u jednoj rečenici, na primer [Piši, nova adresa Durmitorska tri] ili [Piši, cena šeststo].\nSve što se priča bez reči [Piši] aplikacija ignoriše.\nReč [Piši] ne treba kad odgovaraš sa [da] ili [ne] na pitanje aplikacije i kad kažeš cenu posle dugmeta [CENA].\nDugmad [VOZAČ START] i [BAZA START] se tada ne prikazuju, a telefon češće pišti."
     ),
     OdeljakUputstva(
         "Rezervna kopija (važno)",
@@ -189,7 +189,7 @@ private val ODELJCI = listOf(
     ),
     OdeljakUputstva(
         "Gde se traži PIN",
-        "[ZAVRŠI DAN], [PONIŠTI], [OBRIŠI] na kartici, prelazak u drugu smenu dok jedna radi, [VRATI PRETHODNU SMENU], otvaranje zaključanog dana, [ISPRAVI] na zelenoj vožnji, dodir na cenu vožnje (ispravka cene) [PROMENI DATUM SMENE], prebacivanje vožnje između vozača i dispečara i poništavanje unosa u [GORIVO]."
+        "[ZAVRŠI DAN], [PONIŠTI], [OBRIŠI] na kartici, prelazak u drugu smenu dok jedna radi, [VRATI PRETHODNU SMENU], otvaranje zaključanog dana, [ISPRAVI] na zelenoj vožnji, dodir na cenu vožnje (ispravka cene) [PROMENI DATUM SMENE], prebacivanje vožnje između vozača i baze i poništavanje unosa u [GORIVO]."
     ),
     OdeljakUputstva(
         "Ako piše greška",

@@ -148,8 +148,8 @@ fun DugKontrole(v: Voznja, pokaziDugme: Boolean, naObrisi: (() -> Unit)? = null)
     val dug = Dug.jeNeplaceno(v)
     val placeno = Dug.jePlacenoNaknadno(v)
     val tekstPorekla = when (PorekloVoznji.poreklo(kontekst, v.vremeUnosa)) {
-        "V" -> "VOZAČ · PREBACI NA DISPEČARA"
-        "D" -> "DISPEČAR · PREBACI NA VOZAČA"
+        "V" -> "VOZAČ · PREBACI NA BAZU"
+        "D" -> "BAZA · PREBACI NA VOZAČA"
         else -> "OZNAČI KAO VOZAČA"
     }
 

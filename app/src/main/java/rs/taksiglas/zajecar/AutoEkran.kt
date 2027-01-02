@@ -151,7 +151,7 @@ fun AutoRaspored(
                                 Color.Black, k, naVoznju
                             )
                             Veliko(
-                                "DISPEČAR START\n$brojDispecar",
+                                "BAZA START\n$brojDispecar",
                                 if (porekloAktivne == "D") AU_ZELENA else AU_PLAVA,
                                 AU_BELA, k, naPoPutnika
                             )

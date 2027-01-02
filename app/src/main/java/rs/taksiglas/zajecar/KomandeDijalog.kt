@@ -36,7 +36,7 @@ private val SPISAK_KOMANDI = listOf(
     OpisKomande(
         "Nova vožnja",
         "Upisuje novu vožnju sa adresom. Dovoljno je reći i samo adresu ako se završava " +
-            "kućnim brojem. Posle dugmeta VOŽNJA adresa može i bez broja. Ako nije sigurna da " +
+            "kućnim brojem. Posle dugmeta VOZAČ START ili BAZA START adresa može i bez broja. Ako nije sigurna da " +
             "je dobro čula, pita „Da li je tačno?“. Ako je ista adresa već upisana, pita da li " +
             "da je upiše ponovo. Za adresu koja počinje sa „selo“ upisuje zapamćenu cenu sela.",
         listOf("nova vožnja Durmitorska 62", "Durmitorska 62", "nova adresa selo Vrbica 12")
@@ -91,7 +91,7 @@ private val SPISAK_KOMANDI = listOf(
             "pa svako novo „poništi“ vraća još jednu unazad. Završetak dana se ne poništava. " +
             "Posle zatvaranja aplikacije ili završetka dana spisak radnji je prazan. Ako " +
             "aplikacija čeka odgovor „da“ ili „ne“, „poništi“ samo odbacuje to pitanje. " +
-            "Isto radi i dugme PONIŠTI na glavnom ekranu.",
+            "Isto radi i dugme PONIŠTI na glavnom ekranu, ali ono traži PIN.",
         listOf("poništi")
     ),
     OpisKomande(
@@ -114,6 +114,16 @@ private val SPISAK_KOMANDI = listOf(
         "Završetak dana",
         "Pita da li da završi dan i izgovara ukupno. Dan se zatvara tek kad kažeš „da“.",
         listOf("završi dan", "završi smenu", "kraj dana")
+    ),
+    OpisKomande(
+        "Vozač ili baza",
+        "Prebacuje vožnju sa tim brojem. Traži PIN.",
+        listOf("prebaci vožnju 3 na bazu", "prebaci poslednju na vozača")
+    ),
+    OpisKomande(
+        "Gorivo",
+        "Otvara prozor za gorivo.",
+        listOf("gorivo", "otvori gorivo")
     ),
     OpisKomande(
         "Odgovor na pitanje aplikacije",
@@ -173,6 +183,11 @@ fun KomandeDijalog(
                 Text(text = "Šta možeš da kažeš:", fontSize = 16.sp, color = ZLATNA_KOM)
                 Text(
                     text = "Brojeve možeš reći rečima ili ciframa (tri, 3, petsto, 500).",
+                    fontSize = 14.sp,
+                    color = ZLATNA_KOM
+                )
+                Text(
+                    text = "Auto Održavanje nema glasovne komande, radi se dugmadima.",
                     fontSize = 14.sp,
                     color = ZLATNA_KOM
                 )

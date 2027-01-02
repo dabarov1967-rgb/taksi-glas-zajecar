@@ -181,7 +181,7 @@ fun RasporedZaEkran(
         }
         val dispecar: @Composable (Modifier) -> Unit = { m ->
             val znak = if (porekloAktivne == "D") " ●" else ""
-            Taster("DISPEČAR START · $brojDispecar$znak", b.dispecar, b.dispecarTekst, m, 18, naPoPutnika)
+            Taster("BAZA START · $brojDispecar$znak", b.dispecar, b.dispecarTekst, m, 18, naPoPutnika)
         }
         if (!svetli && startDugmad) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
