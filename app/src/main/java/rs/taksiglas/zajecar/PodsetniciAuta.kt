@@ -195,7 +195,7 @@ fun PodsetniciDijalog(naZatvori: () -> Unit) {
         containerColor = AUTO_DIJALOG,
         titleContentColor = AUTO_ZLATNA,
         textContentColor = AUTO_ZLATNA,
-        title = { Text(text = "Podsetnici za auto") },
+        title = { Text(text = "Auto Održavanje") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 for (rok in PodsetniciAuta.ROKOVI) {
@@ -245,6 +245,7 @@ fun PodsetniciDijalog(naZatvori: () -> Unit) {
                 if (greska.isNotEmpty()) {
                     Text(text = greska, fontSize = 16.sp, color = AUTO_CRVENA)
                 }
+                OstaloOdeljak()
             }
         },
         confirmButton = {

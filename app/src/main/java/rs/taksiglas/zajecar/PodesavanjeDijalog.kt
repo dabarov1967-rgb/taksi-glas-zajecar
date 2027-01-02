@@ -102,7 +102,7 @@ fun PodesavanjeDijalog(
                 Spacer(modifier = Modifier.height(8.dp))
                 DugmePodesavanja("CENA ČEKANJA") { cekanjeProzor = true }
                 Spacer(modifier = Modifier.height(8.dp))
-                DugmePodesavanja("PODSETNICI ZA AUTO") { podsetniciProzor = true }
+                DugmePodesavanja("AUTO ODRŽAVANJE") { podsetniciProzor = true }
                 Spacer(modifier = Modifier.height(8.dp))
                 DugmePodesavanja("VRATI PRETHODNU SMENU", naVratiSmenu)
                 Spacer(modifier = Modifier.height(8.dp))
