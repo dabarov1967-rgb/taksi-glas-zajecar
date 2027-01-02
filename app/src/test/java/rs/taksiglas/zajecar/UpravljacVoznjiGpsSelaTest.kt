@@ -72,7 +72,7 @@ class UpravljacVoznjiGpsSelaTest {
     }
 
     @Test
-    fun gotovoPosleSela_upisujeKrajVremena_ibezGpsZahteva() {
+    fun gotovoPosleSela_upisujeKrajVremena_iZavrsnuAdresu() {
         nauciCenuSela()
         reci("nova vožnja selo vrbica")
         lokacija.odgovori(negde)
@@ -81,8 +81,9 @@ class UpravljacVoznjiGpsSelaTest {
         reci("gotovo")
 
         assertEquals(sada, u.voznje[1].vremeZavrsetka)
-        assertEquals(zahteva, lokacija.brojZahteva)
-        assertNull(u.voznje[1].zavrsnaAdresa)
+        assertEquals(zahteva + 1, lokacija.brojZahteva)
+        lokacija.odgovori(MestoVozaca(44.0, 22.0, "Krajnja"))
+        assertEquals("Krajnja", u.voznje[1].zavrsnaAdresa)
     }
 
     @Test

@@ -105,14 +105,11 @@ class TriAdreseIzmenaTest {
     @Test
     fun prikaz_cetiriSlucaja() {
         assertNull(PrikazAdresa.red(Voznja(1, "Avnoj 7", 450, 0L)))
-        assertEquals("Start: Mostarska  →  Kraj: Ljube Nešića 24", PrikazAdresa.red(saTriAdrese))
+        assertEquals("Do: Ljube Nešića 24", PrikazAdresa.red(saTriAdrese))
         val samoStart = saTriAdrese.copy(zavrsnaAdresa = null, krajLat = null, krajLon = null)
-        assertEquals("Start: Mostarska  →  Kraj: —", PrikazAdresa.red(samoStart))
+        assertNull(PrikazAdresa.red(samoStart))
         val bezAdrese = saTriAdrese.copy(startnaAdresa = null, zavrsnaAdresa = null)
-        assertEquals(
-            "Start: lokacija bez adrese  →  Kraj: lokacija bez adrese",
-            PrikazAdresa.red(bezAdrese)
-        )
+        assertEquals("Do: GPS: 43.91000, 22.26000", PrikazAdresa.red(bezAdrese))
     }
 
     @Test
