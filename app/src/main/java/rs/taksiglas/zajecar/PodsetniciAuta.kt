@@ -22,6 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -182,7 +184,10 @@ fun PodsetnikUpozorenje() {
 fun PodsetniciDijalog(naZatvori: () -> Unit) {
     val context = LocalContext.current
     var unosi by remember {
-        mutableStateOf(PodsetniciAuta.ROKOVI.associate { it.kljuc to PodsetniciAuta.ucitaj(context, it.kljuc) })
+        mutableStateOf(
+            PodsetniciAuta.ROKOVI.flatMap { r -> listOf("", "_datum", "_firma", "_majstor").map { r.kljuc + it } }
+                .associateWith { PodsetniciAuta.ucitaj(context, it) }
+        )
     }
     var greska by remember { mutableStateOf("") }
     // Obaveštenja (Android 13+) traže dozvolu; pita se jednom, posle čuvanja rokova.
@@ -234,7 +239,34 @@ fun PodsetniciDijalog(naZatvori: () -> Unit) {
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    // Gde, kada i ko je radio.
+                    val dodatna = listOfNotNull(
+                        if (rok.mesecaPosle > 0) null else "_datum" to "Datum kad je rađeno",
+                        "_firma" to "Firma / radionica",
+                        "_majstor" to "Majstor / radnik"
+                    )
+                    for ((nastavak, natpis) in dodatna) {
+                        val kljuc = rok.kljuc + nastavak
+                        OutlinedTextField(
+                            value = unosi[kljuc] ?: "",
+                            onValueChange = { unosi = unosi + (kljuc to it.take(40)) },
+                            label = { Text(natpis) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = if (nastavak == "_datum") KeyboardType.Phone else KeyboardType.Text
+                            ),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = AUTO_ZLATNA,
+                                unfocusedTextColor = AUTO_ZLATNA,
+                                focusedBorderColor = AUTO_ZLATNA,
+                                focusedLabelColor = AUTO_ZLATNA,
+                                unfocusedLabelColor = AUTO_ZLATNA,
+                                cursorColor = AUTO_ZLATNA
+                            ),
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp)
+                        )
+                    }
+                    HorizontalDivider(color = AUTO_ZLATNA, modifier = Modifier.padding(vertical = 10.dp))
                 }
                 Text(
                     text = "Datum: 15.3.2027. Prazno polje se ne prati. Kilometraža se uzima iz popisa. " +
@@ -256,8 +288,8 @@ fun PodsetniciDijalog(naZatvori: () -> Unit) {
                 if (losi != null) {
                     greska = "Proveri polje: ${losi.naziv}."
                 } else {
-                    for (rok in PodsetniciAuta.ROKOVI) {
-                        PodsetniciAuta.sacuvaj(context, rok.kljuc, unosi[rok.kljuc] ?: "")
+                    for ((kljuc, vrednost) in unosi) {
+                        PodsetniciAuta.sacuvaj(context, kljuc, vrednost)
                     }
                     try {
                         PodsetniciAlarm.zakazi(context)
