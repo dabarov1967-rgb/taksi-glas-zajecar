@@ -15,14 +15,13 @@ object PrikazAdresa {
     fun kraj(v: Voznja): String? = tekst(v.zavrsnaAdresa, v.krajLat)
 
     /**
-     * Jedan red ispod adrese preuzimanja: "Start: X  →  Kraj: Y".
-     * Vraća null za vožnje bez ijedne GPS adrese (npr. stare vožnje), pa se one prikazuju kao do sada.
+     * Red ispod adrese preuzimanja: "Do: gde je vožnja završena". Kad ulica nije poznata,
+     * pišu GPS koordinate. Vraća null dok vožnja nema završnu lokaciju.
      */
     fun red(v: Voznja): String? {
-        val s = start(v)
-        val k = kraj(v)
-        if (s == null && k == null) return null
-        return "Start: ${s ?: NEMA}  →  Kraj: ${k ?: NEMA}"
+        val adresa = v.zavrsnaAdresa
+        val mesto = if (!adresa.isNullOrBlank()) adresa else koordinate(v.krajLat, v.krajLon)
+        return mesto?.let { "Do: $it" }
     }
 
     /** Koordinate za proveru, npr. "GPS: 43.90412, 22.26405", ili null kad ih nema. */

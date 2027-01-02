@@ -534,14 +534,14 @@ private class Crtac(
         platno.drawText("Početak", margina + kolPocetak, y + 15f, zaglavljeTabele)
         platno.drawText("Kraj", margina + kolKraj, y + 15f, zaglavljeTabele)
         platno.drawText("Km", margina + kolKm, y + 15f, zaglavljeTabele)
-        platno.drawText("Adresa", margina + kolAdresa, y + 15f, zaglavljeTabele)
+        platno.drawText("Od / Do", margina + kolAdresa, y + 15f, zaglavljeTabele)
         platno.drawText("Cena", desno - 8f, y + 15f, zaglavljeTabeleDesno)
         y += visinaZaglavljaTabele
     }
 
     /** Vožnja sa startnom ili završnom GPS adresom ima još jedan, sitan red ispod adrese. */
     private fun visinaRedaZa(v: Voznja): Float {
-        return if (PrikazAdresa.red(v) != null) visinaReda + 11f else visinaReda
+        return if (PrikazAdresa.red(v) != null) visinaReda + 14f else visinaReda
     }
 
     private fun crtajRed(v: Voznja, zebra: Boolean) {
@@ -572,7 +572,9 @@ private class Crtac(
         }
         val sirinaOznake = if (oznaka != null) oznakaPoreklo.measureText(oznaka) + 6f else 0f
         val adresaPaint = if (dug) crvenaLevo else obican
-        val adresaTekst = skrati(v.adresa, adresaPaint, najvise - sirinaOznake)
+        val gpsRed = PrikazAdresa.red(v)
+        val polazak = if (gpsRed != null) "Od: ${v.adresa}" else v.adresa
+        val adresaTekst = skrati(polazak, adresaPaint, najvise - sirinaOznake)
         platno.drawText(adresaTekst, margina + kolAdresa, baza, adresaPaint)
         if (oznaka != null) {
             platno.drawText(
@@ -582,9 +584,8 @@ private class Crtac(
                 oznakaPoreklo
             )
         }
-        val gpsRed = PrikazAdresa.red(v)
         if (gpsRed != null) {
-            platno.drawText(skrati(gpsRed, sitan, najvise), margina + kolAdresa, baza + 11f, sitan)
+            platno.drawText(skrati(gpsRed, obican, najvise), margina + kolAdresa, baza + 14f, obican)
         }
         val cena = v.cena
         val iznosTekst = if (cena != null) IzvozPdf.iznos(cena) else "—"

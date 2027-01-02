@@ -383,6 +383,8 @@ class UpravljacVoznji(
         val oznaka = smena?.oznaka
         val sacuvano = oznaka != null && skladiste.azuriraj(oznaka, izmenjena)
         if (sacuvano) {
+            // "Gotovo": upisuje i mesto gde je vožnja završena.
+            zatraziGps(oznaka!!, izmenjena.broj, false)
             zapamtiRadnju(pre, "Vožnja ${izmenjena.broj}, kraj je uklonjen.")
             val vreme = Instant.ofEpochMilli(sada).atZone(zona)
             govor.reci(
@@ -469,6 +471,12 @@ class UpravljacVoznji(
         }
         cekanje = null
         postaviCenu(Cena(iznos, broj))
+        // Cena poslednje vožnje kucana rukom: tu se vožnja i završava.
+        val poslednja = red.sve()
+            .filter { !CekanjeSat.jeCekanje(it.adresa) }
+            .maxByOrNull { it.broj }
+        val oznaka = smena?.oznaka
+        if (poslednja?.broj == broj && oznaka != null) zatraziGps(oznaka, broj, false)
         naPromena()
         return null
     }

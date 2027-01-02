@@ -6,7 +6,9 @@ import android.content.pm.PackageManager
 import android.location.Address
 import android.location.Geocoder
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
@@ -91,6 +93,13 @@ class AndroidLokacija(context: Context) : LokacijaIzvor {
             return
         }
         val dobavljac = dobavljaci[indeks]
+        if (dobavljac == LocationManager.GPS_PROVIDER) {
+            najboljiGps(upravnik) { lokacija ->
+                if (lokacija != null) gotovo(lokacija)
+                else probaj(upravnik, dobavljaci, indeks + 1, gotovo)
+            }
+            return
+        }
         val ovajGotov = AtomicBoolean(false)
         val signal = CancellationSignal()
         val dalje: (Location?) -> Unit = { lokacija ->
@@ -102,17 +111,56 @@ class AndroidLokacija(context: Context) : LokacijaIzvor {
                 }
             }
         }
-        val rok = if (dobavljac == LocationManager.GPS_PROVIDER) ROK_GPS_MS else ROK_MREZA_MS
         glavna.postDelayed({
             if (!ovajGotov.get()) {
                 signal.cancel()
                 dalje(null)
             }
-        }, rok)
+        }, ROK_MREZA_MS)
         try {
             upravnik.getCurrentLocation(dobavljac, signal, izvrsilac) { lokacija -> dalje(lokacija) }
         } catch (e: Exception) {
             dalje(null)
+        }
+    }
+
+    /**
+     * Sluša GPS dok ne stigne očitavanje tačnosti do desetak metara; ako ne stigne,
+     * posle isteka roka uzima najpreciznije koje je stiglo (ili null).
+     */
+    private fun najboljiGps(upravnik: LocationManager, gotovo: (Location?) -> Unit) {
+        var najbolja: Location? = null
+        val kraj = AtomicBoolean(false)
+        var slusalac: LocationListener? = null
+        val zavrsi: () -> Unit = {
+            if (kraj.compareAndSet(false, true)) {
+                slusalac?.let { upravnik.removeUpdates(it) }
+                gotovo(najbolja)
+            }
+        }
+        val novi = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                if (kraj.get() || !location.hasAccuracy()) return
+                val dosad = najbolja
+                if (dosad == null || location.accuracy < dosad.accuracy) najbolja = location
+                if (location.accuracy <= CILJNA_TACNOST_M) zavrsi()
+            }
+
+            override fun onProviderEnabled(provider: String) {}
+
+            override fun onProviderDisabled(provider: String) {}
+
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+        }
+        slusalac = novi
+        try {
+            upravnik.requestLocationUpdates(
+                LocationManager.GPS_PROVIDER, 500L, 0f, novi, Looper.getMainLooper()
+            )
+            glavna.postDelayed({ zavrsi() }, ROK_GPS_MS)
+        } catch (e: Exception) {
+            zavrsi()
         }
     }
 
@@ -156,7 +204,7 @@ class AndroidLokacija(context: Context) : LokacijaIzvor {
                 5,
                 object : Geocoder.GeocodeListener {
                     override fun onGeocode(addresses: MutableList<Address>) {
-                        zavrsi(nazivUlice(addresses))
+                        zavrsi(nazivUlice(addresses, lokacija))
                     }
 
                     override fun onError(errorMessage: String?) {
@@ -169,21 +217,33 @@ class AndroidLokacija(context: Context) : LokacijaIzvor {
         }
     }
 
-    /** Uzima prvu adresu koja ima ulicu. Ne izmišlja ništa: bez ulice nema adrese. */
-    private fun nazivUlice(adrese: List<Address>): String? {
-        for (a in adrese) {
-            val ulica = a.thoroughfare?.trim()
-            if (!ulica.isNullOrEmpty()) {
-                val broj = a.subThoroughfare?.trim()
-                val tekst = if (broj.isNullOrEmpty()) ulica else "$ulica $broj"
-                return TekstLatinica.izCirilice(tekst)
-            }
+    /**
+     * Uzima prvu adresu koja ima ulicu. Ako ona nema kućni broj, traži broj iste ulice
+     * najviše 30 m od vozača. Ne izmišlja ništa: bez ulice nema adrese.
+     */
+    private fun nazivUlice(adrese: List<Address>, mesto: Location): String? {
+        val prva = adrese.firstOrNull { !it.thoroughfare.isNullOrBlank() } ?: return null
+        val ulica = prva.thoroughfare.trim()
+        var broj = prva.subThoroughfare?.trim()
+        if (broj.isNullOrEmpty()) {
+            broj = adrese.firstOrNull {
+                it.thoroughfare?.trim() == ulica && !it.subThoroughfare.isNullOrBlank() &&
+                    it.hasLatitude() && it.hasLongitude() && udaljenost(it, mesto) <= 30f
+            }?.subThoroughfare?.trim()
         }
-        return null
+        val tekst = if (broj.isNullOrEmpty()) ulica else "$ulica $broj"
+        return TekstLatinica.izCirilice(tekst)
+    }
+
+    private fun udaljenost(a: Address, mesto: Location): Float {
+        val rezultat = FloatArray(1)
+        Location.distanceBetween(a.latitude, a.longitude, mesto.latitude, mesto.longitude, rezultat)
+        return rezultat[0]
     }
 
     companion object {
         private const val ROK_GPS_MS = 10_000L
+        private const val CILJNA_TACNOST_M = 10f
         private const val ROK_MREZA_MS = 4_000L
         private const val ROK_GEOKODER_MS = 8_000L
         private const val MAX_STAROST_NS = 60_000_000_000L
