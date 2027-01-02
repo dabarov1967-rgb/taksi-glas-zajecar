@@ -310,6 +310,7 @@ class MainActivity : ComponentActivity() {
                             naObrisiVoznju = { otvoriBrisanje(it) },
                             naIspraviCenu = { otvoriIspravkuCene(it) }
                         )
+                        PitanjePutnika()
                         if (rucniUnos) {
                             RucniUnosDijalog(
                                 naUpisi = { adresa, cena, dispecar, merenje ->
@@ -2195,6 +2196,15 @@ private fun EkKarticaVoznje(
                 Text(
                     text = "Pređeno: ${Merac.kilometri(metriVoznje)} km" +
                         (if (Merac.aktivan && Merac.unos == v.vremeUnosa) " (meri se)" else ""),
+                    fontSize = 13.sp,
+                    color = EK_BLEDO
+                )
+            }
+            val doPutnika = Merac.metriDoPutnika(kontekst, v.vremeUnosa)
+            if (doPutnika != null && metriVoznje != null) {
+                Text(
+                    text = "Do putnika: ${Merac.kilometri(doPutnika.toDouble())} km · sa putnikom: " +
+                        "${Merac.kilometri((metriVoznje - doPutnika).coerceAtLeast(0.0))} km",
                     fontSize = 13.sp,
                     color = EK_BLEDO
                 )

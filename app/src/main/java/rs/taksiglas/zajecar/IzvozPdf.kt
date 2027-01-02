@@ -92,7 +92,7 @@ object IzvozPdf {
         upravljac.print(
             imeDokumenta,
             IzvozAdapter(
-                imeDokumenta, naslovPerioda, dani, dodaci.poreklo, dodaci.km, dodaci.popisi
+                imeDokumenta, naslovPerioda, dani, dodaci.poreklo, dodaci.km, dodaci.put, dodaci.popisi
             ),
             atributi
         )
@@ -106,14 +106,14 @@ object IzvozPdf {
         // Prvi prolaz samo broji strane.
         val probni = PdfDocument()
         val brojStrana = Crtac(
-            probni, sirina, visina, naslovPerioda, d.poreklo, d.km, d.popisi, 0
+            probni, sirina, visina, naslovPerioda, d.poreklo, d.km, d.put, d.popisi, 0
         ).nacrtaj(dani)
         probni.close()
 
         val pravi = PdfDocument()
         try {
             Crtac(
-                pravi, sirina, visina, naslovPerioda, d.poreklo, d.km, d.popisi, brojStrana
+                pravi, sirina, visina, naslovPerioda, d.poreklo, d.km, d.put, d.popisi, brojStrana
             ).nacrtaj(dani)
             val izlaz = ByteArrayOutputStream()
             pravi.writeTo(izlaz)
@@ -126,6 +126,7 @@ object IzvozPdf {
     private class Dodaci(
         val poreklo: Map<Long, String>,
         val km: Map<Long, Float>,
+        val put: Map<Long, Float>,
         val popisi: Map<String, PopisPodaci>
     )
 
@@ -134,10 +135,12 @@ object IzvozPdf {
         val poreklo = HashMap<Long, String>()
         // Izmereni metri po vožnji (samo vožnje koje su merene).
         val km = HashMap<Long, Float>()
+        val put = HashMap<Long, Float>()
         for (dan in dani) {
             for (v in dan.voznje) {
                 PorekloVoznji.poreklo(context, v.vremeUnosa)?.let { poreklo[v.vremeUnosa] = it }
                 Merac.metriVoznje(context, v.vremeUnosa)?.let { km[v.vremeUnosa] = it }
+                Merac.metriDoPutnika(context, v.vremeUnosa)?.let { put[v.vremeUnosa] = it }
             }
         }
         GorivoObracun.ucitaj(context)
@@ -149,7 +152,7 @@ object IzvozPdf {
                 popisi[dan.oznaka] = skladistePopisa.ucitaj(dan.oznaka)
             }
         }
-        return Dodaci(poreklo, km, popisi)
+        return Dodaci(poreklo, km, put, popisi)
     }
 }
 
@@ -159,6 +162,7 @@ private class IzvozAdapter(
     private val dani: List<DanIzvoza>,
     private val poreklo: Map<Long, String>,
     private val km: Map<Long, Float>,
+    private val put: Map<Long, Float>,
     private val popisi: Map<String, PopisPodaci>
 ) : PrintDocumentAdapter() {
 
@@ -185,11 +189,11 @@ private class IzvozAdapter(
             val visina = if (velicina != null) velicina.heightMils * 72 / 1000 else 842
 
             val probni = PdfDocument()
-            val brojStrana = Crtac(probni, sirina, visina, naslovPerioda, poreklo, km, popisi, 0).nacrtaj(dani)
+            val brojStrana = Crtac(probni, sirina, visina, naslovPerioda, poreklo, km, put, popisi, 0).nacrtaj(dani)
             probni.close()
 
             val pravi = PdfDocument()
-            Crtac(pravi, sirina, visina, naslovPerioda, poreklo, km, popisi, brojStrana).nacrtaj(dani)
+            Crtac(pravi, sirina, visina, naslovPerioda, poreklo, km, put, popisi, brojStrana).nacrtaj(dani)
             dokument = pravi
 
             val info = PrintDocumentInfo.Builder(imeDokumenta + ".pdf")
@@ -241,6 +245,7 @@ private class Crtac(
     private val naslovPerioda: String,
     private val poreklo: Map<Long, String>,
     private val km: Map<Long, Float>,
+    private val put: Map<Long, Float>,
     private val popisi: Map<String, PopisPodaci>,
     private val ukupnoStrana: Int
 ) {
@@ -541,7 +546,8 @@ private class Crtac(
 
     /** Vožnja sa startnom ili završnom GPS adresom ima još jedan, sitan red ispod adrese. */
     private fun visinaRedaZa(v: Voznja): Float {
-        return if (PrikazAdresa.red(v) != null) visinaReda + 14f else visinaReda
+        val osnovna = if (PrikazAdresa.red(v) != null) visinaReda + 14f else visinaReda
+        return if (put[v.vremeUnosa] != null && km[v.vremeUnosa] != null) osnovna + 11f else osnovna
     }
 
     private fun crtajRed(v: Voznja, zebra: Boolean) {
@@ -586,6 +592,17 @@ private class Crtac(
         }
         if (gpsRed != null) {
             platno.drawText(skrati(gpsRed, obican, najvise), margina + kolAdresa, baza + 14f, obican)
+        }
+        val doPutnika = put[v.vremeUnosa]
+        if (doPutnika != null && izmereno != null) {
+            val saPutnikom = (izmereno - doPutnika).coerceAtLeast(0f)
+            platno.drawText(
+                "Do putnika: ${kmTekst(doPutnika.toDouble())} km  ·  sa putnikom: " +
+                    "${kmTekst(saPutnikom.toDouble())} km",
+                margina + kolAdresa,
+                baza + if (gpsRed != null) 26f else 12f,
+                sitan
+            )
         }
         val cena = v.cena
         val iznosTekst = if (cena != null) IzvozPdf.iznos(cena) else "—"

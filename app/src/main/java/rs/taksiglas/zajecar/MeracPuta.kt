@@ -11,11 +11,21 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
@@ -65,6 +75,47 @@ object Merac {
     private var rucnoBezMerenja = false
     private val bezMerenja = HashSet<Long>()
 
+    /** Tačno dok aplikacija pita da li je putnik ušao (samo vožnje od baze). */
+    var pitajPutnika by mutableStateOf(false)
+        private set
+    private const val RAZMAK_PITANJA_MS = 20_000L
+    private val rukovalac by lazy { Handler(Looper.getMainLooper()) }
+    private val podsetnik: Runnable = object : Runnable {
+        override fun run() {
+            if (!pitajPutnika) return
+            // Ne upada dok vozač govori posle pritiska na dugme.
+            if (!SpeechController.slusaPoDugmetu) {
+                TrenutnaUlica.govor?.reci("Da li je putnik ušao?")
+            }
+            rukovalac.postDelayed(this, RAZMAK_PITANJA_MS)
+        }
+    }
+
+    private fun pocniPitanje() {
+        zaustaviPitanje()
+        pitajPutnika = true
+        rukovalac.postDelayed(podsetnik, RAZMAK_PITANJA_MS)
+    }
+
+    /** Prestaje da pita; merenje vožnje teče dalje kao i pre. */
+    fun zaustaviPitanje() {
+        if (!pitajPutnika) return
+        pitajPutnika = false
+        rukovalac.removeCallbacks(podsetnik)
+    }
+
+    /** Putnik je ušao: pamti koliko je pređeno do njega. Ukupni kilometri se ne diraju. */
+    fun potvrdiPutnika(context: Context) {
+        if (aktivan) postavke(context).edit().putFloat("put_$unos", metri.toFloat()).apply()
+        zaustaviPitanje()
+    }
+
+    /** Metri do ulaska putnika, ili null ako ulazak nije potvrđen. */
+    fun metriDoPutnika(context: Context, vremeUnosa: Long): Float? {
+        val m = postavke(context).getFloat("put_$vremeUnosa", -1f)
+        return if (m < 0f) null else m
+    }
+
     fun kilometri(m: Double): String = String.format(java.util.Locale.GERMANY, "%.1f", m / 1000.0)
 
     /**
@@ -100,6 +151,7 @@ object Merac {
 
     /** Poziva servis kad ne može da meri (nema dozvole): gasi oba merenja. */
     fun stopiraj() {
+        zaustaviPitanje()
         aktivan = false
         smenaAktivna = false
     }
@@ -276,6 +328,7 @@ object Merac {
         ceka = false
         aktivan = true
         pokreniServis(context)
+        if (PorekloVoznji.poreklo(context, unos) == "D") pocniPitanje() else zaustaviPitanje()
         return null
     }
 
@@ -312,6 +365,7 @@ object Merac {
 
     /** Čuva kilometre uz vožnju i zaustavlja merenje. Ako se samo čekalo, odustaje od čekanja. */
     fun zavrsi(context: Context) {
+        zaustaviPitanje()
         if (aktivan) {
             postavke(context).edit().putFloat("km_$unos", metri.toFloat()).apply()
             aktivan = false
@@ -406,6 +460,41 @@ class MeracServis : Service(), LocationListener {
 
     companion object {
         private const val KANAL = "merac"
+    }
+}
+
+/** Okvir na vrhu ekrana koji stoji dok se ne potvrdi da je putnik ušao. */
+@Composable
+fun PitanjePutnika() {
+    if (!Merac.pitajPutnika) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val zlatna = Color(0xFFD4AF37)
+    Box(
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(12.dp),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.Black, RoundedCornerShape(18.dp))
+                .border(2.dp, zlatna, RoundedCornerShape(18.dp))
+                .padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Da li je putnik ušao?", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = zlatna)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = { Merac.potvrdiPutnika(context) },
+                    modifier = Modifier.weight(1f).height(64.dp)
+                ) {
+                    Text("DA, UŠAO JE", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = { Merac.zaustaviPitanje() }) {
+                    Text("NE PITAJ", color = Color.White)
+                }
+            }
+        }
     }
 }
 
