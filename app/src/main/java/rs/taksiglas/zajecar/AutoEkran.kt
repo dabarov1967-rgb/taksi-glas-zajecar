@@ -146,14 +146,9 @@ fun AutoRaspored(
                             horizontalArrangement = Arrangement.spacedBy(razmak)
                         ) {
                             Veliko(
-                                "VOZAČ START\n$brojVozac",
-                                if (porekloAktivne == "V") AU_ZELENA else AU_ZLATNA,
+                                "START\nvozač $brojVozac · baza $brojDispecar",
+                                if (porekloAktivne != null) AU_ZELENA else AU_ZLATNA,
                                 Color.Black, k, naVoznju
-                            )
-                            Veliko(
-                                "BAZA START\n$brojDispecar",
-                                if (porekloAktivne == "D") AU_ZELENA else AU_PLAVA,
-                                AU_BELA, k, naPoPutnika
                             )
                         }
                     }

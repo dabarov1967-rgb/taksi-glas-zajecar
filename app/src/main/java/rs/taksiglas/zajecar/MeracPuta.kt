@@ -75,6 +75,27 @@ object Merac {
     private var rucnoBezMerenja = false
     private val bezMerenja = HashSet<Long>()
 
+    /** Vreme unosa vožnje za koju se čeka izbor VOZAČ / BAZA (0 ako se ne čeka). */
+    var biraSeZa by mutableStateOf(0L)
+        private set
+    private var startDo = 0L
+
+    /** Pritisnuto je START: posle upisa adrese pita se vozač ili baza. */
+    fun startSledeca() {
+        startDo = System.currentTimeMillis() + 3 * 60_000L
+        armiranoDo = 0L
+    }
+
+    /** Izbor iz okvira VOZAČ / BAZA. */
+    fun izaberiPoreklo(context: Context, baza: Boolean) {
+        val vreme = biraSeZa
+        if (vreme == 0L) return
+        PorekloVoznji.zabelezi(context, vreme, baza)
+        biraSeZa = 0L
+        PorekloVoznji.osvezi()
+        posleprebacivanja(context, vreme)
+    }
+
     /** Tačno dok aplikacija pita da li je putnik ušao (samo vožnje od baze). */
     var pitajPutnika by mutableStateOf(false)
         private set
@@ -276,7 +297,14 @@ object Merac {
             val rucno = sada < rucnoDo
             // Kod ručnog unosa poreklo se bira posebno; inače ga određuje pritisnuto dugme.
             val dispecarDugme = if (rucno) rucnoDispecar else cekaPutnika
-            PorekloVoznji.zabelezi(context, nova.vremeUnosa, dispecarDugme)
+            // Prethodna vožnja bez izbora ostaje vozačeva.
+            if (biraSeZa != 0L && biraSeZa != nova.vremeUnosa) izaberiPoreklo(context, false)
+            if (!rucno && sada < startDo) {
+                startDo = 0L
+                biraSeZa = nova.vremeUnosa
+            } else {
+                PorekloVoznji.zabelezi(context, nova.vremeUnosa, dispecarDugme)
+            }
             if (cekaPutnika) {
                 // Merenje kreće odmah i kad idem po putnika.
                 armiranoDo = 0L
@@ -491,6 +519,10 @@ class MeracServis : Service(), LocationListener {
 /** Okvir na vrhu ekrana koji stoji dok se ne potvrdi da je putnik ušao. */
 @Composable
 fun PitanjePutnika() {
+    if (Merac.biraSeZa != 0L) {
+        IzborPorekla()
+        return
+    }
     if (!Merac.pitajPutnika) return
     val context = androidx.compose.ui.platform.LocalContext.current
     val zlatna = Color(0xFFD4AF37)
@@ -518,6 +550,45 @@ fun PitanjePutnika() {
                 TextButton(onClick = { Merac.zaustaviPitanje() }) {
                     Text("NE PITAJ", color = Color.White)
                 }
+            }
+        }
+    }
+}
+
+/** Posle START: dva velika dugmeta, VOZAČ i BAZA. */
+@Composable
+private fun IzborPorekla() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val zlatna = Color(0xFFD4AF37)
+    Box(
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(12.dp),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.Black, RoundedCornerShape(18.dp))
+                .border(2.dp, zlatna, RoundedCornerShape(18.dp))
+                .padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Čija je vožnja?", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = zlatna)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = { Merac.izaberiPoreklo(context, false) },
+                    modifier = Modifier.weight(1f).height(88.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFFC400), contentColor = Color.Black
+                    )
+                ) { Text("VOZAČ", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold) }
+                Button(
+                    onClick = { Merac.izaberiPoreklo(context, true) },
+                    modifier = Modifier.weight(1f).height(88.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF1E6BFF), contentColor = Color.White
+                    )
+                ) { Text("BAZA", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold) }
             }
         }
     }

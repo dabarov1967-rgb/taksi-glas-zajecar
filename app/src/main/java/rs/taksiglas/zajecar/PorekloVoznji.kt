@@ -16,6 +16,11 @@ object PorekloVoznji {
     /** Povećava se pri svakom prebacivanju, da ekran odmah osveži brojeve i oznake. */
     private var verzija by mutableStateOf(0)
 
+    /** Posle prvog izbora vozač/baza: ekran ponovo čita brojeve i oznake. */
+    fun osvezi() {
+        verzija++
+    }
+
     private fun postavke(context: Context) =
         context.applicationContext.getSharedPreferences("taksi_glas_poreklo", Context.MODE_PRIVATE)
 

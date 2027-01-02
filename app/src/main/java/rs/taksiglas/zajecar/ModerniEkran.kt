@@ -175,19 +175,12 @@ fun RasporedZaEkran(
         }
         if (poruka.isNotEmpty()) Text(poruka, color = Color(0xFFD32F2F), fontSize = 14.sp, maxLines = 2)
 
-        val vozac: @Composable (Modifier) -> Unit = { m ->
-            val znak = if (porekloAktivne == "V") " ●" else ""
-            Taster("VOZAČ START · $brojVozac$znak", b.vozac, b.vozacTekst, m, 20, naVoznju)
-        }
-        val dispecar: @Composable (Modifier) -> Unit = { m ->
-            val znak = if (porekloAktivne == "D") " ●" else ""
-            Taster("BAZA START · $brojDispecar$znak", b.dispecar, b.dispecarTekst, m, 18, naPoPutnika)
+        val start: @Composable (Modifier) -> Unit = { m ->
+            val znak = if (porekloAktivne != null) " ●" else ""
+            Taster("START$znak · vozač $brojVozac · baza $brojDispecar", b.vozac, b.vozacTekst, m, 20, naVoznju)
         }
         if (!svetli && startDugmad) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                vozac(Modifier.weight(1f).height(92.dp))
-                dispecar(Modifier.weight(1f).height(92.dp))
-            }
+            start(Modifier.fillMaxWidth().height(92.dp))
         }
 
         LazyColumn(
@@ -244,8 +237,7 @@ fun RasporedZaEkran(
             Taster("Meni", b.kartica, b.tekst, m) { meniOtvoren = true }
         }
         if (svetli && startDugmad) {
-            vozac(Modifier.fillMaxWidth().height(84.dp))
-            dispecar(Modifier.fillMaxWidth().height(60.dp))
+            start(Modifier.fillMaxWidth().height(96.dp))
         }
     }
 }

@@ -285,7 +285,7 @@ class MainActivity : ComponentActivity() {
                             moguPonistiti = moguPonistiti,
                             naDozvolu = { traziIliOtvoriPostavke() },
                             naVoznju = {
-                                Merac.voznjaOdmah()
+                                Merac.startSledeca()
                                 komandaRezim = false
                                 kontroler.slusajSada()
                             },
@@ -1987,32 +1987,16 @@ private fun SweetVrh(
                 EkNaslov3D(stringResource(R.string.ekran_naslov))
             }
             if (imaStart) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        SweetKrug(
-                            ikona = EkIkonaTip.MIK,
-                            naslov = "VOZAČ\nSTART",
-                            broj = brojVozac,
-                            plava = false,
-                            aktivno = porekloAktivne == "V",
-                            naKlik = naVoznju,
-                            modifier = Modifier.fillMaxWidth(0.75f)
-                        )
-                    }
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        SweetKrug(
-                            ikona = EkIkonaTip.NAV,
-                            naslov = "BAZA\nSTART",
-                            broj = brojDispecar,
-                            plava = true,
-                            aktivno = porekloAktivne == "D",
-                            naKlik = naPoPutnika,
-                            modifier = Modifier.fillMaxWidth(0.75f)
-                        )
-                    }
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    SweetKrug(
+                        ikona = EkIkonaTip.MIK,
+                        naslov = "START",
+                        broj = brojVozac + brojDispecar,
+                        plava = false,
+                        aktivno = porekloAktivne != null,
+                        naKlik = naVoznju,
+                        modifier = Modifier.fillMaxWidth(0.45f)
+                    )
                 }
             }
         }
@@ -2620,47 +2604,33 @@ private fun Ekran(
                 IzgledEkrana.SWEET -> {}
                 // Noćni i Svetli imaju svoj ekran i do ovde ne stižu.
                 IzgledEkrana.NOCNI, IzgledEkrana.SVETLI -> {}
-                IzgledEkrana.PREGLEDNI -> Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                IzgledEkrana.PREGLEDNI -> Button(
+                    onClick = naVoznju,
+                    modifier = Modifier.fillMaxWidth().height(96.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFFC400),
+                        contentColor = CRNA
+                    )
                 ) {
-                    listOf(
-                        Triple("VOZAČ START\n$brojVozac", naVoznju, true),
-                        Triple("BAZA START\n$brojDispecar", naPoPutnika, false)
-                    ).forEach { (natpis, akcija, vozac) ->
-                        Button(
-                            onClick = akcija,
-                            modifier = Modifier.weight(1f).height(96.dp),
-                            shape = RoundedCornerShape(24.dp),
-                            contentPadding = PaddingValues(4.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (vozac) Color(0xFFFFC400) else Color(0xFF1E6BFF),
-                                contentColor = if (vozac) CRNA else Color.White
-                            )
-                        ) {
-                            Text(natpis, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-                        }
-                    }
+                    Text(
+                        "START\nvozač $brojVozac · baza $brojDispecar",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center
+                    )
                 }
                 IzgledEkrana.KLASICAN -> Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.Center
                 ) {
                     EkOkruglo(
                         ikona = EkIkonaTip.MIK,
-                        naslov = "VOZAČ\nSTART",
-                        broj = brojVozac,
+                        naslov = "START",
+                        broj = brojVozac + brojDispecar,
                         naKlik = naVoznju,
-                        modifier = Modifier.weight(1f),
-                        aktivno = porekloAktivne == "V"
-                    )
-                    EkOkruglo(
-                        ikona = EkIkonaTip.NAV,
-                        naslov = "BAZA\nSTART",
-                        broj = brojDispecar,
-                        naKlik = naPoPutnika,
-                        modifier = Modifier.weight(1f),
-                        aktivno = porekloAktivne == "D"
+                        modifier = Modifier.fillMaxWidth(0.5f),
+                        aktivno = porekloAktivne != null
                     )
                 }
             }
