@@ -23,7 +23,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -190,6 +193,7 @@ fun PodsetniciDijalog(naZatvori: () -> Unit) {
         )
     }
     var greska by remember { mutableStateOf("") }
+    var otvoren by remember { mutableStateOf("") }
     // Obaveštenja (Android 13+) traže dozvolu; pita se jednom, posle čuvanja rokova.
     val traziDozvolu = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -204,6 +208,18 @@ fun PodsetniciDijalog(naZatvori: () -> Unit) {
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 for (rok in PodsetniciAuta.ROKOVI) {
+                    OutlinedButton(
+                        onClick = { otvoren = if (otvoren == rok.kljuc) "" else rok.kljuc },
+                        border = BorderStroke(1.dp, AUTO_ZLATNA),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = rok.naziv + (unosi[rok.kljuc]?.takeIf { it.isNotBlank() }?.let { "\n$it" } ?: "") + if (otvoren == rok.kljuc) "  ▲" else "  ▼",
+                            color = AUTO_ZLATNA, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (otvoren == rok.kljuc) {
                     OutlinedTextField(
                         value = unosi[rok.kljuc] ?: "",
                         onValueChange = { unosi = unosi + (rok.kljuc to it.take(11)) },
@@ -266,7 +282,8 @@ fun PodsetniciDijalog(naZatvori: () -> Unit) {
                             modifier = Modifier.fillMaxWidth().padding(start = 16.dp)
                         )
                     }
-                    HorizontalDivider(color = AUTO_ZLATNA, modifier = Modifier.padding(vertical = 10.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+                    }
                 }
                 Text(
                     text = "Datum: 15.3.2027. Prazno polje se ne prati. Kilometraža se uzima iz popisa. " +
@@ -277,7 +294,18 @@ fun PodsetniciDijalog(naZatvori: () -> Unit) {
                 if (greska.isNotEmpty()) {
                     Text(text = greska, fontSize = 16.sp, color = AUTO_CRVENA)
                 }
-                OstaloOdeljak()
+                OutlinedButton(
+                    onClick = { otvoren = if (otvoren == "ostalo") "" else "ostalo" },
+                    border = BorderStroke(1.dp, AUTO_ZLATNA),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "OSTALO" + if (otvoren == "ostalo") "  ▲" else "  ▼",
+                        color = AUTO_ZLATNA, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                    )
+                }
+                if (otvoren == "ostalo") OstaloOdeljak()
             }
         },
         confirmButton = {
