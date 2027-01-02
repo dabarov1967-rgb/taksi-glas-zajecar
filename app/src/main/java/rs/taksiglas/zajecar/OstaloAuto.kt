@@ -40,7 +40,7 @@ private fun din(iznos: Long): String = String.format(Locale.GERMANY, "%,d", izno
 
 private fun zbir(lista: List<Stavka>): Long = lista.sumOf { it.cena.toLongOrNull() ?: 0L }
 
-/** Na kraju uvek stoji prazna stavka čim prethodna dobije cenu. */
+/** Posle upisane cene čeka prazan red bez broja; broj dobija tek kad počne pisanje. */
 private fun saPraznom(lista: List<Stavka>): List<Stavka> =
     if (lista.isEmpty() || lista.last().cena.isNotEmpty())
         lista + Stavka(System.nanoTime(), "", "", "")
@@ -117,7 +117,9 @@ fun OstaloOdeljak() {
         lista.forEachIndexed { i, s ->
             key(s.id) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 1}.", color = OSTALO_ZLATNA, modifier = Modifier.width(24.dp))
+                    Text(
+                        if (s.opis.isEmpty() && s.cena.isEmpty()) "" else "${i + 1}.",
+                        color = OSTALO_ZLATNA, modifier = Modifier.width(24.dp))
                     OutlinedTextField(
                         value = s.opis,
                         onValueChange = { promeni(s.copy(opis = it)) },
